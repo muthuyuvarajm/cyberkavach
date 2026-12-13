@@ -1,0 +1,13 @@
+# GitHub Pages deployment
+
+1. Upload the contents of this folder to the root of your public `cyberkavach` repository on branch `main`.
+2. In Settings → Pages choose **GitHub Actions**. Run the Deploy GitHub Pages workflow if necessary.
+3. The workflow installs from the existing Bun lockfile, runs tests and TypeScript checking, builds the static app and publishes `dist` only. Expected URL: `https://<owner>.github.io/cyberkavach/`.
+4. For local verification with dependencies installed: `bun install --frozen-lockfile`, `bun run test`, `bun run lint`, `bun run build:pages`, `bun run preview`.
+
+Pages mode forces local-only scanning; AI translation is unavailable. The existing Firebase authentication/community functions are separate cloud features, not offline guarantees. Add your Pages hostname to Firebase Authentication authorized domains if you intend to use them. Review and deploy Firestore rules to your own project before enabling public use. The included Firebase client config identifies the original project; replace with your own configuration if needed. Never put Gemini secrets into VITE_ variables or public files. For full AI functionality use the original Express server on a secured backend, not Pages. The server is not deployed by this workflow.
+
+## Security review and limitations
+Manual source review found browser error logging containing account details, public reporter aliases derived from email, and default nonlocal analysis. These were changed to generic logging, generic aliases for new reports, and local-first analysis. Pages never sends scan content to the AI endpoints. Express now suppresses its identifying header and raw AI error logging. Existing reports are not migrated.
+
+Remaining risks: the original admin email is hardcoded in UI and Firestore rules; remove personal identifiers and migrate to a managed admin registry before public release. Public community reports contain user IDs and free text; redaction is not a guarantee and malicious clients can bypass client redaction. Pending reports are publicly readable under existing rules. Review moderation, data retention and abuse prevention before launch. The Express AI endpoints lack authentication and rate limiting; do not expose them publicly until secured. Firebase client API key is public configuration, not a server secret; restrict it and verify rules. No live Firebase rules or backend testing was performed. No dependency CVE audit was possible because registry DNS is unavailable. No full build or browser verification was possible for the same reason. Existing 38 utility tests passed using globally installed ts-node (transpile-only); syntax transpilation is not a full type check. Workflow has not run on GitHub.

@@ -147,6 +147,7 @@ function mapGeminiErrorMessage(error: unknown, fallbackLabel: string): string {
 
 async function createServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
 
   // Return clean JSON errors instead of Express HTML stack traces on malformed JSON bodies
@@ -392,7 +393,7 @@ Respond in valid JSON strictly matching the schema. All explanations, redFlags, 
         analyzedAt: new Date().toISOString(),
       });
     } catch (error: unknown) {
-      console.error('Error in /api/analyze:', error);
+      console.error('AI analysis request failed');
       res.status(502).json({
         error: mapGeminiErrorMessage(error, 'AI threat explanation'),
       });
@@ -645,7 +646,7 @@ ${redaction.redactedText}
         translatedAt: new Date().toISOString(),
       });
     } catch (error: unknown) {
-      console.error('Error in /api/translate:', error);
+      console.error('AI translation request failed');
       res.status(502).json({
         error: mapGeminiErrorMessage(error, 'Language translation'),
       });
