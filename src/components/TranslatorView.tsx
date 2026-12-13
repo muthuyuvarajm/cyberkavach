@@ -26,6 +26,7 @@ import {
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
 import { translateTextContent } from '../services/cyberkavachService';
+import { LanguagePicker } from './LanguagePicker';
 
 interface TranslatorViewProps {
   language: SupportedLanguage;
@@ -215,8 +216,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
     }
   };
 
-  const handleTranslate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runTranslation = async () => {
     if (localOnlyMode) {
       setError('Turn off Local-Only Mode to translate messages using AI translation.');
       return;
@@ -254,6 +254,11 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
         setIsTranslating(false);
       }
     }
+  };
+
+  const handleTranslate = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runTranslation();
   };
 
   const handleCopyTranslation = async () => {
@@ -325,7 +330,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
           </div>
         </div>
 
-        <form onSubmit={(e) => void handleTranslate(e)} className="space-y-4">
+        <form onSubmit={handleTranslate} className="space-y-4">
           {/* Language Pair Bar */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-3">
             <div className="space-y-1.5">
@@ -335,25 +340,20 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               >
                 From Language
               </label>
-              <select
+              <LanguagePicker
                 id="translator-source-lang"
+                ariaLabel="From Language"
+                testId="translator-source-picker"
                 value={sourceLanguage}
-                onChange={(e) =>
-                  setSourceLanguage(e.target.value as TranslationLanguageCode | 'auto')
+                onChange={(code) =>
+                  setSourceLanguage(code as TranslationLanguageCode | 'auto')
                 }
-                className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
-              >
-                <option value="auto">Auto-detect language</option>
-                {TRANSLATION_REGION_GROUPS.map((group) => (
-                  <optgroup key={group.id} label={group.label}>
-                    {group.languages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.nativeLabel} ({lang.label})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+                groups={TRANSLATION_REGION_GROUPS}
+                includeAutoOption
+                autoOptionLabel="Auto-detect language"
+                align="left"
+                placement="bottom"
+              />
             </div>
 
             <button
@@ -374,26 +374,20 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               >
                 Translate To
               </label>
-              <select
+              <LanguagePicker
                 id="translator-target-lang"
+                ariaLabel="Translate To"
+                testId="translator-target-picker"
                 value={targetLanguage}
-                onChange={(e) => {
-                  const nextLang = e.target.value as TranslationLanguageCode;
+                onChange={(code) => {
+                  const nextLang = code as TranslationLanguageCode;
                   setTargetLanguage(nextLang);
                   onDefaultTargetLanguageChange(nextLang);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
-              >
-                {TRANSLATION_REGION_GROUPS.map((group) => (
-                  <optgroup key={group.id} label={group.label}>
-                    {group.languages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.nativeLabel} ({lang.label})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+                groups={TRANSLATION_REGION_GROUPS}
+                align="right"
+                placement="bottom"
+              />
             </div>
           </div>
 
@@ -429,6 +423,12 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               onChange={(e) => {
                 setSourceText(e.target.value);
                 if (error) setError(null);
+              }}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isTranslating && !localOnlyMode) {
+                  e.preventDefault();
+                  void runTranslation();
+                }
               }}
               placeholder="Paste any suspicious SMS, WhatsApp forward, email, or security notice in any language…"
               className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:focus:ring-[#42dcbe]/25"
@@ -500,6 +500,9 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 Clear
               </button>
             )}
+            <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#7f97b0] ml-auto">
+              Ctrl+Enter to translate
+            </span>
           </div>
         </form>
       </section>
@@ -518,7 +521,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
         <section
           aria-label="Translated text output"
           data-testid="translation-result-panel"
-          className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl overflow-hidden"
+          className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl overflow-hidden animate-fade-in"
         >
           <div className="px-6 py-4 border-b border-slate-200 dark:border-[#243b57] bg-slate-50/70 dark:bg-[#0e1d31] flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-[#b6c7d8]">

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  ArrowUpRight,
   CheckCircle2,
   Flag,
   LogIn,
@@ -39,6 +40,8 @@ interface CommunityWatchViewProps {
   onClearPrefill: () => void;
   onReportSubmitted: (created: CommunityScamReport) => void;
   onReportUpdated: (reportId: string, patch: Partial<CommunityScamReport>) => void;
+  onInspectIndicator?: (indicator: string) => void;
+  onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void;
   onSignIn: () => void;
   isAuthenticating?: boolean;
 }
@@ -78,6 +81,8 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
   onClearPrefill,
   onReportSubmitted,
   onReportUpdated,
+  onInspectIndicator,
+  onNotify,
   onSignIn,
   isAuthenticating = false,
 }) => {
@@ -164,6 +169,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       setIndicator('');
       setDescription('');
       setFormSuccess('Thank you — your report has been submitted for community protection and verification.');
+      onNotify?.('Community scam alert submitted for verification.', 'success');
       setShowForm(false);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message.toLowerCase() : '';
@@ -187,6 +193,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       setConfirmedIds((prev) => new Set(prev).add(report.id));
       onReportUpdated(report.id, { confirmCount: report.confirmCount + 1 });
       setActionMessage(`Sighting recorded for "${report.title}".`);
+      onNotify?.(`Sighting recorded for "${report.title}".`, 'success');
       return;
     }
 
@@ -195,17 +202,29 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       return;
     }
 
+    // Optimistic UI update: reflect confirmation immediately at 0ms
+    const previousCount = report.confirmCount;
+    setConfirmedIds((prev) => new Set(prev).add(report.id));
+    onReportUpdated(report.id, { confirmCount: previousCount + 1 });
+    onNotify?.(`Sighting confirmed for "${report.title}".`, 'success');
+
     try {
       await confirmCommunityScamSighting(user, report.id);
-      setConfirmedIds((prev) => new Set(prev).add(report.id));
-      onReportUpdated(report.id, { confirmCount: report.confirmCount + 1 });
       setActionMessage(`Sighting confirmed for "${report.title}".`);
     } catch (err: unknown) {
-      setActionMessage(
+      // Roll back optimistic state cleanly on network/rule error
+      setConfirmedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(report.id);
+        return next;
+      });
+      onReportUpdated(report.id, { confirmCount: previousCount });
+      const errMsg =
         err instanceof Error && err.message.includes('already confirmed')
           ? err.message
-          : 'Unable to confirm sighting right now.'
-      );
+          : 'Unable to confirm sighting right now. Your count was restored.';
+      setActionMessage(errMsg);
+      onNotify?.(errMsg, 'error');
     }
   };
 
@@ -513,6 +532,17 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                     </div>
 
                     <div className="flex flex-wrap lg:flex-col items-stretch sm:items-end gap-2 shrink-0">
+                      {onInspectIndicator && (
+                        <button
+                          type="button"
+                          onClick={() => onInspectIndicator(item.indicator)}
+                          aria-label={`Inspect indicator for ${item.title}`}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] rounded-lg transition-colors whitespace-nowrap"
+                        >
+                          Inspect Indicator
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={alreadyConfirmed || item.status === 'dismissed'}

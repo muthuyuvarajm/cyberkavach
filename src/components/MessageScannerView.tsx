@@ -3,6 +3,7 @@ import { ClipboardPaste, Lock, RotateCcw, Search, WifiOff } from 'lucide-react';
 import type { AnalysisReport, SupportedLanguage } from '../types/cyberkavach';
 import { SAMPLE_MESSAGES, type UiCopy } from '../data/translations';
 import { redactSensitiveInfo } from '../utils/privacy';
+import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
 
@@ -13,6 +14,7 @@ interface MessageScannerViewProps {
   prefillText?: string | null;
   onClearPrefill?: () => void;
   onScanCompleted: (report: AnalysisReport, rawInput: string) => void;
+  onSummaryCopied?: () => void;
   onPrefillCommunityReport: (prefill: {
     title: string;
     category: 'Scam SMS / Email';
@@ -29,6 +31,7 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
   prefillText,
   onClearPrefill,
   onScanCompleted,
+  onSummaryCopied,
   onPrefillCommunityReport,
 }) => {
   const [messageText, setMessageText] = useState(prefillText ?? '');
@@ -95,6 +98,14 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
 
     const reqId = ++requestIdRef.current;
     setValidationError(null);
+    // Optimistic 0ms instant heuristic verdict while AI explanation enriches in background
+    const optimisticReport = buildInstantOptimisticReport({
+      scanType: 'message',
+      content: targetText,
+      language,
+      redactPii,
+    });
+    setReport(optimisticReport);
     setIsAnalyzing(true);
     try {
       const result = await analyzeDigitalContent({
@@ -201,6 +212,12 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
                 setMessageText(e.target.value);
                 if (validationError) setValidationError(null);
               }}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isAnalyzing) {
+                  e.preventDefault();
+                  void runAnalysis();
+                }
+              }}
               placeholder="Paste the exact text of the SMS, email, or WhatsApp message here…"
               className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:focus:ring-[#42dcbe]/25"
             />
@@ -270,29 +287,20 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
                 Clear
               </button>
             )}
+            <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#7f97b0] ml-auto">
+              Ctrl+Enter to analyze
+            </span>
           </div>
         </form>
       </section>
 
-      {isAnalyzing && (
-        <div
-          aria-live="polite"
-          className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl p-6 space-y-4 animate-pulse"
-        >
-          <div className="h-5 w-48 bg-slate-200 dark:bg-[#1d3452] rounded" />
-          <div className="h-4 w-full max-w-xl bg-slate-100 dark:bg-[#162942] rounded" />
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
-            <div className="h-24 bg-slate-100 dark:bg-[#162942] rounded" />
-            <div className="h-24 bg-slate-100 dark:bg-[#162942] rounded" />
-          </div>
-        </div>
-      )}
-
-      {!isAnalyzing && report && (
+      {report && (
         <RiskReportPanel
           report={report}
           copy={copy}
           localOnlyMode={localOnlyMode}
+          isEnhancingWithAi={isAnalyzing && !localOnlyMode}
+          onSummaryCopied={onSummaryCopied}
           onRetryAi={() => void runAnalysis()}
           onReportToCommunity={() =>
             onPrefillCommunityReport({

@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { Camera, CameraOff, QrCode, ShieldCheck, Upload, WifiOff } from 'lucide-react';
 import type { AnalysisReport, SupportedLanguage } from '../types/cyberkavach';
 import { SAMPLE_QR_PAYLOADS, type UiCopy } from '../data/translations';
+import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
 import qrGuideImg from '../assets/images/qr_payment_verify_guide_1796992678879.jpg';
@@ -15,6 +16,7 @@ interface QrScannerViewProps {
   prefillPayload?: string | null;
   onClearPrefill?: () => void;
   onScanCompleted: (report: AnalysisReport, rawInput: string) => void;
+  onSummaryCopied?: () => void;
   onPrefillCommunityReport: (prefill: {
     title: string;
     category: 'QR / UPI Fraud';
@@ -31,6 +33,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   prefillPayload,
   onClearPrefill,
   onScanCompleted,
+  onSummaryCopied,
   onPrefillCommunityReport,
 }) => {
   const [decodedPayload, setDecodedPayload] = useState(prefillPayload ?? '');
@@ -103,6 +106,14 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     setDecodeError(null);
     setDecodedPayload(trimmed);
     setManualPayload(trimmed);
+    // Optimistic 0ms UPI & URL payload safety verdict before AI explanation returns
+    const optimisticReport = buildInstantOptimisticReport({
+      scanType: 'qr',
+      content: trimmed,
+      language,
+      redactPii: false,
+    });
+    setReport(optimisticReport);
     setIsAnalyzing(true);
     try {
       const result = await analyzeDigitalContent({
@@ -455,21 +466,13 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         </aside>
       </div>
 
-      {isAnalyzing && (
-        <div
-          aria-live="polite"
-          className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl p-6 space-y-4 animate-pulse"
-        >
-          <div className="h-5 w-48 bg-slate-200 dark:bg-[#1d3452] rounded" />
-          <div className="h-4 w-full max-w-xl bg-slate-100 dark:bg-[#162942] rounded" />
-        </div>
-      )}
-
-      {!isAnalyzing && report && (
+      {report && (
         <RiskReportPanel
           report={report}
           copy={copy}
           localOnlyMode={localOnlyMode}
+          isEnhancingWithAi={isAnalyzing && !localOnlyMode}
+          onSummaryCopied={onSummaryCopied}
           onRetryAi={() => void inspectDecodedPayload(decodedPayload)}
           onReportToCommunity={() =>
             onPrefillCommunityReport({

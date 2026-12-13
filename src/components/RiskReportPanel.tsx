@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Flag,
   Info,
   Languages,
+  Loader2,
   Lock,
   RefreshCw,
   RotateCcw,
@@ -19,12 +22,16 @@ import {
   TRANSLATION_REGION_GROUPS,
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
+import { formatRiskSummaryForShare } from '../utils/languageSearch';
 import { translateAnalysisReport } from '../services/cyberkavachService';
+import { LanguagePicker } from './LanguagePicker';
 
 interface RiskReportPanelProps {
   report: AnalysisReport;
   copy: UiCopy;
   localOnlyMode?: boolean;
+  isEnhancingWithAi?: boolean;
+  onSummaryCopied?: () => void;
   onReportToCommunity?: () => void;
   onRetryAi?: () => void;
 }
@@ -91,6 +98,8 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   report,
   copy,
   localOnlyMode = false,
+  isEnhancingWithAi = false,
+  onSummaryCopied,
   onReportToCommunity,
   onRetryAi,
 }) => {
@@ -103,6 +112,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   const [translatedDir, setTranslatedDir] = useState<'ltr' | 'rtl'>('ltr');
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const translateReqIdRef = useRef(0);
   const mountedRef = useRef(true);
 
@@ -123,6 +133,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
     setTranslatedLabel(null);
     setTranslatedDir('ltr');
     setTranslateError(null);
+    setCopiedSummary(false);
     setTargetLang(report.language === 'en' ? 'hi' : 'en');
   }, [report]);
 
@@ -169,14 +180,55 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
     }
   };
 
+  const handleCopySummary = async () => {
+    try {
+      await navigator.clipboard.writeText(formatRiskSummaryForShare(activeReport));
+      setCopiedSummary(true);
+      onSummaryCopied?.();
+      window.setTimeout(() => setCopiedSummary(false), 2200);
+    } catch {
+      // Clipboard write unavailable in restricted context
+    }
+  };
+
+  const activeSegments =
+    activeReport.riskScore >= 80
+      ? 5
+      : activeReport.riskScore >= 60
+        ? 4
+        : activeReport.riskScore >= 35
+          ? 3
+          : activeReport.riskScore >= 15
+            ? 2
+            : 1;
+
   return (
     <section
       aria-label="Threat analysis report"
       data-testid="risk-report-panel"
-      className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl overflow-hidden"
+      className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] animate-fade-in"
     >
+      {/* Non-blocking Optimistic AI Refinement Strip */}
+      {isEnhancingWithAi && (
+        <div
+          aria-live="polite"
+          data-testid="ai-enhancing-indicator"
+          className="rounded-t-xl overflow-hidden bg-blue-50/80 dark:bg-[#142842] border-b border-blue-200/70 dark:border-[#244366]"
+        >
+          <div className="h-0.5 w-full bg-blue-100 dark:bg-[#1d3554] overflow-hidden">
+            <div className="h-full w-1/3 bg-blue-700 dark:bg-[#42dcbe] optimistic-bar" />
+          </div>
+          <div className="px-6 py-2 flex items-center gap-2 text-xs font-medium text-blue-800 dark:text-[#42dcbe]">
+            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+            <span>Instant rule verdict ready — enriching plain-language explanation with AI…</span>
+          </div>
+        </div>
+      )}
+
       {/* Top Verdict Banner */}
-      <div className={`p-6 border-b ${visuals.borderTint} ${visuals.bgTint}`}>
+      <div
+        className={`p-6 ${isEnhancingWithAi ? '' : 'rounded-t-xl'} border-b ${visuals.borderTint} ${visuals.bgTint}`}
+      >
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
           <div className="space-y-2 max-w-2xl" dir={activeDir}>
             <div className={`flex flex-wrap items-center gap-2 text-sm font-semibold ${visuals.textColor}`}>
@@ -222,18 +274,25 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                 <span className="text-sm font-normal text-slate-500 dark:text-[#8ea5bc]">/100</span>
               </span>
             </div>
+            {/* 5-Zone Segmented Risk Gauge */}
             <div
-              className="w-full h-2.5 bg-white/80 dark:bg-[#0c192b] border border-slate-200 dark:border-[#2a4362] rounded-full overflow-hidden"
+              className="grid grid-cols-5 gap-1.5"
               role="progressbar"
               aria-valuenow={activeReport.riskScore}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label="Cyber Risk Score"
+              aria-label={`Cyber Risk Score ${activeReport.riskScore} out of 100 (${activeReport.riskLevel})`}
             >
-              <div
-                className={`h-full transition-all duration-300 ${visuals.barColor}`}
-                style={{ width: `${Math.max(4, activeReport.riskScore)}%` }}
-              />
+              {[1, 2, 3, 4, 5].map((segment) => (
+                <div
+                  key={segment}
+                  className={`h-2 rounded-sm transition-colors duration-200 ${
+                    segment <= activeSegments
+                      ? visuals.barColor
+                      : 'bg-slate-200/80 dark:bg-[#1a2f49]'
+                  }`}
+                />
+              ))}
             </div>
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-[#b6c7d8] font-mono tabular-nums">
               <span>Rules: {activeReport.heuristicScore}</span>
@@ -243,46 +302,61 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
           </div>
         </div>
 
-        {/* Inline On-Demand Report Translation Bar */}
+        {/* Inline On-Demand Report Translation & Share Bar */}
         <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-[#243b57] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-[#c7d7e8]">
-            <Languages className="w-3.5 h-3.5 text-blue-700 dark:text-[#42dcbe] shrink-0" aria-hidden="true" />
-            {translatedLabel ? (
-              <span data-testid="report-translated-status">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700 dark:text-[#c7d7e8]">
+            <button
+              type="button"
+              data-testid="copy-risk-summary-btn"
+              onClick={() => void handleCopySummary()}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] text-xs font-medium text-slate-800 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              {copiedSummary ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-[#42dcbe]" aria-hidden="true" />
+                  Summary Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-blue-700 dark:text-[#42dcbe]" aria-hidden="true" />
+                  Copy Safe Summary
+                </>
+              )}
+            </button>
+            {translatedLabel && (
+              <span data-testid="report-translated-status" className="text-xs text-slate-700 dark:text-[#c7d7e8]">
                 Translated to <strong className="text-slate-900 dark:text-[#e6f0fa]">{translatedLabel}</strong>
               </span>
-            ) : (
-              <span>Read this warning in another language:</span>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-[#b6c7d8] mr-0.5">
+              <Languages className="w-3.5 h-3.5 text-blue-700 dark:text-[#42dcbe] shrink-0" aria-hidden="true" />
+              Translate:
+            </span>
             <label htmlFor="report-translate-lang" className="sr-only">
               Select language to translate report
             </label>
-            <select
+            <LanguagePicker
               id="report-translate-lang"
+              ariaLabel="Select language to translate report"
+              testId="report-language-picker"
               value={targetLang}
-              onChange={(e) => setTargetLang(e.target.value as TranslationLanguageCode)}
+              onChange={(code) => setTargetLang(code as TranslationLanguageCode)}
+              groups={TRANSLATION_REGION_GROUPS}
               disabled={isTranslating || localOnlyMode}
-              className="rounded-md border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-[#e6f0fa] disabled:opacity-55 focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
-            >
-              {TRANSLATION_REGION_GROUPS.map((group) => (
-                <optgroup key={group.id} label={group.label}>
-                  {group.languages.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeLabel} ({lang.label})
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+              size="sm"
+              align="right"
+              placement="bottom"
+              triggerClassName="min-w-[185px] max-w-[230px]"
+            />
             <button
               type="button"
               onClick={() => void handleTranslateReport()}
               disabled={isTranslating || localOnlyMode}
               title={localOnlyMode ? 'Disable Local-Only Mode to translate reports' : undefined}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] disabled:opacity-55 rounded-md transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] disabled:opacity-55 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Languages className="w-3.5 h-3.5" aria-hidden="true" />
               {isTranslating ? copy.translatingLabel : copy.translateBtn}
@@ -297,7 +371,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                   setTranslatedDir('ltr');
                   setTranslateError(null);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-md transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] text-xs font-medium text-slate-700 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 Original
@@ -414,7 +488,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       </div>
 
       {/* Technical Structural Inspection & Epistemic Safety Disclaimer Footer */}
-      <div className="border-t border-slate-200 dark:border-[#243b57] p-6 bg-slate-50/60 dark:bg-[#0e1d31] space-y-4">
+      <div className="border-t border-slate-200 dark:border-[#243b57] p-6 rounded-b-xl bg-slate-50/60 dark:bg-[#0e1d31] space-y-4">
         {(report.urlHeuristic || report.qrHeuristic?.upiDetails || report.heuristicSignals.length > 0) && (
           <>
             <h4 className="text-xs font-semibold text-slate-700 dark:text-[#c7d7e8]">

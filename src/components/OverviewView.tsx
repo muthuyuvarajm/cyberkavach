@@ -188,13 +188,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Editorial 2-Column Hero Split with Instant Quick-Check */}
-      <section className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+      <section className="bg-white dark:bg-[#112238] border border-slate-200/90 dark:border-[#243b57] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-7">
           <div className="space-y-3.5">
-            <p className="text-xs font-medium text-blue-700 dark:text-[#42dcbe]">
+            <p className="text-xs font-semibold text-blue-700 dark:text-[#42dcbe]">
               {copy.tagline} · Privacy-First Digital Protection
             </p>
-            <h1 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold text-slate-900 dark:text-[#e6f0fa] tracking-tight leading-[1.18] text-balance">
+            <h1 className="text-2xl sm:text-3xl lg:text-[2.2rem] font-bold text-slate-900 dark:text-[#e6f0fa] tracking-[-0.025em] leading-[1.15] text-balance">
               {copy.heroTitle}
             </h1>
             <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#b6c7d8] leading-relaxed max-w-xl">
@@ -217,17 +217,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {quickPreview?.valid && (
                   <span
                     data-testid="quick-check-detected"
-                    className="font-mono text-[11px] text-blue-700 dark:text-[#42dcbe]"
+                    className="font-mono text-[11px] font-medium text-blue-700 dark:text-[#42dcbe]"
                   >
                     Route: {quickPreview.label}
                   </span>
                 )}
               </label>
 
-              <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-slate-50 dark:bg-[#0c192b] border border-slate-200 dark:border-[#2a4362] focus-within:border-blue-600 dark:focus-within:border-[#42dcbe] focus-within:ring-2 focus-within:ring-blue-600/15 dark:focus-within:ring-[#42dcbe]/20 transition-all">
                 <div className="relative flex-1 min-w-0">
                   <Search
-                    className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -238,14 +238,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       setQuickInput(e.target.value);
                       if (quickError) setQuickError(null);
                     }}
-                    placeholder="Paste a link, UPI handle, or suspicious SMS…"
-                    className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-slate-50/70 dark:bg-[#0c192b] pl-10 pr-3.5 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:bg-white dark:focus:bg-[#0c192b] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:focus:ring-[#42dcbe]/25 transition-colors"
+                    placeholder="Paste a link, UPI ID, or SMS…"
+                    className="w-full rounded-lg bg-transparent pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   data-testid="quick-check-submit"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
                   Inspect Now
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -307,13 +307,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         <div className="lg:col-span-5 bg-[#121e2b] relative min-h-[240px] lg:min-h-full">
           {!heroImgFailed ? (
-            <img
-              src={heroVaultImg}
-              alt="Precision-machined brushed titanium and sapphire-cobalt CYBERKAVACH protective monolith on dark architectural slate"
-              referrerPolicy="no-referrer"
-              onError={() => setHeroImgFailed(true)}
-              className="w-full h-full lg:h-full object-cover object-center"
-            />
+            <>
+              <img
+                src={heroVaultImg}
+                alt="Precision-machined brushed titanium and sapphire-cobalt CYBERKAVACH protective monolith on dark architectural slate"
+                referrerPolicy="no-referrer"
+                onError={() => setHeroImgFailed(true)}
+                className="w-full h-full object-cover object-center"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1626]/45 via-transparent to-transparent"
+              />
+            </>
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gradient-to-br from-slate-800 to-slate-900 text-[#42dcbe]">
               <CyberkavachLogo size={56} className="mb-3" />
@@ -326,7 +332,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Full-Width 4-Column Operational Summary Strip */}
       <section
         aria-label="Protection overview metrics"
-        className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-[#243b57] overflow-hidden"
+        className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#112238] border border-slate-200/90 dark:border-[#243b57] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-[#243b57] overflow-hidden"
       >
         <a
           href="#recent-scan-history"
@@ -339,7 +345,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-[#e6f0fa]">
             {scanHistory.length}
           </div>
-          <div className="text-xs text-slate-500 dark:text-[#8ea5bc]">Saved in redacted log</div>
+          <div className="text-xs text-slate-500 dark:text-[#8ea5bc]">
+            {scanHistory.length > 0 ? 'Saved in redacted log' : 'Instant 0ms check ready'}
+          </div>
         </a>
         <div className="p-5 space-y-1">
           <div className="text-xs text-slate-500 dark:text-[#9cb2c9]">High-Risk Threats Blocked</div>
@@ -367,7 +375,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-[#42dcbe]">
             {totalRedactions}
           </div>
-          <div className="text-xs text-slate-500 dark:text-[#8ea5bc]">OTPs, phones &amp; cards stripped</div>
+          <div className="text-xs text-slate-500 dark:text-[#8ea5bc]">
+            {totalRedactions > 0 ? 'OTPs, phones & cards stripped' : 'Auto-masking active'}
+          </div>
         </div>
       </section>
 
@@ -388,11 +398,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               key={id}
               type="button"
               onClick={() => onNavigate(id)}
-              className="text-left p-5 bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] hover:border-blue-400 dark:hover:border-[#42dcbe] rounded-xl transition-all duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-5 group"
+              className="text-left p-5 bg-white dark:bg-[#112238] border border-slate-200/90 dark:border-[#243b57] hover:border-blue-400 dark:hover:border-[#42dcbe] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md transition-all duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-5 group"
             >
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <Icon className="w-5 h-5 text-blue-700 dark:text-[#42dcbe]" aria-hidden="true" />
+                  <span className="w-9 h-9 rounded-lg bg-blue-50/90 dark:bg-[#17304d] border border-blue-100 dark:border-[#244366] flex items-center justify-center text-blue-700 dark:text-[#42dcbe] group-hover:bg-blue-700 group-hover:text-white dark:group-hover:bg-[#42dcbe] dark:group-hover:text-[#0c192b] transition-colors">
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </span>
                   <span className="font-mono text-[11px] text-slate-400 dark:text-[#6f89a4] tabular-nums">
                     {num}
                   </span>
@@ -542,20 +554,68 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         {scanHistory.length === 0 ? (
-          <div className="p-8 text-center space-y-3">
-            <p className="text-sm font-medium text-slate-800 dark:text-[#e6f0fa]">
-              No inspections recorded yet
-            </p>
-            <p className="text-xs text-slate-500 dark:text-[#9cb2c9] max-w-md mx-auto">
-              Use the Instant Smart Check bar above or open any analyzer to inspect your first message, URL, or QR code.
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigate('message')}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] rounded-lg transition-colors whitespace-nowrap"
-            >
-              Run First Check
-            </button>
+          <div className="p-7 sm:p-8 space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
+              <div className="space-y-1">
+                <span className="font-mono text-[11px] font-semibold text-blue-700 dark:text-[#42dcbe] tabular-nums">
+                  01
+                </span>
+                <p className="text-sm font-semibold text-slate-900 dark:text-[#e6f0fa]">
+                  Paste safely without clicking
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#9cb2c9] leading-relaxed">
+                  Drop in any suspicious link, UPI QR, or SMS—personal OTPs and numbers are masked automatically.
+                </p>
+              </div>
+              <div className="space-y-1">
+                <span className="font-mono text-[11px] font-semibold text-blue-700 dark:text-[#42dcbe] tabular-nums">
+                  02
+                </span>
+                <p className="text-sm font-semibold text-slate-900 dark:text-[#e6f0fa]">
+                  Instant verdict, AI explanation
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#9cb2c9] leading-relaxed">
+                  Local structural rules score threats immediately while AI enriches plain-language safety guidance.
+                </p>
+              </div>
+              <div className="space-y-1">
+                <span className="font-mono text-[11px] font-semibold text-blue-700 dark:text-[#42dcbe] tabular-nums">
+                  03
+                </span>
+                <p className="text-sm font-semibold text-slate-900 dark:text-[#e6f0fa]">
+                  Protect family in 115 languages
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#9cb2c9] leading-relaxed">
+                  Translate warnings across world regions and copy a clean summary to warn relatives in one click.
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 dark:border-[#1d324c] flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-500 dark:text-[#9cb2c9]">
+                Your workspace is protected and ready. Try a live sample to see instant threat detection in action.
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  data-testid="try-live-demo-scan-btn"
+                  onClick={() =>
+                    onQuickCheck('url', 'http://sbi-kyc-verify-update.xyz/pan-login')
+                  }
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] rounded-lg transition-colors whitespace-nowrap"
+                >
+                  Try Live Demo Scan
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('message')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-lg transition-colors whitespace-nowrap"
+                >
+                  Open Message Analyzer
+                </button>
+              </div>
+            </div>
           </div>
         ) : filteredHistory.length === 0 ? (
           <div className="p-8 text-center space-y-2">

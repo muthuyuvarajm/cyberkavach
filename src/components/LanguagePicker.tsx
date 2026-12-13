@@ -1,0 +1,327 @@
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Globe2, Search, X } from 'lucide-react';
+import {
+  filterLanguageGroups,
+  getShortRegionLabel,
+  type LanguagePickerGroup,
+  type LanguagePickerItem,
+} from '../utils/languageSearch';
+
+interface LanguagePickerProps<T extends LanguagePickerItem> {
+  id?: string;
+  label?: string;
+  ariaLabel?: string;
+  value: string;
+  onChange: (code: string) => void;
+  groups: LanguagePickerGroup<T>[];
+  includeAutoOption?: boolean;
+  autoOptionLabel?: string;
+  disabled?: boolean;
+  align?: 'left' | 'right';
+  placement?: 'top' | 'bottom';
+  size?: 'sm' | 'md';
+  triggerClassName?: string;
+  popoverWidthClassName?: string;
+  testId?: string;
+}
+
+export function LanguagePicker<T extends LanguagePickerItem>({
+  id,
+  ariaLabel,
+  value,
+  onChange,
+  groups,
+  includeAutoOption = false,
+  autoOptionLabel = 'Auto-detect language',
+  disabled = false,
+  align = 'left',
+  placement = 'bottom',
+  size = 'md',
+  triggerClassName = '',
+  popoverWidthClassName = 'w-80 sm:w-96',
+  testId,
+}: LanguagePickerProps<T>) {
+  const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeRegion, setActiveRegion] = useState<string>('all');
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const generatedId = useId();
+  const listboxId = `${generatedId}-listbox`;
+
+  const allLanguages = useMemo(
+    () => groups.flatMap((group) => group.languages),
+    [groups]
+  );
+
+  const selectedLanguage = useMemo(
+    () => allLanguages.find((lang) => lang.code === value) ?? null,
+    [allLanguages, value]
+  );
+
+  const filteredGroups = useMemo(
+    () => filterLanguageGroups(groups, searchQuery, activeRegion),
+    [groups, searchQuery, activeRegion]
+  );
+
+  const totalMatches = useMemo(
+    () => filteredGroups.reduce((sum, g) => sum + g.languages.length, 0),
+    [filteredGroups]
+  );
+
+  // Close on outside click or Escape key
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  // Autofocus search input when opening
+  useEffect(() => {
+    if (open) {
+      window.setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 20);
+    } else {
+      setSearchQuery('');
+      setActiveRegion('all');
+    }
+  }, [open]);
+
+  const handleSelect = (code: string) => {
+    onChange(code);
+    setOpen(false);
+  };
+
+  const displayTitle =
+    value === 'auto' && includeAutoOption
+      ? autoOptionLabel
+      : selectedLanguage
+        ? `${selectedLanguage.nativeLabel} (${selectedLanguage.label})`
+        : value;
+
+  const sizeClasses =
+    size === 'sm'
+      ? 'px-2.5 py-1.5 text-xs min-h-[34px]'
+      : 'px-3 py-2.5 text-sm min-h-[42px]';
+
+  const placementClasses =
+    placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2';
+
+  const alignClasses = align === 'right' ? 'right-0' : 'left-0';
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        id={id}
+        type="button"
+        disabled={disabled}
+        data-testid={testId}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        aria-label={ariaLabel}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] text-left font-medium text-slate-800 dark:text-[#e6f0fa] hover:border-slate-400 dark:hover:border-[#3e618a] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed transition-colors ${sizeClasses} ${triggerClassName}`}
+      >
+        <span className="truncate">{displayTitle}</span>
+        <ChevronDown
+          className={`w-4 h-4 text-slate-400 dark:text-[#7f97b0] shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div
+          id={listboxId}
+          role="dialog"
+          aria-label={ariaLabel || 'Select language'}
+          data-testid={testId ? `${testId}-popover` : undefined}
+          className={`absolute z-50 ${placementClasses} ${alignClasses} ${popoverWidthClassName} max-w-[calc(100vw-2rem)] bg-white dark:bg-[#102036] border border-slate-200 dark:border-[#2a4362] ring-1 ring-slate-900/5 dark:ring-white/10 rounded-xl shadow-2xl overflow-hidden animate-fade-in`}
+        >
+          {/* Search Bar */}
+          <div className="p-2.5 border-b border-slate-200 dark:border-[#223650] space-y-2">
+            <div className="relative">
+              <Search
+                className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f97b0] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Search ${allLanguages.length} languages or regions…`}
+                aria-label="Search languages by name, script, or region"
+                className="w-full rounded-lg border border-slate-200 dark:border-[#2a4362] bg-slate-50 dark:bg-[#0c192b] pl-8 pr-7 py-1.5 text-xs text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:bg-white dark:focus:bg-[#0c192b] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear language search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-[#e6f0fa]"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {/* World Region Quick Filter Tabs */}
+            <div
+              role="tablist"
+              aria-label="Filter languages by world region"
+              className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeRegion === 'all'}
+                onClick={() => setActiveRegion('all')}
+                className={`px-2 py-1 text-[11px] font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
+                  activeRegion === 'all'
+                    ? 'bg-blue-700 dark:bg-[#42dcbe] text-white dark:text-[#0c192b]'
+                    : 'text-slate-600 dark:text-[#9cb2c9] hover:bg-slate-100 dark:hover:bg-[#162942]'
+                }`}
+              >
+                All ({allLanguages.length})
+              </button>
+              {groups.map((group) => {
+                const isSelected = activeRegion === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActiveRegion(group.id)}
+                    className={`px-2 py-1 text-[11px] font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
+                      isSelected
+                        ? 'bg-blue-700 dark:bg-[#42dcbe] text-white dark:text-[#0c192b]'
+                        : 'text-slate-600 dark:text-[#9cb2c9] hover:bg-slate-100 dark:hover:bg-[#162942]'
+                    }`}
+                  >
+                    {getShortRegionLabel(group.id, group.label)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Scrollable Results List */}
+          <div
+            role="listbox"
+            aria-label="Available languages"
+            className="max-h-72 overflow-y-auto p-1.5 space-y-2"
+          >
+            {includeAutoOption && !searchQuery.trim() && activeRegion === 'all' && (
+              <button
+                type="button"
+                role="option"
+                aria-selected={value === 'auto'}
+                onClick={() => handleSelect('auto')}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors ${
+                  value === 'auto'
+                    ? 'bg-blue-50 dark:bg-[#18314f] text-blue-800 dark:text-[#42dcbe] font-semibold'
+                    : 'text-slate-700 dark:text-[#c7d7e8] hover:bg-slate-100 dark:hover:bg-[#162942]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Globe2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{autoOptionLabel}</span>
+                </span>
+                {value === 'auto' && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+              </button>
+            )}
+
+            {filteredGroups.length === 0 ? (
+              <div className="py-8 px-4 text-center space-y-1.5">
+                <p className="text-xs font-medium text-slate-700 dark:text-[#e6f0fa]">
+                  No languages match &ldquo;{searchQuery}&rdquo;
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setActiveRegion('all');
+                  }}
+                  className="text-xs font-medium text-blue-700 dark:text-[#42dcbe] hover:underline"
+                >
+                  Show all {allLanguages.length} languages
+                </button>
+              </div>
+            ) : (
+              filteredGroups.map((group) => (
+                <div key={group.id} className="space-y-0.5">
+                  <div className="px-2.5 pt-1.5 pb-1 flex items-center justify-between text-[11px] font-semibold text-slate-400 dark:text-[#7f97b0]">
+                    <span>{group.label}</span>
+                    <span className="font-mono tabular-nums">{group.languages.length}</span>
+                  </div>
+                  {group.languages.map((lang) => {
+                    const isSelected = lang.code === value;
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => handleSelect(lang.code)}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors ${
+                          isSelected
+                            ? 'bg-blue-50 dark:bg-[#18314f] text-blue-800 dark:text-[#42dcbe] font-semibold'
+                            : 'text-slate-800 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#162942]'
+                        }`}
+                      >
+                        <span className="min-w-0 truncate">
+                          <span>{lang.nativeLabel}</span>
+                          <span className="text-slate-500 dark:text-[#9cb2c9] font-normal">
+                            {' '}
+                            ({lang.label})
+                          </span>
+                          {lang.dir === 'rtl' && (
+                            <span className="text-[10px] font-mono text-slate-400 dark:text-[#7f97b0]">
+                              {' '}
+                              · RTL
+                            </span>
+                          )}
+                        </span>
+                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Quiet Footer Count */}
+          <div className="px-3 py-1.5 border-t border-slate-100 dark:border-[#1d324c] bg-slate-50/70 dark:bg-[#0c192b] flex items-center justify-between text-[11px] text-slate-500 dark:text-[#8ea5bc]">
+            <span className="font-mono tabular-nums">
+              {totalMatches} of {allLanguages.length} languages
+            </span>
+            <span>Esc to close</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

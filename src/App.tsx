@@ -63,6 +63,13 @@ import {
   CommunityWatchView,
   type CommunityReportPrefill,
 } from './components/CommunityWatchView';
+import { LanguagePicker } from './components/LanguagePicker';
+import { ToastBanner, type ToastNotice } from './components/ToastBanner';
+import { detectQuickCheckTarget } from './utils/quickCheckHelpers';
+import {
+  optimisticallyRemoveById,
+  restoreRemovedItem,
+} from './utils/optimisticHelpers';
 import { redactSensitiveInfo } from './utils/privacy';
 
 const THEME_STORAGE_KEY = 'cyberkavach_theme_v1';
@@ -136,9 +143,45 @@ function CyberkavachApp() {
   const [messagePrefill, setMessagePrefill] = useState<string | null>(null);
   const [urlPrefill, setUrlPrefill] = useState<string | null>(null);
   const [qrPrefill, setQrPrefill] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastNotice | null>(null);
 
   const hydratedUidRef = useRef<string | null>(null);
   const lastSavedPrefsRef = useRef<string>('');
+  const toastTimerRef = useRef<number | null>(null);
+  const pendingCloudDeletesRef = useRef<Map<string, number>>(new Map());
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  }, []);
+
+  const showToast = useCallback(
+    (notice: Omit<ToastNotice, 'id'>, durationMs = 4500) => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      setToast({ ...notice, id });
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast((current) => (current?.id === id ? null : current));
+        toastTimerRef.current = null;
+      }, durationMs);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      pendingCloudDeletesRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      pendingCloudDeletesRef.current.clear();
+    };
+  }, []);
 
   const copy = UI_TRANSLATIONS[language];
 
@@ -344,34 +387,91 @@ function CyberkavachApp() {
     [user, localOnlyMode]
   );
 
-  const handleDeleteHistoryItem = async (item: ScanHistoryItem) => {
-    if (item.source === 'cloud' && user) {
-      try {
-        await deleteCloudScanRecord(user.uid, item.id);
-      } catch (err) {
-        console.error('Failed to delete cloud scan record:', err);
-        return;
-      }
+  const persistLocalScans = (items: ScanHistoryItem[]) => {
+    try {
+      localStorage.setItem(
+        'cyberkavach_local_scan_history_v1',
+        JSON.stringify(items.filter((x) => x.source === 'local'))
+      );
+    } catch {
+      // ignore
     }
+  };
+
+  const handleDeleteHistoryItem = (item: ScanHistoryItem) => {
+    let removedIndex = 0;
     setScanHistory((prev) => {
-      const next = prev.filter((x) => x.id !== item.id);
+      const { next, index } = optimisticallyRemoveById(prev, item.id);
+      removedIndex = index === -1 ? 0 : index;
       if (item.source === 'local') {
-        try {
-          localStorage.setItem(
-            'cyberkavach_local_scan_history_v1',
-            JSON.stringify(next.filter((x) => x.source === 'local'))
-          );
-        } catch {
-          // ignore
-        }
+        persistLocalScans(next);
       }
       return next;
+    });
+
+    const deleteKey = `scan:${item.id}`;
+    const existingTimer = pendingCloudDeletesRef.current.get(deleteKey);
+    if (existingTimer !== undefined) {
+      window.clearTimeout(existingTimer);
+      pendingCloudDeletesRef.current.delete(deleteKey);
+    }
+
+    if (item.source === 'cloud' && user) {
+      const uid = user.uid;
+      const timerId = window.setTimeout(() => {
+        pendingCloudDeletesRef.current.delete(deleteKey);
+        void deleteCloudScanRecord(uid, item.id).catch((err) => {
+          console.error('Failed to delete cloud scan record:', err);
+          setScanHistory((prev) => restoreRemovedItem(prev, item, removedIndex));
+          showToast({
+            message: 'Could not delete cloud scan entry — restored automatically.',
+            tone: 'error',
+          });
+        });
+      }, 4500);
+      pendingCloudDeletesRef.current.set(deleteKey, timerId);
+    }
+
+    showToast({
+      message: `Removed "${item.scamType}" from scan history.`,
+      tone: 'info',
+      actionLabel: 'Undo',
+      onAction: () => {
+        const pending = pendingCloudDeletesRef.current.get(deleteKey);
+        if (pending !== undefined) {
+          window.clearTimeout(pending);
+          pendingCloudDeletesRef.current.delete(deleteKey);
+        }
+        setScanHistory((prev) => {
+          const restored = restoreRemovedItem(prev, item, removedIndex);
+          if (item.source === 'local') {
+            persistLocalScans(restored);
+          }
+          return restored;
+        });
+        showToast({ message: 'Scan entry restored.', tone: 'success' }, 2600);
+      },
     });
   };
 
   const handleClearLocalHistory = () => {
+    const previousLocal = scanHistory.filter((item) => item.source === 'local');
+    if (previousLocal.length === 0) return;
     clearLocalScanHistory();
     setScanHistory((prev) => prev.filter((x) => x.source !== 'local'));
+    showToast({
+      message: `Cleared ${previousLocal.length} local scan ${previousLocal.length === 1 ? 'entry' : 'entries'}.`,
+      tone: 'info',
+      actionLabel: 'Undo',
+      onAction: () => {
+        setScanHistory((prev) => {
+          const merged = [...previousLocal, ...prev.filter((x) => x.source === 'cloud')].slice(0, 25);
+          persistLocalScans(merged);
+          return merged;
+        });
+        showToast({ message: 'Local scan history restored.', tone: 'success' }, 2600);
+      },
+    });
   };
 
   const handleTranslationCompleted = useCallback(
@@ -417,34 +517,91 @@ function CyberkavachApp() {
     [user, localOnlyMode]
   );
 
-  const handleDeleteTranslationItem = async (item: TranslationHistoryItem) => {
-    if (item.source === 'cloud' && user) {
-      try {
-        await deleteCloudTranslationRecord(user.uid, item.id);
-      } catch (err) {
-        console.error('Failed to delete cloud translation record:', err);
-        return;
-      }
+  const persistLocalTranslations = (items: TranslationHistoryItem[]) => {
+    try {
+      localStorage.setItem(
+        'cyberkavach_local_translation_history_v1',
+        JSON.stringify(items.filter((x) => x.source === 'local'))
+      );
+    } catch {
+      // ignore
     }
+  };
+
+  const handleDeleteTranslationItem = (item: TranslationHistoryItem) => {
+    let removedIndex = 0;
     setTranslationHistory((prev) => {
-      const next = prev.filter((x) => x.id !== item.id);
+      const { next, index } = optimisticallyRemoveById(prev, item.id);
+      removedIndex = index === -1 ? 0 : index;
       if (item.source === 'local') {
-        try {
-          localStorage.setItem(
-            'cyberkavach_local_translation_history_v1',
-            JSON.stringify(next.filter((x) => x.source === 'local'))
-          );
-        } catch {
-          // ignore
-        }
+        persistLocalTranslations(next);
       }
       return next;
+    });
+
+    const deleteKey = `trn:${item.id}`;
+    const existingTimer = pendingCloudDeletesRef.current.get(deleteKey);
+    if (existingTimer !== undefined) {
+      window.clearTimeout(existingTimer);
+      pendingCloudDeletesRef.current.delete(deleteKey);
+    }
+
+    if (item.source === 'cloud' && user) {
+      const uid = user.uid;
+      const timerId = window.setTimeout(() => {
+        pendingCloudDeletesRef.current.delete(deleteKey);
+        void deleteCloudTranslationRecord(uid, item.id).catch((err) => {
+          console.error('Failed to delete cloud translation record:', err);
+          setTranslationHistory((prev) => restoreRemovedItem(prev, item, removedIndex));
+          showToast({
+            message: 'Could not delete cloud translation — restored automatically.',
+            tone: 'error',
+          });
+        });
+      }, 4500);
+      pendingCloudDeletesRef.current.set(deleteKey, timerId);
+    }
+
+    showToast({
+      message: 'Translation entry removed.',
+      tone: 'info',
+      actionLabel: 'Undo',
+      onAction: () => {
+        const pending = pendingCloudDeletesRef.current.get(deleteKey);
+        if (pending !== undefined) {
+          window.clearTimeout(pending);
+          pendingCloudDeletesRef.current.delete(deleteKey);
+        }
+        setTranslationHistory((prev) => {
+          const restored = restoreRemovedItem(prev, item, removedIndex);
+          if (item.source === 'local') {
+            persistLocalTranslations(restored);
+          }
+          return restored;
+        });
+        showToast({ message: 'Translation restored.', tone: 'success' }, 2600);
+      },
     });
   };
 
   const handleClearLocalTranslations = () => {
+    const previousLocal = translationHistory.filter((item) => item.source === 'local');
+    if (previousLocal.length === 0) return;
     clearLocalTranslationHistory();
     setTranslationHistory((prev) => prev.filter((x) => x.source !== 'local'));
+    showToast({
+      message: `Cleared ${previousLocal.length} local translation ${previousLocal.length === 1 ? 'entry' : 'entries'}.`,
+      tone: 'info',
+      actionLabel: 'Undo',
+      onAction: () => {
+        setTranslationHistory((prev) => {
+          const merged = [...previousLocal, ...prev.filter((x) => x.source === 'cloud')].slice(0, 25);
+          persistLocalTranslations(merged);
+          return merged;
+        });
+        showToast({ message: 'Local translation history restored.', tone: 'success' }, 2600);
+      },
+    });
   };
 
   const handlePrefillCommunityReport = useCallback((prefill: CommunityReportPrefill) => {
@@ -489,9 +646,9 @@ function CyberkavachApp() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0c192b] text-slate-900 dark:text-[#e6f0fa] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#f6f8fb] dark:bg-[#0b1626] text-slate-900 dark:text-[#e6f0fa] flex flex-col lg:flex-row">
       {/* Desktop Sidebar Navigation */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white dark:bg-[#102036] border-r border-slate-200 dark:border-[#223650]">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:z-40 bg-white dark:bg-[#102036] border-r border-slate-200 dark:border-[#223650]">
         <div className="h-16 px-5 flex items-center border-b border-slate-200 dark:border-[#223650]">
           <button
             type="button"
@@ -567,90 +724,94 @@ function CyberkavachApp() {
           </div>
         </nav>
 
-        {/* Sidebar Accessibility, Offline Mode, Theme & Language Controls */}
-        <div className="p-4 border-t border-slate-200 dark:border-[#223650] space-y-2.5">
-          <div className="space-y-1">
+        {/* Sidebar Accessibility, Offline Mode, Theme & World Language Controls */}
+        <div className="p-4 border-t border-slate-200 dark:border-[#223650] space-y-3">
+          <div className="space-y-1.5">
             <label
               htmlFor="sidebar-language-select"
-              className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-[#b6c7d8]"
+              className="flex items-center justify-between gap-1.5 text-xs font-medium text-slate-600 dark:text-[#b6c7d8]"
             >
-              <Languages className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f97b0]" aria-hidden="true" />
-              {copy.languageLabel}
+              <span className="inline-flex items-center gap-1.5">
+                <Languages className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f97b0]" aria-hidden="true" />
+                {copy.languageLabel}
+              </span>
+              <span className="font-mono text-[10px] text-slate-400 dark:text-[#7f97b0] tabular-nums">
+                57 UI
+              </span>
             </label>
-            <select
+            <LanguagePicker
               id="sidebar-language-select"
+              ariaLabel={copy.languageLabel}
+              testId="sidebar-language-picker"
               value={language}
-              onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-              className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-2.5 py-2 text-xs font-medium text-slate-800 dark:text-[#e6f0fa] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
-            >
-              {UI_REGION_GROUPS.map((group) => (
-                <optgroup key={group.id} label={group.label}>
-                  {group.languages.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeLabel} ({lang.label})
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+              onChange={(code) => setLanguage(code as SupportedLanguage)}
+              groups={UI_REGION_GROUPS}
+              placement="top"
+              align="left"
+              size="sm"
+              popoverWidthClassName="w-72 sm:w-80"
+            />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setLocalOnlyMode((prev) => !prev)}
-            aria-pressed={localOnlyMode}
-            className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
-              localOnlyMode
-                ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
-                : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
-            }`}
+          <div
+            role="group"
+            aria-label="Quick workspace preferences"
+            className="grid grid-cols-3 gap-1.5"
           >
-            <span className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setLocalOnlyMode((prev) => !prev)}
+              aria-pressed={localOnlyMode}
+              aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
+              title={copy.localOnlyLabel}
+              className={`flex flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                localOnlyMode
+                  ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
+                  : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-600 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
+              }`}
+            >
               <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              {copy.localOnlyLabel}
-            </span>
-            <span className="font-mono text-[11px]">{localOnlyMode ? 'On' : 'Off'}</span>
-          </button>
+              <span>Offline</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setDarkMode((prev) => !prev)}
-            aria-pressed={darkMode}
-            className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
-              darkMode
-                ? 'bg-[#18314f] border-[#42dcbe]/60 text-[#42dcbe]'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setDarkMode((prev) => !prev)}
+              aria-pressed={darkMode}
+              aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Navy' : 'Light'}`}
+              title={copy.darkThemeLabel}
+              className={`flex flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                darkMode
+                  ? 'bg-[#18314f] border-[#42dcbe]/60 text-[#42dcbe]'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
               {darkMode ? (
                 <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               ) : (
                 <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               )}
-              {copy.darkThemeLabel}
-            </span>
-            <span className="font-mono text-[11px]">{darkMode ? 'Navy' : 'Light'}</span>
-          </button>
+              <span>{darkMode ? 'Navy' : 'Light'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setLargeTextMode((prev) => !prev)}
-            aria-pressed={largeTextMode}
-            className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
-              largeTextMode
-                ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
-                : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setLargeTextMode((prev) => !prev)}
+              aria-pressed={largeTextMode}
+              aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
+              title={copy.largeTextLabel}
+              className={`flex flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                largeTextMode
+                  ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
+                  : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-600 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
+              }`}
+            >
               <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              {copy.largeTextLabel}
-            </span>
-            <span className="font-mono text-[11px]">{largeTextMode ? 'On' : 'Off'}</span>
-          </button>
+              <span>Text+</span>
+            </button>
+          </div>
 
-          <p className="text-[11px] text-slate-500 dark:text-[#8ea5bc] leading-relaxed pt-0.5">
+          <p className="text-[11px] text-slate-500 dark:text-[#8ea5bc] leading-relaxed">
             {copy.tagline}
           </p>
         </div>
@@ -703,59 +864,82 @@ function CyberkavachApp() {
               })}
             </nav>
 
-            <div className="p-4 border-t border-slate-200 dark:border-[#223650] space-y-2.5">
-              <label
-                htmlFor="mobile-language-select"
-                className="text-xs font-medium text-slate-600 dark:text-[#b6c7d8] block"
-              >
-                {copy.languageLabel}
-              </label>
-              <select
-                id="mobile-language-select"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3 py-2 text-sm text-slate-800 dark:text-[#e6f0fa]"
-              >
-                {UI_REGION_GROUPS.map((group) => (
-                  <optgroup key={group.id} label={group.label}>
-                    {group.languages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.nativeLabel} ({lang.label})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+            <div className="p-4 border-t border-slate-200 dark:border-[#223650] space-y-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="mobile-language-select"
+                  className="text-xs font-medium text-slate-600 dark:text-[#b6c7d8] block"
+                >
+                  {copy.languageLabel}
+                </label>
+                <LanguagePicker
+                  id="mobile-language-select"
+                  ariaLabel={copy.languageLabel}
+                  testId="mobile-language-picker"
+                  value={language}
+                  onChange={(code) => setLanguage(code as SupportedLanguage)}
+                  groups={UI_REGION_GROUPS}
+                  placement="top"
+                  align="left"
+                  size="sm"
+                  popoverWidthClassName="w-64"
+                />
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setLocalOnlyMode((prev) => !prev)}
-                aria-pressed={localOnlyMode}
-                className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-[#243b57] text-slate-800 dark:text-[#e6f0fa]"
+              <div
+                role="group"
+                aria-label="Mobile workspace preferences"
+                className="grid grid-cols-3 gap-1.5"
               >
-                <span>{copy.localOnlyLabel}</span>
-                <span className="font-mono">{localOnlyMode ? 'On' : 'Off'}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setLocalOnlyMode((prev) => !prev)}
+                  aria-pressed={localOnlyMode}
+                  aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
+                  className={`flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                    localOnlyMode
+                      ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
+                      : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#e6f0fa]'
+                  }`}
+                >
+                  <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Offline</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setDarkMode((prev) => !prev)}
-                aria-pressed={darkMode}
-                className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-[#243b57] text-slate-800 dark:text-[#e6f0fa]"
-              >
-                <span>{copy.darkThemeLabel}</span>
-                <span className="font-mono">{darkMode ? 'Navy' : 'Light'}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setDarkMode((prev) => !prev)}
+                  aria-pressed={darkMode}
+                  aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Navy' : 'Light'}`}
+                  className={`flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                    darkMode
+                      ? 'bg-[#18314f] border-[#42dcbe]/60 text-[#42dcbe]'
+                      : 'bg-white border-slate-200 text-slate-700'
+                  }`}
+                >
+                  {darkMode ? (
+                    <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{darkMode ? 'Navy' : 'Light'}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setLargeTextMode((prev) => !prev)}
-                aria-pressed={largeTextMode}
-                className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-[#243b57] text-slate-800 dark:text-[#e6f0fa]"
-              >
-                <span>{copy.largeTextLabel}</span>
-                <span className="font-mono">{largeTextMode ? 'On' : 'Off'}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setLargeTextMode((prev) => !prev)}
+                  aria-pressed={largeTextMode}
+                  aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
+                  className={`flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                    largeTextMode
+                      ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
+                      : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#e6f0fa]'
+                  }`}
+                >
+                  <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Text+</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -910,94 +1094,110 @@ function CyberkavachApp() {
         )}
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-          {activeModule === 'overview' && (
-            <OverviewView
-              copy={copy}
-              scanHistory={scanHistory}
-              communityReports={communityReports}
-              totalRedactions={totalRedactions}
-              accountLabel={user ? user.displayName || 'Signed-in Member' : 'Local Session'}
-              localOnlyMode={localOnlyMode}
-              onToggleLocalOnly={() => setLocalOnlyMode((prev) => !prev)}
-              onNavigate={navigateTo}
-              onQuickCheck={handleQuickCheck}
-              onDeleteHistoryItem={(item) => void handleDeleteHistoryItem(item)}
-              onClearLocalHistory={handleClearLocalHistory}
-            />
-          )}
+          <div key={activeModule} className="animate-fade-in">
+            {activeModule === 'overview' && (
+              <OverviewView
+                copy={copy}
+                scanHistory={scanHistory}
+                communityReports={communityReports}
+                totalRedactions={totalRedactions}
+                accountLabel={user ? user.displayName || 'Signed-in Member' : 'Local Session'}
+                localOnlyMode={localOnlyMode}
+                onToggleLocalOnly={() => setLocalOnlyMode((prev) => !prev)}
+                onNavigate={navigateTo}
+                onQuickCheck={handleQuickCheck}
+                onDeleteHistoryItem={(item) => void handleDeleteHistoryItem(item)}
+                onClearLocalHistory={handleClearLocalHistory}
+              />
+            )}
 
-          {activeModule === 'message' && (
-            <MessageScannerView
-              language={language}
-              copy={copy}
-              localOnlyMode={localOnlyMode}
-              prefillText={messagePrefill}
-              onClearPrefill={() => setMessagePrefill(null)}
-              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-              onPrefillCommunityReport={handlePrefillCommunityReport}
-            />
-          )}
+            {activeModule === 'message' && (
+              <MessageScannerView
+                language={language}
+                copy={copy}
+                localOnlyMode={localOnlyMode}
+                prefillText={messagePrefill}
+                onClearPrefill={() => setMessagePrefill(null)}
+                onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
+                onSummaryCopied={() =>
+                  showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
+                }
+                onPrefillCommunityReport={handlePrefillCommunityReport}
+              />
+            )}
 
-          {activeModule === 'url' && (
-            <UrlScannerView
-              language={language}
-              copy={copy}
-              localOnlyMode={localOnlyMode}
-              prefillUrl={urlPrefill}
-              onClearPrefill={() => setUrlPrefill(null)}
-              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-              onPrefillCommunityReport={handlePrefillCommunityReport}
-            />
-          )}
+            {activeModule === 'url' && (
+              <UrlScannerView
+                language={language}
+                copy={copy}
+                localOnlyMode={localOnlyMode}
+                prefillUrl={urlPrefill}
+                onClearPrefill={() => setUrlPrefill(null)}
+                onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
+                onSummaryCopied={() =>
+                  showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
+                }
+                onPrefillCommunityReport={handlePrefillCommunityReport}
+              />
+            )}
 
-          {activeModule === 'qr' && (
-            <QrScannerView
-              language={language}
-              copy={copy}
-              localOnlyMode={localOnlyMode}
-              prefillPayload={qrPrefill}
-              onClearPrefill={() => setQrPrefill(null)}
-              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-              onPrefillCommunityReport={handlePrefillCommunityReport}
-            />
-          )}
+            {activeModule === 'qr' && (
+              <QrScannerView
+                language={language}
+                copy={copy}
+                localOnlyMode={localOnlyMode}
+                prefillPayload={qrPrefill}
+                onClearPrefill={() => setQrPrefill(null)}
+                onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
+                onSummaryCopied={() =>
+                  showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
+                }
+                onPrefillCommunityReport={handlePrefillCommunityReport}
+              />
+            )}
 
-          {activeModule === 'translate' && (
-            <TranslatorView
-              language={language}
-              copy={copy}
-              localOnlyMode={localOnlyMode}
-              defaultTargetLanguage={defaultTranslationTarget}
-              onDefaultTargetLanguageChange={setDefaultTranslationTarget}
-              translationHistory={translationHistory}
-              onTranslationCompleted={(raw, res) => void handleTranslationCompleted(raw, res)}
-              onDeleteTranslationItem={(item) => void handleDeleteTranslationItem(item)}
-              onClearLocalTranslations={handleClearLocalTranslations}
-              onDisableLocalOnly={() => setLocalOnlyMode(false)}
-              onSendToMessageScanner={handleSendToMessageScanner}
-            />
-          )}
+            {activeModule === 'translate' && (
+              <TranslatorView
+                language={language}
+                copy={copy}
+                localOnlyMode={localOnlyMode}
+                defaultTargetLanguage={defaultTranslationTarget}
+                onDefaultTargetLanguageChange={setDefaultTranslationTarget}
+                translationHistory={translationHistory}
+                onTranslationCompleted={(raw, res) => void handleTranslationCompleted(raw, res)}
+                onDeleteTranslationItem={(item) => handleDeleteTranslationItem(item)}
+                onClearLocalTranslations={handleClearLocalTranslations}
+                onDisableLocalOnly={() => setLocalOnlyMode(false)}
+                onSendToMessageScanner={handleSendToMessageScanner}
+              />
+            )}
 
-          {activeModule === 'community' && (
-            <CommunityWatchView
-              user={user}
-              copy={copy}
-              reports={communityReports}
-              isLoadingReports={isLoadingReports}
-              prefill={reportPrefill}
-              onClearPrefill={() => setReportPrefill(null)}
-              onReportSubmitted={(created) =>
-                setCommunityReports((prev) => [created, ...prev])
-              }
-              onReportUpdated={(reportId, patch) =>
-                setCommunityReports((prev) =>
-                  prev.map((r) => (r.id === reportId ? { ...r, ...patch } : r))
-                )
-              }
-              onSignIn={() => openSignInModal('signin')}
-              isAuthenticating={isAuthenticating}
-            />
-          )}
+            {activeModule === 'community' && (
+              <CommunityWatchView
+                user={user}
+                copy={copy}
+                reports={communityReports}
+                isLoadingReports={isLoadingReports}
+                prefill={reportPrefill}
+                onClearPrefill={() => setReportPrefill(null)}
+                onReportSubmitted={(created) =>
+                  setCommunityReports((prev) => [created, ...prev])
+                }
+                onReportUpdated={(reportId, patch) =>
+                  setCommunityReports((prev) =>
+                    prev.map((r) => (r.id === reportId ? { ...r, ...patch } : r))
+                  )
+                }
+                onInspectIndicator={(rawIndicator) => {
+                  const detected = detectQuickCheckTarget(rawIndicator);
+                  handleQuickCheck(detected.channel, detected.normalized);
+                }}
+                onNotify={(message, tone) => showToast({ message, tone: tone ?? 'success' }, 3200)}
+                onSignIn={() => openSignInModal('signin')}
+                isAuthenticating={isAuthenticating}
+              />
+            )}
+          </div>
         </main>
 
         <footer className="border-t border-slate-200 dark:border-[#223650] bg-white dark:bg-[#102036] px-4 sm:px-6 lg:px-8 py-4">
@@ -1018,6 +1218,7 @@ function CyberkavachApp() {
         </footer>
       </div>
 
+      <ToastBanner toast={toast} onDismiss={dismissToast} />
       <SignInModal />
     </div>
   );
