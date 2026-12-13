@@ -151,6 +151,3 @@ export async function testFirestoreConnection(): Promise<boolean> {
   }
 }
 
-if (typeof window !== 'undefined') {
-  void testFirestoreConnection();
-}

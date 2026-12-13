@@ -1,40 +1,219 @@
 import type { AiRedFlag, AnalysisReport } from '../types/cyberkavach';
 
-export type TranslationLanguageCode =
+export type UiLanguageCode =
+  // India — Official (English + All 22 Scheduled Languages) (23)
   | 'en'
   | 'hi'
-  | 'ta'
-  | 'te'
   | 'bn'
+  | 'te'
   | 'mr'
+  | 'ta'
+  | 'ur'
+  | 'gu'
   | 'kn'
   | 'ml'
-  | 'gu'
-  | 'pa'
   | 'or'
+  | 'pa'
   | 'as'
-  | 'ur'
+  | 'mai'
+  | 'sat'
+  | 'ks'
   | 'ne'
-  | 'si'
+  | 'kok'
+  | 'sd'
+  | 'doi'
+  | 'mni'
+  | 'brx'
+  | 'sa'
+  // India — Regional (6)
+  | 'bho'
+  | 'raj'
+  | 'hne'
+  | 'bgc'
+  | 'tcy'
+  | 'lus'
+  // Europe (9)
   | 'es'
   | 'fr'
   | 'de'
-  | 'it'
   | 'pt'
+  | 'it'
   | 'ru'
+  | 'nl'
+  | 'pl'
+  | 'uk'
+  // East & Southeast Asia (9)
   | 'zh'
+  | 'zh-TW'
   | 'ja'
   | 'ko'
-  | 'ar'
-  | 'fa'
-  | 'tr'
   | 'id'
+  | 'ms'
   | 'vi'
   | 'th'
-  | 'nl'
-  | 'sw';
+  | 'tl'
+  // Middle East, North Africa & Central Asia (4)
+  | 'ar'
+  | 'fa'
+  | 'he'
+  | 'tr'
+  // Sub-Saharan Africa (4)
+  | 'sw'
+  | 'am'
+  | 'yo'
+  | 'ha'
+  // Americas & Oceania Regional (2)
+  | 'ht'
+  | 'mi';
 
-export type TranslationLanguageGroup = 'indian' | 'global';
+export const UI_LANGUAGE_CODES: readonly UiLanguageCode[] = [
+  // India — Official (23)
+  'en',
+  'hi',
+  'bn',
+  'te',
+  'mr',
+  'ta',
+  'ur',
+  'gu',
+  'kn',
+  'ml',
+  'or',
+  'pa',
+  'as',
+  'mai',
+  'sat',
+  'ks',
+  'ne',
+  'kok',
+  'sd',
+  'doi',
+  'mni',
+  'brx',
+  'sa',
+  // India — Regional (6)
+  'bho',
+  'raj',
+  'hne',
+  'bgc',
+  'tcy',
+  'lus',
+  // Europe (9)
+  'es',
+  'fr',
+  'de',
+  'pt',
+  'it',
+  'ru',
+  'nl',
+  'pl',
+  'uk',
+  // East & Southeast Asia (9)
+  'zh',
+  'zh-TW',
+  'ja',
+  'ko',
+  'id',
+  'ms',
+  'vi',
+  'th',
+  'tl',
+  // Middle East, North Africa & Central Asia (4)
+  'ar',
+  'fa',
+  'he',
+  'tr',
+  // Sub-Saharan Africa (4)
+  'sw',
+  'am',
+  'yo',
+  'ha',
+  // Americas & Oceania Regional (2)
+  'ht',
+  'mi',
+] as const;
+
+const UI_LANGUAGE_SET = new Set<string>(UI_LANGUAGE_CODES);
+
+export function isSupportedUiLanguage(code: string): code is UiLanguageCode {
+  return UI_LANGUAGE_SET.has(code);
+}
+
+export type TranslationLanguageCode =
+  | UiLanguageCode
+  // Additional South Asia & Indian Regional (9)
+  | 'awa'
+  | 'mag'
+  | 'mwr'
+  | 'kha'
+  | 'si'
+  | 'ps'
+  | 'my'
+  | 'dz'
+  | 'dv'
+  // Additional East & Southeast Asia (7)
+  | 'yue'
+  | 'km'
+  | 'lo'
+  | 'jv'
+  | 'su'
+  | 'ceb'
+  | 'mn'
+  // Additional Europe (20)
+  | 'el'
+  | 'sv'
+  | 'ro'
+  | 'cs'
+  | 'hu'
+  | 'fi'
+  | 'da'
+  | 'no'
+  | 'bg'
+  | 'hr'
+  | 'sr'
+  | 'sk'
+  | 'sl'
+  | 'lt'
+  | 'lv'
+  | 'et'
+  | 'sq'
+  | 'ca'
+  | 'eu'
+  | 'ga'
+  // Additional Middle East, North Africa & Central Asia (8)
+  | 'ku'
+  | 'ckb'
+  | 'az'
+  | 'ka'
+  | 'hy'
+  | 'kk'
+  | 'uz'
+  | 'ky'
+  // Additional Sub-Saharan Africa (8)
+  | 'ig'
+  | 'zu'
+  | 'xh'
+  | 'af'
+  | 'so'
+  | 'om'
+  | 'rw'
+  | 'mg'
+  // Additional Americas & Oceania (6)
+  | 'qu'
+  | 'gn'
+  | 'sm'
+  | 'haw'
+  | 'fj'
+  | 'to';
+
+export type TranslationLanguageGroup =
+  | 'indian_official'
+  | 'south_asia_regional'
+  | 'east_se_asia'
+  | 'europe'
+  | 'mena_central_asia'
+  | 'africa'
+  | 'americas_oceania';
 
 export interface TranslationLanguageOption {
   code: TranslationLanguageCode;
@@ -45,50 +224,213 @@ export interface TranslationLanguageOption {
 }
 
 export const TRANSLATION_LANGUAGES: TranslationLanguageOption[] = [
-  // Indian & South Asian Languages
-  { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr', group: 'indian' },
-  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', dir: 'ltr', group: 'indian' },
-  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', dir: 'ltr', group: 'indian' },
-  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', dir: 'ltr', group: 'indian' },
-  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', dir: 'ltr', group: 'indian' },
-  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', dir: 'ltr', group: 'indian' },
-  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', dir: 'ltr', group: 'indian' },
-  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', dir: 'ltr', group: 'indian' },
-  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', dir: 'ltr', group: 'indian' },
-  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', dir: 'ltr', group: 'indian' },
-  { code: 'or', label: 'Odia', nativeLabel: 'ଓଡ଼ିଆ', dir: 'ltr', group: 'indian' },
-  { code: 'as', label: 'Assamese', nativeLabel: 'অসমীয়া', dir: 'ltr', group: 'indian' },
-  { code: 'ur', label: 'Urdu', nativeLabel: 'اردو', dir: 'rtl', group: 'indian' },
-  { code: 'ne', label: 'Nepali', nativeLabel: 'नेपाली', dir: 'ltr', group: 'indian' },
-  { code: 'si', label: 'Sinhala', nativeLabel: 'සිංහල', dir: 'ltr', group: 'indian' },
+  // 1. India — Official (English + All 22 Scheduled Languages) (23)
+  { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr', group: 'indian_official' },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', dir: 'ltr', group: 'indian_official' },
+  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', dir: 'ltr', group: 'indian_official' },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', dir: 'ltr', group: 'indian_official' },
+  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', dir: 'ltr', group: 'indian_official' },
+  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', dir: 'ltr', group: 'indian_official' },
+  { code: 'ur', label: 'Urdu', nativeLabel: 'اردو', dir: 'rtl', group: 'indian_official' },
+  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', dir: 'ltr', group: 'indian_official' },
+  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', dir: 'ltr', group: 'indian_official' },
+  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', dir: 'ltr', group: 'indian_official' },
+  { code: 'or', label: 'Odia', nativeLabel: 'ଓଡ଼ିଆ', dir: 'ltr', group: 'indian_official' },
+  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', dir: 'ltr', group: 'indian_official' },
+  { code: 'as', label: 'Assamese', nativeLabel: 'অসমীয়া', dir: 'ltr', group: 'indian_official' },
+  { code: 'mai', label: 'Maithili', nativeLabel: 'मैथिली', dir: 'ltr', group: 'indian_official' },
+  { code: 'sat', label: 'Santali', nativeLabel: 'संताली', dir: 'ltr', group: 'indian_official' },
+  { code: 'ks', label: 'Kashmiri', nativeLabel: 'کٲشُر', dir: 'rtl', group: 'indian_official' },
+  { code: 'ne', label: 'Nepali', nativeLabel: 'नेपाली', dir: 'ltr', group: 'indian_official' },
+  { code: 'kok', label: 'Konkani', nativeLabel: 'कोंकणी', dir: 'ltr', group: 'indian_official' },
+  { code: 'sd', label: 'Sindhi', nativeLabel: 'سنڌي', dir: 'rtl', group: 'indian_official' },
+  { code: 'doi', label: 'Dogri', nativeLabel: 'डोगरी', dir: 'ltr', group: 'indian_official' },
+  { code: 'mni', label: 'Manipuri (Meitei)', nativeLabel: 'মণিপুরী', dir: 'ltr', group: 'indian_official' },
+  { code: 'brx', label: 'Bodo', nativeLabel: 'बड़ो', dir: 'ltr', group: 'indian_official' },
+  { code: 'sa', label: 'Sanskrit', nativeLabel: 'संस्कृतम्', dir: 'ltr', group: 'indian_official' },
 
-  // Global Languages
-  { code: 'es', label: 'Spanish', nativeLabel: 'Español', dir: 'ltr', group: 'global' },
-  { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr', group: 'global' },
-  { code: 'de', label: 'German', nativeLabel: 'Deutsch', dir: 'ltr', group: 'global' },
-  { code: 'it', label: 'Italian', nativeLabel: 'Italiano', dir: 'ltr', group: 'global' },
-  { code: 'pt', label: 'Portuguese', nativeLabel: 'Português', dir: 'ltr', group: 'global' },
-  { code: 'ru', label: 'Russian', nativeLabel: 'Русский', dir: 'ltr', group: 'global' },
-  { code: 'zh', label: 'Chinese (Simplified)', nativeLabel: '简体中文', dir: 'ltr', group: 'global' },
-  { code: 'ja', label: 'Japanese', nativeLabel: '日本語', dir: 'ltr', group: 'global' },
-  { code: 'ko', label: 'Korean', nativeLabel: '한국어', dir: 'ltr', group: 'global' },
-  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl', group: 'global' },
-  { code: 'fa', label: 'Persian', nativeLabel: 'فارسی', dir: 'rtl', group: 'global' },
-  { code: 'tr', label: 'Turkish', nativeLabel: 'Türkçe', dir: 'ltr', group: 'global' },
-  { code: 'id', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia', dir: 'ltr', group: 'global' },
-  { code: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt', dir: 'ltr', group: 'global' },
-  { code: 'th', label: 'Thai', nativeLabel: 'ไทย', dir: 'ltr', group: 'global' },
-  { code: 'nl', label: 'Dutch', nativeLabel: 'Nederlands', dir: 'ltr', group: 'global' },
-  { code: 'sw', label: 'Swahili', nativeLabel: 'Kiswahili', dir: 'ltr', group: 'global' },
+  // 2. South Asia & Indian Regional (15)
+  { code: 'bho', label: 'Bhojpuri', nativeLabel: 'भोजपुरी', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'raj', label: 'Rajasthani', nativeLabel: 'राजस्थानी', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'hne', label: 'Chhattisgarhi', nativeLabel: 'छत्तीसगढ़ी', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'bgc', label: 'Haryanvi', nativeLabel: 'हरियाणवी', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'awa', label: 'Awadhi', nativeLabel: 'अवधी', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'mag', label: 'Magahi', nativeLabel: 'मगही', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'mwr', label: 'Marwari', nativeLabel: 'मारवाड़ी', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'tcy', label: 'Tulu', nativeLabel: 'ತುಳು', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'lus', label: 'Mizo', nativeLabel: 'Mizo ṭawng', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'kha', label: 'Khasi', nativeLabel: 'Khasi', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'si', label: 'Sinhala', nativeLabel: 'සිංහල', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'ps', label: 'Pashto', nativeLabel: 'پښتو', dir: 'rtl', group: 'south_asia_regional' },
+  { code: 'my', label: 'Burmese', nativeLabel: 'မြန်မာ', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'dz', label: 'Dzongkha', nativeLabel: 'རྫོང་ཁ', dir: 'ltr', group: 'south_asia_regional' },
+  { code: 'dv', label: 'Dhivehi (Maldivian)', nativeLabel: 'ދިވެހި', dir: 'rtl', group: 'south_asia_regional' },
+
+  // 3. East & Southeast Asia (16)
+  { code: 'zh', label: 'Chinese (Simplified)', nativeLabel: '简体中文', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'zh-TW', label: 'Chinese (Traditional)', nativeLabel: '繁體中文', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'yue', label: 'Cantonese', nativeLabel: '粵語', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'ja', label: 'Japanese', nativeLabel: '日本語', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'ko', label: 'Korean', nativeLabel: '한국어', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'id', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'ms', label: 'Malay', nativeLabel: 'Bahasa Melayu', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'tl', label: 'Filipino (Tagalog)', nativeLabel: 'Filipino', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'th', label: 'Thai', nativeLabel: 'ไทย', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'km', label: 'Khmer (Cambodian)', nativeLabel: 'ភាសាខ្មែរ', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'lo', label: 'Lao', nativeLabel: 'ພາສາລາວ', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'jv', label: 'Javanese', nativeLabel: 'Basa Jawa', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'su', label: 'Sundanese', nativeLabel: 'Basa Sunda', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'ceb', label: 'Cebuano', nativeLabel: 'Cebuano', dir: 'ltr', group: 'east_se_asia' },
+  { code: 'mn', label: 'Mongolian', nativeLabel: 'Монгол', dir: 'ltr', group: 'east_se_asia' },
+
+  // 4. Europe (29)
+  { code: 'es', label: 'Spanish', nativeLabel: 'Español', dir: 'ltr', group: 'europe' },
+  { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr', group: 'europe' },
+  { code: 'de', label: 'German', nativeLabel: 'Deutsch', dir: 'ltr', group: 'europe' },
+  { code: 'it', label: 'Italian', nativeLabel: 'Italiano', dir: 'ltr', group: 'europe' },
+  { code: 'pt', label: 'Portuguese', nativeLabel: 'Português', dir: 'ltr', group: 'europe' },
+  { code: 'ru', label: 'Russian', nativeLabel: 'Русский', dir: 'ltr', group: 'europe' },
+  { code: 'nl', label: 'Dutch', nativeLabel: 'Nederlands', dir: 'ltr', group: 'europe' },
+  { code: 'pl', label: 'Polish', nativeLabel: 'Polski', dir: 'ltr', group: 'europe' },
+  { code: 'uk', label: 'Ukrainian', nativeLabel: 'Українська', dir: 'ltr', group: 'europe' },
+  { code: 'el', label: 'Greek', nativeLabel: 'Ελληνικά', dir: 'ltr', group: 'europe' },
+  { code: 'sv', label: 'Swedish', nativeLabel: 'Svenska', dir: 'ltr', group: 'europe' },
+  { code: 'ro', label: 'Romanian', nativeLabel: 'Română', dir: 'ltr', group: 'europe' },
+  { code: 'cs', label: 'Czech', nativeLabel: 'Čeština', dir: 'ltr', group: 'europe' },
+  { code: 'hu', label: 'Hungarian', nativeLabel: 'Magyar', dir: 'ltr', group: 'europe' },
+  { code: 'fi', label: 'Finnish', nativeLabel: 'Suomi', dir: 'ltr', group: 'europe' },
+  { code: 'da', label: 'Danish', nativeLabel: 'Dansk', dir: 'ltr', group: 'europe' },
+  { code: 'no', label: 'Norwegian', nativeLabel: 'Norsk', dir: 'ltr', group: 'europe' },
+  { code: 'bg', label: 'Bulgarian', nativeLabel: 'Български', dir: 'ltr', group: 'europe' },
+  { code: 'hr', label: 'Croatian', nativeLabel: 'Hrvatski', dir: 'ltr', group: 'europe' },
+  { code: 'sr', label: 'Serbian', nativeLabel: 'Српски', dir: 'ltr', group: 'europe' },
+  { code: 'sk', label: 'Slovak', nativeLabel: 'Slovenčina', dir: 'ltr', group: 'europe' },
+  { code: 'sl', label: 'Slovenian', nativeLabel: 'Slovenščina', dir: 'ltr', group: 'europe' },
+  { code: 'lt', label: 'Lithuanian', nativeLabel: 'Lietuvių', dir: 'ltr', group: 'europe' },
+  { code: 'lv', label: 'Latvian', nativeLabel: 'Latviešu', dir: 'ltr', group: 'europe' },
+  { code: 'et', label: 'Estonian', nativeLabel: 'Eesti', dir: 'ltr', group: 'europe' },
+  { code: 'sq', label: 'Albanian', nativeLabel: 'Shqip', dir: 'ltr', group: 'europe' },
+  { code: 'ca', label: 'Catalan', nativeLabel: 'Català', dir: 'ltr', group: 'europe' },
+  { code: 'eu', label: 'Basque', nativeLabel: 'Euskara', dir: 'ltr', group: 'europe' },
+  { code: 'ga', label: 'Irish', nativeLabel: 'Gaeilge', dir: 'ltr', group: 'europe' },
+
+  // 5. Middle East, North Africa & Central Asia (12)
+  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl', group: 'mena_central_asia' },
+  { code: 'fa', label: 'Persian (Farsi)', nativeLabel: 'فارسی', dir: 'rtl', group: 'mena_central_asia' },
+  { code: 'he', label: 'Hebrew', nativeLabel: 'עברית', dir: 'rtl', group: 'mena_central_asia' },
+  { code: 'tr', label: 'Turkish', nativeLabel: 'Türkçe', dir: 'ltr', group: 'mena_central_asia' },
+  { code: 'ku', label: 'Kurdish (Kurmanji)', nativeLabel: 'Kurdî', dir: 'ltr', group: 'mena_central_asia' },
+  { code: 'ckb', label: 'Kurdish (Sorani)', nativeLabel: 'کوردی', dir: 'rtl', group: 'mena_central_asia' },
+  { code: 'az', label: 'Azerbaijani', nativeLabel: 'Azərbaycan', dir: 'ltr', group: 'mena_central_asia' },
+  { code: 'ka', label: 'Georgian', nativeLabel: 'ქართული', dir: 'ltr', group: 'mena_central_asia' },
+  { code: 'hy', label: 'Armenian', nativeLabel: 'Հայերեն', dir: 'ltr', group: 'mena_central_asia' },
+  { code: 'kk', label: 'Kazakh', nativeLabel: 'Қазақша', dir: 'ltr', group: 'mena_central_asia' },
+  { code: 'uz', label: 'Uzbek', nativeLabel: 'Oʻzbekcha', dir: 'ltr', group: 'mena_central_asia' },
+  { code: 'ky', label: 'Kyrgyz', nativeLabel: 'Кыргызча', dir: 'ltr', group: 'mena_central_asia' },
+
+  // 6. Sub-Saharan Africa (12)
+  { code: 'sw', label: 'Swahili', nativeLabel: 'Kiswahili', dir: 'ltr', group: 'africa' },
+  { code: 'am', label: 'Amharic', nativeLabel: 'አማርኛ', dir: 'ltr', group: 'africa' },
+  { code: 'yo', label: 'Yoruba', nativeLabel: 'Yorùbá', dir: 'ltr', group: 'africa' },
+  { code: 'ha', label: 'Hausa', nativeLabel: 'Hausa', dir: 'ltr', group: 'africa' },
+  { code: 'ig', label: 'Igbo', nativeLabel: 'Asụsụ Igbo', dir: 'ltr', group: 'africa' },
+  { code: 'zu', label: 'Zulu', nativeLabel: 'isiZulu', dir: 'ltr', group: 'africa' },
+  { code: 'xh', label: 'Xhosa', nativeLabel: 'isiXhosa', dir: 'ltr', group: 'africa' },
+  { code: 'af', label: 'Afrikaans', nativeLabel: 'Afrikaans', dir: 'ltr', group: 'africa' },
+  { code: 'so', label: 'Somali', nativeLabel: 'Soomaali', dir: 'ltr', group: 'africa' },
+  { code: 'om', label: 'Oromo', nativeLabel: 'Afaan Oromoo', dir: 'ltr', group: 'africa' },
+  { code: 'rw', label: 'Kinyarwanda', nativeLabel: 'Ikinyarwanda', dir: 'ltr', group: 'africa' },
+  { code: 'mg', label: 'Malagasy', nativeLabel: 'Malagasy', dir: 'ltr', group: 'africa' },
+
+  // 7. Americas & Oceania Regional (8)
+  { code: 'ht', label: 'Haitian Creole', nativeLabel: 'Kreyòl ayisyen', dir: 'ltr', group: 'americas_oceania' },
+  { code: 'qu', label: 'Quechua', nativeLabel: 'Runa Simi', dir: 'ltr', group: 'americas_oceania' },
+  { code: 'gn', label: 'Guarani', nativeLabel: 'Avañeʼẽ', dir: 'ltr', group: 'americas_oceania' },
+  { code: 'mi', label: 'Māori', nativeLabel: 'Te Reo Māori', dir: 'ltr', group: 'americas_oceania' },
+  { code: 'sm', label: 'Samoan', nativeLabel: 'Gagana Samoa', dir: 'ltr', group: 'americas_oceania' },
+  { code: 'haw', label: 'Hawaiian', nativeLabel: 'ʻŌlelo Hawaiʻi', dir: 'ltr', group: 'americas_oceania' },
+  { code: 'fj', label: 'Fijian', nativeLabel: 'Na Vosa Vakaviti', dir: 'ltr', group: 'americas_oceania' },
+  { code: 'to', label: 'Tongan', nativeLabel: 'Lea faka-Tonga', dir: 'ltr', group: 'americas_oceania' },
 ];
 
+export const INDIAN_OFFICIAL_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'indian_official'
+);
+
+export const REGIONAL_SOUTH_ASIAN_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'south_asia_regional'
+);
+
+export const EAST_SE_ASIA_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'east_se_asia'
+);
+
+export const EUROPE_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'europe'
+);
+
+export const MENA_CENTRAL_ASIA_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'mena_central_asia'
+);
+
+export const AFRICA_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'africa'
+);
+
+export const AMERICAS_OCEANIA_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'americas_oceania'
+);
+
 export const INDIAN_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
-  (lang) => lang.group === 'indian'
+  (lang) => lang.group === 'indian_official' || lang.group === 'south_asia_regional'
 );
 
 export const GLOBAL_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
-  (lang) => lang.group === 'global'
+  (lang) => lang.group !== 'indian_official' && lang.group !== 'south_asia_regional'
 );
+
+export const TRANSLATION_REGION_GROUPS: Array<{
+  id: TranslationLanguageGroup;
+  label: string;
+  languages: TranslationLanguageOption[];
+}> = [
+  {
+    id: 'indian_official',
+    label: 'India — Official (22 + English)',
+    languages: INDIAN_OFFICIAL_TRANSLATION_LANGUAGES,
+  },
+  {
+    id: 'south_asia_regional',
+    label: 'South Asia & Indian Regional',
+    languages: REGIONAL_SOUTH_ASIAN_TRANSLATION_LANGUAGES,
+  },
+  {
+    id: 'east_se_asia',
+    label: 'East & Southeast Asia',
+    languages: EAST_SE_ASIA_TRANSLATION_LANGUAGES,
+  },
+  {
+    id: 'europe',
+    label: 'Europe',
+    languages: EUROPE_TRANSLATION_LANGUAGES,
+  },
+  {
+    id: 'mena_central_asia',
+    label: 'Middle East, North Africa & Central Asia',
+    languages: MENA_CENTRAL_ASIA_TRANSLATION_LANGUAGES,
+  },
+  {
+    id: 'africa',
+    label: 'Sub-Saharan Africa',
+    languages: AFRICA_TRANSLATION_LANGUAGES,
+  },
+  {
+    id: 'americas_oceania',
+    label: 'Americas & Oceania Regional',
+    languages: AMERICAS_OCEANIA_TRANSLATION_LANGUAGES,
+  },
+];
 
 export interface TranslatedReportPayload {
   scamType: string;
@@ -98,14 +440,16 @@ export interface TranslatedReportPayload {
   recommendedActions: string[];
 }
 
+const TRANSLATION_LANGUAGE_MAP = new Map<string, TranslationLanguageOption>(
+  TRANSLATION_LANGUAGES.map((item) => [item.code, item])
+);
+
 export function isSupportedTranslationLanguage(code: string): code is TranslationLanguageCode {
-  return TRANSLATION_LANGUAGES.some((item) => item.code === code);
+  return TRANSLATION_LANGUAGE_MAP.has(code);
 }
 
 export function getTranslationLanguageOption(code: string): TranslationLanguageOption {
-  return (
-    TRANSLATION_LANGUAGES.find((item) => item.code === code) ?? TRANSLATION_LANGUAGES[0]
-  );
+  return TRANSLATION_LANGUAGE_MAP.get(code) ?? TRANSLATION_LANGUAGES[0];
 }
 
 export function getLanguagePromptName(code: string): string {

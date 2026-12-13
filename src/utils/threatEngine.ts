@@ -467,17 +467,24 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
   const trimmed = rawPayload.trim();
   const lower = trimmed.toLowerCase();
 
-  // 1. UPI Payment URI
-  if (lower.startsWith('upi://pay')) {
+  // 1. UPI Payment URI or standalone UPI VPA handle (e.g. cashback.refund@okaxis)
+  const isUpiScheme = /^(upi|paytmmp|phonepe|gpay):\/\/pay/i.test(trimmed);
+  const isBareUpiVpa = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(trimmed);
+
+  if (isUpiScheme || isBareUpiVpa) {
     const signals: ThreatSignal[] = [];
-    let score = 15; // Payment QR always merits payee verification
+    let score = 15; // Payment QR/VPA always merits payee verification
 
     let params: URLSearchParams;
-    try {
-      const normalized = trimmed.replace(/^upi:\/\/pay/i, 'https://upi.local/pay');
-      params = new URL(normalized).searchParams;
-    } catch {
-      params = new URLSearchParams(trimmed.split('?')[1] ?? '');
+    if (isBareUpiVpa) {
+      params = new URLSearchParams({ pa: trimmed });
+    } else {
+      try {
+        const normalized = trimmed.replace(/^(upi|paytmmp|phonepe|gpay):\/\/pay/i, 'https://upi.local/pay');
+        params = new URL(normalized).searchParams;
+      } catch {
+        params = new URLSearchParams(trimmed.split('?')[1] ?? '');
+      }
     }
 
     const payeeVpa = params.get('pa') ?? 'Unknown VPA';

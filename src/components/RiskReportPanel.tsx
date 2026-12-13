@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -16,8 +16,7 @@ import { UI_TRANSLATIONS, type UiCopy } from '../data/translations';
 import type { RiskLevel } from '../utils/threatEngine';
 import {
   getTranslationLanguageOption,
-  GLOBAL_TRANSLATION_LANGUAGES,
-  INDIAN_TRANSLATION_LANGUAGES,
+  TRANSLATION_REGION_GROUPS,
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
 import { translateAnalysisReport } from '../services/cyberkavachService';
@@ -80,8 +79,8 @@ function getRiskVisuals(level: RiskLevel) {
   }
 }
 
-function getSeverityTextClass(severity: string): string {
-  const s = severity.toLowerCase();
+function getSeverityTextClass(severity: string | undefined): string {
+  const s = (severity ?? 'medium').toLowerCase();
   if (s === 'critical' || s === 'high') return 'text-red-700 dark:text-red-300 font-semibold';
   if (s === 'medium') return 'text-amber-700 dark:text-amber-300 font-semibold';
   if (s === 'low') return 'text-slate-700 dark:text-slate-300 font-medium';
@@ -104,9 +103,21 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   const [translatedDir, setTranslatedDir] = useState<'ltr' | 'rtl'>('ltr');
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
+  const translateReqIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      translateReqIdRef.current += 1;
+    };
+  }, []);
 
   // Reset inline translation whenever a new scan report arrives
   useEffect(() => {
+    translateReqIdRef.current += 1;
+    setIsTranslating(false);
     setTranslatedReport(null);
     setTranslatedLang(null);
     setTranslatedLabel(null);
@@ -116,6 +127,9 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   }, [report]);
 
   const activeReport = translatedReport ?? report;
+  const activeDir: 'ltr' | 'rtl' = translatedReport
+    ? translatedDir
+    : getTranslationLanguageOption(report.language).dir;
   const reportCopy: UiCopy =
     translatedLang && translatedLang in UI_TRANSLATIONS
       ? UI_TRANSLATIONS[translatedLang as SupportedLanguage]
@@ -128,6 +142,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       setTranslateError('Turn off Local-Only Mode to translate this report using AI.');
       return;
     }
+    const reqId = ++translateReqIdRef.current;
     setTranslateError(null);
     setIsTranslating(true);
     try {
@@ -135,18 +150,22 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         report,
         targetLanguage: targetLang,
       });
+      if (!mountedRef.current || reqId !== translateReqIdRef.current) return;
       setTranslatedReport(res.report);
       setTranslatedLang(res.targetLanguage);
       setTranslatedLabel(res.targetLanguageLabel);
       setTranslatedDir(getTranslationLanguageOption(res.targetLanguage).dir);
     } catch (err: unknown) {
+      if (!mountedRef.current || reqId !== translateReqIdRef.current) return;
       setTranslateError(
         err instanceof Error
           ? err.message
           : 'Unable to translate this report right now.'
       );
     } finally {
-      setIsTranslating(false);
+      if (mountedRef.current && reqId === translateReqIdRef.current) {
+        setIsTranslating(false);
+      }
     }
   };
 
@@ -159,7 +178,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       {/* Top Verdict Banner */}
       <div className={`p-6 border-b ${visuals.borderTint} ${visuals.bgTint}`}>
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
-          <div className="space-y-2 max-w-2xl" dir={translatedDir}>
+          <div className="space-y-2 max-w-2xl" dir={activeDir}>
             <div className={`flex flex-wrap items-center gap-2 text-sm font-semibold ${visuals.textColor}`}>
               <VerdictIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>{reportCopy.riskLabels[activeReport.riskLevel]}</span>
@@ -248,20 +267,15 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
               disabled={isTranslating || localOnlyMode}
               className="rounded-md border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-[#e6f0fa] disabled:opacity-55 focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
             >
-              <optgroup label="Indian & South Asian Languages">
-                {INDIAN_TRANSLATION_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.nativeLabel} ({lang.label})
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Global Languages">
-                {GLOBAL_TRANSLATION_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.nativeLabel} ({lang.label})
-                  </option>
-                ))}
-              </optgroup>
+              {TRANSLATION_REGION_GROUPS.map((group) => (
+                <optgroup key={group.id} label={group.label}>
+                  {group.languages.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.nativeLabel} ({lang.label})
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
             </select>
             <button
               type="button"
@@ -334,7 +348,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
 
       {/* Explainable AI & Recommended Actions Split */}
       <div
-        dir={translatedDir}
+        dir={activeDir}
         className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-[#243b57]"
       >
         {/* Left: Explainable AI Red Flags */}

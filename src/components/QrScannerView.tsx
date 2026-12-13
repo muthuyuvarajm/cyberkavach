@@ -47,9 +47,13 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | null>(null);
+  const cameraSessionRef = useRef(0);
   const handledPrefillRef = useRef<string | null>(null);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const stopCamera = () => {
+    cameraSessionRef.current += 1;
     if (scanTimerRef.current !== null) {
       window.clearInterval(scanTimerRef.current);
       scanTimerRef.current = null;
@@ -58,15 +62,27 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
     setCameraActive(false);
   };
 
   useEffect(() => {
-    return () => stopCamera();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+      stopCamera();
+    };
   }, []);
 
   useEffect(() => {
-    if (prefillPayload && handledPrefillRef.current !== prefillPayload) {
+    if (!prefillPayload) {
+      handledPrefillRef.current = null;
+      return;
+    }
+    if (handledPrefillRef.current !== prefillPayload) {
       handledPrefillRef.current = prefillPayload;
       setManualPayload(prefillPayload);
       setDecodedPayload(prefillPayload);
@@ -83,6 +99,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       setDecodeError('Enter or scan a valid QR destination before analyzing.');
       return;
     }
+    const reqId = ++requestIdRef.current;
     setDecodeError(null);
     setDecodedPayload(trimmed);
     setManualPayload(trimmed);
@@ -95,10 +112,20 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         redactPii: false,
         localOnly: localOnlyMode,
       });
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setReport(result);
       onScanCompleted(result, trimmed);
+    } catch (err: unknown) {
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
+      setDecodeError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to inspect this QR payload right now. Please try again.'
+      );
     } finally {
-      setIsAnalyzing(false);
+      if (mountedRef.current && reqId === requestIdRef.current) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
@@ -108,15 +135,22 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
 
     const img = new Image();
     img.onload = () => {
+      if (!mountedRef.current) return;
+      if (!img.width || !img.height) {
+        setDecodeError('The selected image has invalid dimensions and could not be decoded.');
+        return;
+      }
+      const maxDim = 1200;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         setDecodeError('Unable to initialize image decoder.');
         return;
       }
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const qrResult = jsQR(imageData.data, imageData.width, imageData.height);
       if (!qrResult || !qrResult.data) {
@@ -128,6 +162,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       void inspectDecodedPayload(qrResult.data);
     };
     img.onerror = () => {
+      if (!mountedRef.current) return;
       setDecodeError('Could not load the selected image file.');
     };
     img.src = dataUrl;
@@ -135,12 +170,17 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset input value so uploading the same file again still triggers onChange
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         decodeImageDataUrl(reader.result, file.name);
       }
+    };
+    reader.onerror = () => {
+      setDecodeError('Could not read the selected image file.');
     };
     reader.readAsDataURL(file);
   };
@@ -166,23 +206,38 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       setDecodeError('Camera access is not available in this browser. Upload a QR image or try a sample QR instead.');
       return;
     }
+    const sessionId = ++cameraSessionRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
       });
+      if (!mountedRef.current || sessionId !== cameraSessionRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       setCameraActive(true);
       window.setTimeout(() => {
+        if (!mountedRef.current || sessionId !== cameraSessionRef.current) return;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          void videoRef.current.play();
+          void videoRef.current.play().catch(() => {
+            // Ignore autoplay/abort errors if camera stops before playback settles
+          });
         }
       }, 60);
 
       const scanCanvas = document.createElement('canvas');
       scanTimerRef.current = window.setInterval(() => {
         const video = videoRef.current;
-        if (!video || video.readyState !== video.HAVE_ENOUGH_DATA) return;
+        if (
+          !video ||
+          video.readyState !== video.HAVE_ENOUGH_DATA ||
+          video.videoWidth === 0 ||
+          video.videoHeight === 0
+        ) {
+          return;
+        }
         scanCanvas.width = video.videoWidth;
         scanCanvas.height = video.videoHeight;
         const ctx = scanCanvas.getContext('2d');
@@ -198,7 +253,9 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         }
       }, 350);
     } catch {
-      setDecodeError('Camera permission was denied or no camera was found. You can upload a QR screenshot or test a sample QR code.');
+      if (mountedRef.current) {
+        setDecodeError('Camera permission was denied or no camera was found. You can upload a QR screenshot or test a sample QR code.');
+      }
       stopCamera();
     }
   };

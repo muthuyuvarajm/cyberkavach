@@ -64,6 +64,11 @@ function statusLabel(status: CommunityScamReport['status']): { text: string; col
   return { text: 'Pending Verification', color: 'text-amber-700 dark:text-amber-300 font-semibold' };
 }
 
+function formatSafeDate(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? 'Recent' : parsed.toLocaleDateString();
+}
+
 export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
   user,
   copy,
@@ -161,11 +166,14 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       setFormSuccess('Thank you — your report has been submitted for community protection and verification.');
       setShowForm(false);
     } catch (err: unknown) {
-      setFormError(
-        err instanceof Error
-          ? 'Could not save report. Please ensure you are signed in with a verified Google or Email account.'
-          : 'Could not save report.'
-      );
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      if (msg.includes('offline') || msg.includes('network') || msg.includes('unavailable')) {
+        setFormError('Unable to reach Community Watch right now. Check your internet connection and try again.');
+      } else {
+        setFormError(
+          'Could not save report. Please ensure you are signed in with a verified Google or Email account and that all fields meet the length requirements.'
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -499,7 +507,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                       <div className="text-xs text-slate-500 dark:text-[#8ea5bc]">
                         Reported by {item.reporterAlias} ·{' '}
                         <span className="font-mono tabular-nums">
-                          {new Date(item.createdAt).toLocaleDateString()}
+                          {formatSafeDate(item.createdAt)}
                         </span>
                       </div>
                     </div>

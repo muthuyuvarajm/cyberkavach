@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -21,8 +21,7 @@ import type { UiCopy } from '../data/translations';
 import { redactSensitiveInfo } from '../utils/privacy';
 import {
   getTranslationLanguageOption,
-  GLOBAL_TRANSLATION_LANGUAGES,
-  INDIAN_TRANSLATION_LANGUAGES,
+  TRANSLATION_REGION_GROUPS,
   validateTranslationText,
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
@@ -91,6 +90,34 @@ const SAMPLE_MULTILINGUAL_TEXTS: Array<{
     suggestedTarget: 'en',
     text: '【重要】お荷物の住所不明により配達できませんでした。24時間以内に http://jp-delivery-check.xyz から確認してください。',
   },
+  {
+    id: 'kannada-kyc',
+    label: 'Kannada Bank KYC Alert',
+    source: 'kn',
+    suggestedTarget: 'en',
+    text: 'ತುರ್ತು ಸೂಚನೆ: ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಯ KYC ಅವಧಿ ಮುಗಿದಿದೆ. ಇಂದೇ http://bank-kyc-verify-now.xyz ಲಿಂಕ್ ತೆರೆದು ನಿಮ್ಮ OTP 742819 ನಮೂದಿಸಿ.',
+  },
+  {
+    id: 'arabic-phish',
+    label: 'Arabic Bank Alert (RTL)',
+    source: 'ar',
+    suggestedTarget: 'en',
+    text: 'تنبيه عاجل: سيتم إيقاف حسابك البنكي اليوم ما لم تقم بتحديث بياناتك فوراً عبر الرابط http://secure-bank-check.xyz وإدخال رمز التحقق 619402.',
+  },
+  {
+    id: 'swahili-mobile-money',
+    label: 'Swahili Mobile Money Scam',
+    source: 'sw',
+    suggestedTarget: 'en',
+    text: 'TAHADHARI: Akaunti yako ya pesa kwa simu itafungwa leo saa 3 usiku. Ingia sasa http://mobile-wallet-verify.xyz na weka namba yako ya siri 842109.',
+  },
+  {
+    id: 'korean-delivery',
+    label: 'Korean Parcel Smishing',
+    source: 'ko',
+    suggestedTarget: 'en',
+    text: '[긴급] 주소 불명으로 택배가 반송 예정입니다. 24시간 내에 http://kr-parcel-confirm.xyz 에서 주소를 확인하세요.',
+  },
 ];
 
 export const TranslatorView: React.FC<TranslatorViewProps> = ({
@@ -117,17 +144,33 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
   const [result, setResult] = useState<TextTranslationResult | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const prevUiLanguageRef = useRef<SupportedLanguage>(language);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
   // Sync default target language when cloud preferences hydrate
   useEffect(() => {
     setTargetLanguage(defaultTargetLanguage);
   }, [defaultTargetLanguage]);
 
-  // Keep target aligned if user explicitly switches global UI language to a regional language
+  // Keep target aligned only when user actively switches global UI language to a regional language
   useEffect(() => {
-    if (language !== 'en') {
-      setTargetLanguage(language);
+    if (prevUiLanguageRef.current !== language) {
+      prevUiLanguageRef.current = language;
+      if (language !== 'en') {
+        setTargetLanguage(language);
+        onDefaultTargetLanguageChange(language);
+      }
     }
-  }, [language]);
+  }, [language, onDefaultTargetLanguageChange]);
 
   const liveRedaction = useMemo(
     () =>
@@ -143,13 +186,19 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
 
   const handlePasteClipboard = async () => {
     try {
+      if (!navigator.clipboard?.readText) {
+        setError('Clipboard read is not supported here — paste directly with Ctrl+V or Cmd+V.');
+        return;
+      }
       const text = await navigator.clipboard.readText();
       if (text.trim()) {
         setSourceText(text.trim());
         setError(null);
+      } else {
+        setError('Your clipboard is empty. Copy text first or type it below.');
       }
     } catch {
-      // Clipboard access denied or unavailable
+      setError('Browser blocked clipboard access — click the text box and press Ctrl+V or Cmd+V.');
     }
   };
 
@@ -162,6 +211,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
     if (result?.translatedText) {
       setSourceText(result.translatedText);
       setResult(null);
+      setCopied(false);
     }
   };
 
@@ -178,7 +228,9 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
       return;
     }
 
+    const reqId = ++requestIdRef.current;
     setError(null);
+    setCopied(false);
     setIsTranslating(true);
     try {
       const translated = await translateTextContent({
@@ -187,16 +239,20 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
         sourceLanguage,
         redactPii,
       });
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setResult(translated);
       onTranslationCompleted(validation.normalizedText, translated);
     } catch (err: unknown) {
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setError(
         err instanceof Error
           ? err.message
           : 'Unable to translate this message right now. Please try again.'
       );
     } finally {
-      setIsTranslating(false);
+      if (mountedRef.current && reqId === requestIdRef.current) {
+        setIsTranslating(false);
+      }
     }
   };
 
@@ -252,11 +308,14 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 key={sample.id}
                 type="button"
                 onClick={() => {
+                  requestIdRef.current += 1;
+                  setIsTranslating(false);
                   setSourceText(sample.text);
                   setSourceLanguage(sample.source);
                   setTargetLanguage(sample.suggestedTarget);
                   setError(null);
                   setResult(null);
+                  setCopied(false);
                 }}
                 className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#c7d7e8] bg-slate-100 dark:bg-[#162942] hover:bg-slate-200 dark:hover:bg-[#1d3452] rounded-md transition-colors whitespace-nowrap shrink-0"
               >
@@ -285,20 +344,15 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
               >
                 <option value="auto">Auto-detect language</option>
-                <optgroup label="Indian & South Asian Languages">
-                  {INDIAN_TRANSLATION_LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeLabel} ({lang.label})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Global Languages">
-                  {GLOBAL_TRANSLATION_LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeLabel} ({lang.label})
-                    </option>
-                  ))}
-                </optgroup>
+                {TRANSLATION_REGION_GROUPS.map((group) => (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.languages.map((lang) => (
+                      <option key={lang.code} value={lang.code}>
+                        {lang.nativeLabel} ({lang.label})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
             </div>
 
@@ -330,20 +384,15 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 }}
                 className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
               >
-                <optgroup label="Indian & South Asian Languages">
-                  {INDIAN_TRANSLATION_LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeLabel} ({lang.label})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Global Languages">
-                  {GLOBAL_TRANSLATION_LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeLabel} ({lang.label})
-                    </option>
-                  ))}
-                </optgroup>
+                {TRANSLATION_REGION_GROUPS.map((group) => (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.languages.map((lang) => (
+                      <option key={lang.code} value={lang.code}>
+                        {lang.nativeLabel} ({lang.label})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
             </div>
           </div>
@@ -438,9 +487,12 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  requestIdRef.current += 1;
+                  setIsTranslating(false);
                   setSourceText('');
                   setResult(null);
                   setError(null);
+                  setCopied(false);
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-lg transition-colors whitespace-nowrap shrink-0"
               >

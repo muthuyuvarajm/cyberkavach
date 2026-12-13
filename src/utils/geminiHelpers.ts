@@ -24,7 +24,10 @@ export function classifyGeminiError(error: unknown): GeminiErrorClassification {
     msg.includes('timeout') ||
     msg.includes('overloaded') ||
     msg.includes('500') ||
-    msg.includes('internal');
+    msg.includes('internal') ||
+    msg.includes('empty response') ||
+    msg.includes('invalid json') ||
+    error instanceof SyntaxError;
 
   return {
     shouldFailover: isQuotaExhausted || isRateLimited || isTransient,
@@ -39,9 +42,16 @@ export function extractJsonFromModelText(raw: string): string {
   if (!trimmed) return '';
 
   // Strip leading/trailing markdown code fences if the model wrapped JSON
-  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (fenceMatch && fenceMatch[1]) {
     return fenceMatch[1].trim();
+  }
+
+  // Extract outermost JSON object if prose surrounded it
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1).trim();
   }
 
   return trimmed;

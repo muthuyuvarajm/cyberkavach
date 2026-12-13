@@ -35,9 +35,23 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [report, setReport] = useState<AnalysisReport | null>(null);
   const handledPrefillRef = useRef<string | null>(null);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    if (prefillUrl && handledPrefillRef.current !== prefillUrl) {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!prefillUrl) {
+      handledPrefillRef.current = null;
+      return;
+    }
+    if (handledPrefillRef.current !== prefillUrl) {
       handledPrefillRef.current = prefillUrl;
       setUrlInput(prefillUrl);
       setValidationError(null);
@@ -49,13 +63,19 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
 
   const handlePasteClipboard = async () => {
     try {
+      if (!navigator.clipboard?.readText) {
+        setValidationError('Clipboard read is not supported here — paste directly with Ctrl+V or Cmd+V.');
+        return;
+      }
       const text = await navigator.clipboard.readText();
       if (text.trim()) {
         setUrlInput(text.trim());
         setValidationError(null);
+      } else {
+        setValidationError('Your clipboard is empty. Copy a link first or type it below.');
       }
     } catch {
-      // Clipboard access denied or unavailable
+      setValidationError('Browser blocked clipboard access — click the input box and press Ctrl+V or Cmd+V.');
     }
   };
 
@@ -66,6 +86,7 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
       return;
     }
 
+    const reqId = ++requestIdRef.current;
     setValidationError(null);
     setIsAnalyzing(true);
     try {
@@ -76,10 +97,20 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
         redactPii: false,
         localOnly: localOnlyMode,
       });
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setReport(result);
       onScanCompleted(result, target);
+    } catch (err: unknown) {
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
+      setValidationError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to inspect this URL right now. Please try again.'
+      );
     } finally {
-      setIsAnalyzing(false);
+      if (mountedRef.current && reqId === requestIdRef.current) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
@@ -178,6 +209,8 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    requestIdRef.current += 1;
+                    setIsAnalyzing(false);
                     setUrlInput('');
                     setReport(null);
                     setValidationError(null);

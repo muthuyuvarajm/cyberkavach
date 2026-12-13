@@ -39,6 +39,7 @@ import {
 import { redactSensitiveInfo } from '../utils/privacy';
 import {
   isSupportedTranslationLanguage,
+  isSupportedUiLanguage,
   mergeTranslatedReportFields,
   type TranslatedReportPayload,
   type TranslationLanguageCode,
@@ -90,22 +91,35 @@ export async function analyzeDigitalContent(params: {
     };
   }
 
-  const response = await fetch('/api/analyze', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      scanType,
-      content: trimmed,
-      language,
-      redactPii,
-    }),
-  });
+  let payload: Record<string, unknown> = {};
+  let responseOk = false;
+  let networkErrorMessage: string | null = null;
 
-  const payload = await response.json().catch(() => ({ error: 'Invalid server response' }));
+  try {
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scanType,
+        content: trimmed,
+        language,
+        redactPii,
+      }),
+    });
 
-  if (response.ok) {
+    payload = (await response.json().catch(() => ({ error: 'Invalid server response' }))) as Record<
+      string,
+      unknown
+    >;
+    responseOk = response.ok;
+  } catch {
+    networkErrorMessage =
+      'Unable to reach the AI analysis server. Showing local rule-based structural analysis instead.';
+  }
+
+  if (responseOk && typeof payload.riskScore === 'number') {
     return {
-      ...(payload as AnalysisReport),
+      ...(payload as unknown as AnalysisReport),
       analysisMode: 'ai_hybrid',
     };
   }
@@ -163,9 +177,10 @@ export async function analyzeDigitalContent(params: {
     analyzedAt: new Date().toISOString(),
     analysisMode: 'local_only',
     aiNotice:
-      typeof payload.error === 'string'
+      networkErrorMessage ??
+      (typeof payload.error === 'string'
         ? payload.error
-        : 'AI explanation service returned an error. Showing rule-based structural analysis.',
+        : 'AI explanation service returned an error. Showing rule-based structural analysis.'),
   };
 }
 
@@ -175,17 +190,22 @@ export async function translateTextContent(params: {
   sourceLanguage?: TranslationLanguageCode | 'auto';
   redactPii: boolean;
 }): Promise<TextTranslationResult> {
-  const response = await fetch('/api/translate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      mode: 'text',
-      content: params.content.trim(),
-      targetLanguage: params.targetLanguage,
-      sourceLanguage: params.sourceLanguage ?? 'auto',
-      redactPii: params.redactPii,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'text',
+        content: params.content.trim(),
+        targetLanguage: params.targetLanguage,
+        sourceLanguage: params.sourceLanguage ?? 'auto',
+        redactPii: params.redactPii,
+      }),
+    });
+  } catch {
+    throw new Error('Unable to reach the translation service. Check your connection and try again.');
+  }
 
   const payload = await response.json().catch(() => ({ error: 'Invalid server response.' }));
   if (!response.ok) {
@@ -194,6 +214,10 @@ export async function translateTextContent(params: {
         ? payload.error
         : 'Unable to translate this text right now.'
     );
+  }
+
+  if (typeof payload.translatedText !== 'string' || !payload.translatedText.trim()) {
+    throw new Error('Translation service returned an empty result. Please try again.');
   }
 
   return payload as TextTranslationResult;
@@ -207,21 +231,26 @@ export async function translateAnalysisReport(params: {
   targetLanguage: TranslationLanguageCode;
   targetLanguageLabel: string;
 }> {
-  const response = await fetch('/api/translate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      mode: 'report',
-      targetLanguage: params.targetLanguage,
-      report: {
-        scamType: params.report.scamType,
-        verdictHeadline: params.report.verdictHeadline,
-        summary: params.report.summary,
-        redFlags: params.report.redFlags,
-        recommendedActions: params.report.recommendedActions,
-      },
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'report',
+        targetLanguage: params.targetLanguage,
+        report: {
+          scamType: params.report.scamType,
+          verdictHeadline: params.report.verdictHeadline,
+          summary: params.report.summary,
+          redFlags: params.report.redFlags,
+          recommendedActions: params.report.recommendedActions,
+        },
+      }),
+    });
+  } catch {
+    throw new Error('Unable to reach the translation service. Check your connection and try again.');
+  }
 
   const payload = await response.json().catch(() => ({ error: 'Invalid server response.' }));
   if (!response.ok) {
@@ -234,7 +263,7 @@ export async function translateAnalysisReport(params: {
 
   const merged = mergeTranslatedReportFields(
     params.report,
-    payload.translatedReport as TranslatedReportPayload
+    (payload.translatedReport ?? {}) as TranslatedReportPayload
   );
 
   return {
@@ -250,7 +279,19 @@ export function loadLocalScanHistory(): ScanHistoryItem[] {
     const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, 20) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is ScanHistoryItem =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof item.id === 'string' &&
+              typeof item.scanType === 'string' &&
+              typeof item.riskScore === 'number'
+          )
+      )
+      .slice(0, 20);
   } catch {
     return [];
   }
@@ -281,7 +322,19 @@ export function loadLocalTranslationHistory(): TranslationHistoryItem[] {
     const raw = localStorage.getItem(LOCAL_TRANSLATIONS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, 20) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is TranslationHistoryItem =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof item.id === 'string' &&
+              typeof item.translatedSnippet === 'string' &&
+              typeof item.targetLanguage === 'string'
+          )
+      )
+      .slice(0, 20);
   } catch {
     return [];
   }
@@ -307,8 +360,6 @@ export function clearLocalTranslationHistory(): void {
 }
 
 // --- Firestore User Profile & Preferences ---
-const UI_LANG_SET = new Set<SupportedLanguage>(['en', 'hi', 'ta', 'te', 'bn', 'mr']);
-
 export async function syncUserProfile(
   user: User,
   defaults: UserPreferences
@@ -317,8 +368,8 @@ export async function syncUserProfile(
   try {
     const userRef = doc(db, 'users', user.uid);
     const snap = await getDoc(userRef);
-    const displayName = (user.displayName || user.email?.split('@')[0] || 'Member').slice(0, 100);
-    const email = (user.email || 'unknown@user.local').slice(0, 200);
+    const displayName = (user.displayName?.trim() || user.email?.split('@')[0]?.trim() || 'Member').slice(0, 100);
+    const email = (user.email?.trim() || 'unknown@user.local').slice(0, 200);
 
     if (!snap.exists()) {
       await setDoc(userRef, {
@@ -338,9 +389,10 @@ export async function syncUserProfile(
 
     const data = snap.data();
     const hydrated: UserPreferences = {
-      preferredLanguage: UI_LANG_SET.has(data.preferredLanguage as SupportedLanguage)
-        ? (data.preferredLanguage as SupportedLanguage)
-        : defaults.preferredLanguage,
+      preferredLanguage:
+        typeof data.preferredLanguage === 'string' && isSupportedUiLanguage(data.preferredLanguage)
+          ? data.preferredLanguage
+          : defaults.preferredLanguage,
       defaultTranslationTarget:
         typeof data.defaultTranslationTarget === 'string' &&
         isSupportedTranslationLanguage(data.defaultTranslationTarget)
@@ -522,19 +574,23 @@ export async function saveCloudScanRecord(
   const scanId = makeCleanId('scan');
   const path = `users/${uid}/scans/${scanId}`;
   // Always strip PII before persisting to cloud history
-  const scrubbed = redactSensitiveInfo(rawInput.trim()).redactedText;
+  const scrubbed = redactSensitiveInfo(rawInput.trim()).redactedText.trim();
   const previewSnippet = (scrubbed || 'Scanned content').slice(0, 235);
-  const scamType = (report.scamType || 'Security Scan').slice(0, 118);
+  const scamType = (report.scamType?.trim() || 'Security Scan').slice(0, 118);
+  const safeLanguage: SupportedLanguage = isSupportedUiLanguage(report.language)
+    ? report.language
+    : 'en';
+  const safeRiskScore = Math.max(0, Math.min(100, Math.round(Number(report.riskScore) || 0)));
 
   try {
     await setDoc(doc(db, 'users', uid, 'scans', scanId), {
       userId: uid,
       scanType: report.scanType,
       previewSnippet,
-      riskScore: Math.max(0, Math.min(100, Math.round(report.riskScore))),
+      riskScore: safeRiskScore,
       riskLevel: report.riskLevel,
       scamType,
-      language: report.language,
+      language: safeLanguage,
       createdAt: serverTimestamp(),
     });
 
@@ -542,10 +598,10 @@ export async function saveCloudScanRecord(
       id: scanId,
       scanType: report.scanType,
       previewSnippet,
-      riskScore: report.riskScore,
+      riskScore: safeRiskScore,
       riskLevel: report.riskLevel,
       scamType,
-      language: report.language,
+      language: safeLanguage,
       createdAt: new Date().toISOString(),
       source: 'cloud',
     };
@@ -614,7 +670,11 @@ export async function submitCommunityScamReport(
   const title = redactSensitiveInfo(input.title.trim()).redactedText.slice(0, 120);
   const indicator = redactSensitiveInfo(input.indicator.trim()).redactedText.slice(0, 280);
   const description = redactSensitiveInfo(input.description.trim()).redactedText.slice(0, 600);
-  const reporterAlias = (user.displayName || 'Community Member').trim().slice(0, 60);
+  const reporterAlias = (
+    user.displayName?.trim() ||
+    user.email?.split('@')[0]?.trim() ||
+    'Community Member'
+  ).slice(0, 60);
 
   try {
     await setDoc(doc(db, 'scamReports', reportId), {

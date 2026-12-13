@@ -16,6 +16,7 @@ import {
   getLanguagePromptName,
   getTranslationLanguageOption,
   isSupportedTranslationLanguage,
+  isSupportedUiLanguage,
   validateTranslationText,
 } from './src/utils/translationHelpers.ts';
 import {
@@ -98,6 +99,15 @@ async function generateGeminiJson(params: {
       if (!cleaned) {
         throw new Error('Empty response returned by AI model');
       }
+      // Validate JSON before returning so malformed output triggers failover/retry
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (!parsed || typeof parsed !== 'object') {
+          throw new Error('Invalid JSON structure returned by AI model');
+        }
+      } catch {
+        throw new Error('Invalid JSON returned by AI model');
+      }
       return cleaned;
     } catch (err: unknown) {
       lastError = err;
@@ -139,6 +149,26 @@ async function createServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
+  // Return clean JSON errors instead of Express HTML stack traces on malformed JSON bodies
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err && typeof err === 'object' && 'type' in err) {
+      const errType = (err as { type?: string }).type;
+      if (errType === 'entity.parse.failed') {
+        res.status(400).json({ error: 'Invalid JSON payload in request body.' });
+        return;
+      }
+      if (errType === 'entity.too.large') {
+        res.status(413).json({ error: 'Request payload is too large (maximum 1 MB).' });
+        return;
+      }
+    }
+    if (err instanceof SyntaxError && req.path.startsWith('/api')) {
+      res.status(400).json({ error: 'Invalid JSON payload in request body.' });
+      return;
+    }
+    next(err);
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
@@ -178,7 +208,9 @@ async function createServer() {
       const heuristicSignals =
         urlHeuristic?.signals ?? msgHeuristic?.signals ?? qrHeuristic?.signals ?? [];
 
-      const targetLanguage = getLanguagePromptName(language);
+      const safeUiLanguage =
+        typeof language === 'string' && isSupportedUiLanguage(language) ? language : 'en';
+      const targetLanguage = getLanguagePromptName(safeUiLanguage);
 
       // 2. Call Gemini 4 Hydrogen for Explainable AI & Multilingual Safety Guidance
       const ai = getGeminiClient();
@@ -285,33 +317,73 @@ Respond in valid JSON strictly matching the schema. All explanations, redFlags, 
       });
 
       const parsedAi = JSON.parse(rawText) as {
-        aiRiskScore: number;
-        scamType: string;
-        verdictHeadline: string;
-        summary: string;
-        confidence: string;
-        redFlags: Array<{ title: string; explanation: string; severity: string }>;
-        recommendedActions: string[];
+        aiRiskScore?: unknown;
+        scamType?: unknown;
+        verdictHeadline?: unknown;
+        summary?: unknown;
+        confidence?: unknown;
+        redFlags?: unknown;
+        recommendedActions?: unknown;
       };
 
-      const finalScore = mergeAiAndHeuristicScores(heuristicScore, parsedAi.aiRiskScore);
+      const rawAiScore = Number(parsedAi.aiRiskScore);
+      const safeAiScore = Number.isFinite(rawAiScore)
+        ? Math.max(0, Math.min(100, Math.round(rawAiScore)))
+        : heuristicScore;
+      const finalScore = mergeAiAndHeuristicScores(heuristicScore, safeAiScore);
       const riskLevel = classifyRiskLevel(finalScore);
+
+      const allowedSeverities = new Set(['info', 'low', 'medium', 'high', 'critical']);
+      const safeRedFlags = Array.isArray(parsedAi.redFlags)
+        ? parsedAi.redFlags
+            .filter(
+              (f): f is { title: string; explanation?: unknown; severity?: unknown } =>
+                Boolean(f && typeof f === 'object' && typeof (f as { title?: unknown }).title === 'string')
+            )
+            .map((f) => {
+              const rawSeverity = typeof f.severity === 'string' ? f.severity.trim().toLowerCase() : 'medium';
+              return {
+                title: f.title.trim(),
+                explanation: typeof f.explanation === 'string' ? f.explanation.trim() : '',
+                severity: allowedSeverities.has(rawSeverity) ? rawSeverity : 'medium',
+              };
+            })
+            .filter((f) => f.title.length > 0)
+            .slice(0, 5)
+        : [];
+
+      const safeActions = Array.isArray(parsedAi.recommendedActions)
+        ? parsedAi.recommendedActions
+            .filter((step): step is string => typeof step === 'string' && step.trim().length > 0)
+            .map((step) => step.trim())
+            .slice(0, 5)
+        : [];
 
       res.json({
         scanType,
-        language,
+        language: safeUiLanguage,
         riskScore: finalScore,
         heuristicScore,
-        aiRiskScore: Math.max(0, Math.min(100, Math.round(parsedAi.aiRiskScore))),
+        aiRiskScore: safeAiScore,
         riskLevel,
-        scamType: parsedAi.scamType,
-        verdictHeadline: parsedAi.verdictHeadline,
-        summary: parsedAi.summary,
-        confidence: ['High', 'Medium', 'Low'].includes(parsedAi.confidence)
-          ? parsedAi.confidence
-          : 'High',
-        redFlags: parsedAi.redFlags.slice(0, 5),
-        recommendedActions: parsedAi.recommendedActions.slice(0, 5),
+        scamType:
+          typeof parsedAi.scamType === 'string' && parsedAi.scamType.trim()
+            ? parsedAi.scamType.trim()
+            : 'Threat Inspection',
+        verdictHeadline:
+          typeof parsedAi.verdictHeadline === 'string' && parsedAi.verdictHeadline.trim()
+            ? parsedAi.verdictHeadline.trim()
+            : 'Inspection Completed',
+        summary:
+          typeof parsedAi.summary === 'string' && parsedAi.summary.trim()
+            ? parsedAi.summary.trim()
+            : 'Review the detected signals and recommended steps below before taking action.',
+        confidence:
+          typeof parsedAi.confidence === 'string' && ['High', 'Medium', 'Low'].includes(parsedAi.confidence)
+            ? parsedAi.confidence
+            : 'High',
+        redFlags: safeRedFlags,
+        recommendedActions: safeActions,
         heuristicSignals,
         urlHeuristic,
         msgHeuristic,
@@ -442,7 +514,46 @@ ${JSON.stringify(
           responseSchema,
         });
 
-        const translatedReport = JSON.parse(rawText);
+        const rawTranslated = JSON.parse(rawText) as Record<string, unknown>;
+        const sanitizedTranslatedFlags = Array.isArray(rawTranslated.redFlags)
+          ? rawTranslated.redFlags
+              .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+              .map((item, idx) => ({
+                title:
+                  typeof item.title === 'string' && item.title.trim()
+                    ? item.title.trim()
+                    : report.redFlags?.[idx]?.title ?? 'Signal',
+                explanation:
+                  typeof item.explanation === 'string' && item.explanation.trim()
+                    ? item.explanation.trim()
+                    : report.redFlags?.[idx]?.explanation ?? '',
+                severity: report.redFlags?.[idx]?.severity ?? 'medium',
+              }))
+          : report.redFlags;
+        const sanitizedTranslatedActions = Array.isArray(rawTranslated.recommendedActions)
+          ? rawTranslated.recommendedActions
+              .filter((step): step is string => typeof step === 'string' && step.trim().length > 0)
+              .map((step) => step.trim())
+          : report.recommendedActions;
+        const translatedReport = {
+          scamType:
+            typeof rawTranslated.scamType === 'string' && rawTranslated.scamType.trim()
+              ? rawTranslated.scamType.trim()
+              : report.scamType,
+          verdictHeadline:
+            typeof rawTranslated.verdictHeadline === 'string' && rawTranslated.verdictHeadline.trim()
+              ? rawTranslated.verdictHeadline.trim()
+              : report.verdictHeadline,
+          summary:
+            typeof rawTranslated.summary === 'string' && rawTranslated.summary.trim()
+              ? rawTranslated.summary.trim()
+              : report.summary,
+          redFlags: sanitizedTranslatedFlags.length > 0 ? sanitizedTranslatedFlags : report.redFlags,
+          recommendedActions:
+            sanitizedTranslatedActions.length > 0
+              ? sanitizedTranslatedActions
+              : report.recommendedActions,
+        };
         res.json({
           mode: 'report',
           targetLanguage,
@@ -507,18 +618,29 @@ ${redaction.redactedText}
       });
 
       const parsed = JSON.parse(rawText) as {
-        detectedLanguage: string;
-        translatedText: string;
-        safetyToneNote: string;
+        detectedLanguage?: unknown;
+        translatedText?: unknown;
+        safetyToneNote?: unknown;
       };
+
+      const translatedText =
+        typeof parsed.translatedText === 'string' ? parsed.translatedText.trim() : '';
+      if (!translatedText) {
+        res.status(502).json({ error: 'Translation service returned an empty result. Please try again.' });
+        return;
+      }
 
       res.json({
         mode: 'text',
-        detectedLanguage: parsed.detectedLanguage || 'Detected',
+        detectedLanguage:
+          typeof parsed.detectedLanguage === 'string' && parsed.detectedLanguage.trim()
+            ? parsed.detectedLanguage.trim()
+            : 'Detected',
         targetLanguage,
         targetLanguageLabel: `${targetLangOption.nativeLabel} (${targetLangOption.label})`,
-        translatedText: parsed.translatedText,
-        safetyToneNote: parsed.safetyToneNote,
+        translatedText,
+        safetyToneNote:
+          typeof parsed.safetyToneNote === 'string' ? parsed.safetyToneNote.trim() : '',
         redaction,
         translatedAt: new Date().toISOString(),
       });
@@ -528,6 +650,10 @@ ${redaction.redactedText}
         error: mapGeminiErrorMessage(error, 'Language translation'),
       });
     }
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
   });
 
   if (process.env.NODE_ENV !== 'production') {

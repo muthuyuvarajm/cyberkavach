@@ -16,7 +16,7 @@ import {
 import { AuthProvider, useAuth } from './context/AuthContext';
 import {
   SEEDED_COMMUNITY_REPORTS,
-  SUPPORTED_LANGUAGES,
+  UI_REGION_GROUPS,
   UI_TRANSLATIONS,
 } from './data/translations';
 import type {
@@ -29,7 +29,10 @@ import type {
   TextTranslationResult,
   TranslationHistoryItem,
 } from './types/cyberkavach';
-import type { TranslationLanguageCode } from './utils/translationHelpers';
+import {
+  isSupportedUiLanguage,
+  type TranslationLanguageCode,
+} from './utils/translationHelpers';
 import {
   clearLocalScanHistory,
   clearLocalTranslationHistory,
@@ -64,6 +67,7 @@ import { redactSensitiveInfo } from './utils/privacy';
 
 const THEME_STORAGE_KEY = 'cyberkavach_theme_v1';
 const LOCAL_ONLY_STORAGE_KEY = 'cyberkavach_local_only_v1';
+const LANGUAGE_STORAGE_KEY = 'cyberkavach_language_v1';
 
 function readBooleanStorage(key: string, fallback: boolean): boolean {
   try {
@@ -76,9 +80,19 @@ function readBooleanStorage(key: string, fallback: boolean): boolean {
   return fallback;
 }
 
+function readLanguageStorage(): SupportedLanguage {
+  try {
+    const val = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (val && isSupportedUiLanguage(val)) return val;
+  } catch {
+    // ignore
+  }
+  return 'en';
+}
+
 function CyberkavachApp() {
   const [activeModule, setActiveModule] = useState<ActiveModule>('overview');
-  const [language, setLanguage] = useState<SupportedLanguage>('en');
+  const [language, setLanguage] = useState<SupportedLanguage>(() => readLanguageStorage());
   const [defaultTranslationTarget, setDefaultTranslationTarget] =
     useState<TranslationLanguageCode>('hi');
   const [largeTextMode, setLargeTextMode] = useState(false);
@@ -161,6 +175,15 @@ function CyberkavachApp() {
     }
   }, [localOnlyMode]);
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    } catch {
+      // ignore
+    }
+  }, [language]);
+
   // Load public community reports from Firestore merged with baseline advisories
   useEffect(() => {
     let active = true;
@@ -169,7 +192,12 @@ function CyberkavachApp() {
       try {
         const cloudReports = await fetchCommunityScamReports();
         if (!active) return;
-        const merged = [...cloudReports, ...SEEDED_COMMUNITY_REPORTS];
+        const seen = new Set<string>();
+        const merged = [...cloudReports, ...SEEDED_COMMUNITY_REPORTS].filter((r) => {
+          if (seen.has(r.id)) return false;
+          seen.add(r.id);
+          return true;
+        });
         setCommunityReports(merged);
       } catch (err) {
         console.error('Community feed load fallback:', err);
@@ -223,10 +251,26 @@ function CyberkavachApp() {
         ]);
         if (!cancelled) {
           const localScans = loadLocalScanHistory();
-          setScanHistory([...cloudScans, ...localScans].slice(0, 25));
+          const scanMap = new Map<string, ScanHistoryItem>();
+          for (const item of [...cloudScans, ...localScans]) {
+            if (!scanMap.has(item.id)) scanMap.set(item.id, item);
+          }
+          setScanHistory(
+            Array.from(scanMap.values())
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+              .slice(0, 25)
+          );
 
           const localTranslations = loadLocalTranslationHistory();
-          setTranslationHistory([...cloudTranslations, ...localTranslations].slice(0, 25));
+          const trnMap = new Map<string, TranslationHistoryItem>();
+          for (const item of [...cloudTranslations, ...localTranslations]) {
+            if (!trnMap.has(item.id)) trnMap.set(item.id, item);
+          }
+          setTranslationHistory(
+            Array.from(trnMap.values())
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+              .slice(0, 25)
+          );
         }
       } catch (err) {
         console.error('Failed to sync user workspace:', err);
@@ -539,10 +583,14 @@ function CyberkavachApp() {
               onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
               className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-2.5 py-2 text-xs font-medium text-slate-800 dark:text-[#e6f0fa] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
             >
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.nativeLabel} ({lang.label})
-                </option>
+              {UI_REGION_GROUPS.map((group) => (
+                <optgroup key={group.id} label={group.label}>
+                  {group.languages.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.nativeLabel} ({lang.label})
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>
@@ -668,10 +716,14 @@ function CyberkavachApp() {
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
                 className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3 py-2 text-sm text-slate-800 dark:text-[#e6f0fa]"
               >
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.nativeLabel} ({lang.label})
-                  </option>
+                {UI_REGION_GROUPS.map((group) => (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.languages.map((lang) => (
+                      <option key={lang.code} value={lang.code}>
+                        {lang.nativeLabel} ({lang.label})
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
 

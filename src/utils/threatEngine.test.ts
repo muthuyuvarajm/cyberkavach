@@ -83,6 +83,17 @@ test('analyzeQrPayload recognizes verified merchant UPI QR as Safe', () => {
   assert.ok(result.riskScore <= 15);
 });
 
+test('analyzeQrPayload detects standalone suspicious UPI VPA handles routed from Instant Smart Check', () => {
+  const bareVpa = 'cashback.refund@okaxis';
+  const result = analyzeQrPayload(bareVpa);
+  assert.equal(result.payloadType, 'upi_payment');
+  assert.equal(result.upiDetails?.payeeVpa, bareVpa);
+  assert.ok(result.riskScore >= 80, `Expected >= 80, got ${result.riskScore}`);
+  assert.equal(result.riskLevel, 'Critical');
+  assert.ok(result.signals.some((s) => s.id === 'upi-refund-scam'));
+  assert.ok(result.signals.some((s) => s.id === 'upi-impersonation-vpa'));
+});
+
 test('classifyRiskLevel and mergeAiAndHeuristicScores preserve safety floor', () => {
   assert.equal(classifyRiskLevel(5), 'Safe');
   assert.equal(classifyRiskLevel(20), 'Low');

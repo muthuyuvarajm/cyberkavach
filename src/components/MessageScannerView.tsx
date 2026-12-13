@@ -37,9 +37,23 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [report, setReport] = useState<AnalysisReport | null>(null);
   const handledPrefillRef = useRef<string | null>(null);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    if (prefillText && handledPrefillRef.current !== prefillText) {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!prefillText) {
+      handledPrefillRef.current = null;
+      return;
+    }
+    if (handledPrefillRef.current !== prefillText) {
       handledPrefillRef.current = prefillText;
       setMessageText(prefillText);
       setValidationError(null);
@@ -51,13 +65,19 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
 
   const handlePasteClipboard = async () => {
     try {
+      if (!navigator.clipboard?.readText) {
+        setValidationError('Clipboard read is not supported here — paste directly with Ctrl+V or Cmd+V.');
+        return;
+      }
       const text = await navigator.clipboard.readText();
       if (text.trim()) {
         setMessageText(text.trim());
         setValidationError(null);
+      } else {
+        setValidationError('Your clipboard is empty. Copy a suspicious message first or type it below.');
       }
     } catch {
-      // Clipboard access denied or unavailable
+      setValidationError('Browser blocked clipboard access — click the text box and press Ctrl+V or Cmd+V.');
     }
   };
 
@@ -73,6 +93,7 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
       return;
     }
 
+    const reqId = ++requestIdRef.current;
     setValidationError(null);
     setIsAnalyzing(true);
     try {
@@ -83,10 +104,20 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
         redactPii,
         localOnly: localOnlyMode,
       });
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setReport(result);
       onScanCompleted(result, targetText);
+    } catch (err: unknown) {
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
+      setValidationError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to analyze this message right now. Please try again.'
+      );
     } finally {
-      setIsAnalyzing(false);
+      if (mountedRef.current && reqId === requestIdRef.current) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
@@ -227,6 +258,8 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  requestIdRef.current += 1;
+                  setIsAnalyzing(false);
                   setMessageText('');
                   setReport(null);
                   setValidationError(null);

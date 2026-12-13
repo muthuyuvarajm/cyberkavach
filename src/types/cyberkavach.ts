@@ -8,10 +8,10 @@ import type {
 } from '../utils/threatEngine';
 import type { RedactionResult } from '../utils/privacy';
 
-import type { TranslationLanguageCode } from '../utils/translationHelpers';
+import type { TranslationLanguageCode, UiLanguageCode } from '../utils/translationHelpers';
 
 export type { ScanType };
-export type SupportedLanguage = 'en' | 'hi' | 'ta' | 'te' | 'bn' | 'mr';
+export type SupportedLanguage = UiLanguageCode;
 
 export type ActiveModule = 'overview' | 'message' | 'url' | 'qr' | 'translate' | 'community';
 

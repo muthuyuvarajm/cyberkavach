@@ -23,11 +23,11 @@
         },
         "preferredLanguage": {
           "type": "string",
-          "enum": ["en", "hi", "ta", "te", "bn", "mr"]
+          "enum": ["en", "hi", "bn", "te", "mr", "ta", "ur", "gu", "kn", "ml", "or", "pa", "as", "mai", "sat", "ks", "ne", "kok", "sd", "doi", "mni", "brx", "sa", "bho", "raj", "hne", "bgc", "tcy", "lus", "es", "fr", "de", "pt", "it", "ru", "nl", "pl", "uk", "zh", "zh-TW", "ja", "ko", "id", "ms", "vi", "th", "tl", "ar", "fa", "he", "tr", "sw", "am", "yo", "ha", "ht", "mi"]
         },
         "defaultTranslationTarget": {
           "type": "string",
-          "enum": ["en", "hi", "ta", "te", "bn", "mr", "kn", "ml", "gu", "pa", "or", "as", "ur", "ne", "si", "es", "fr", "de", "it", "pt", "ru", "zh", "ja", "ko", "ar", "fa", "tr", "id", "vi", "th", "nl", "sw"]
+          "enum": ["en", "hi", "bn", "te", "mr", "ta", "ur", "gu", "kn", "ml", "or", "pa", "as", "mai", "sat", "ks", "ne", "kok", "sd", "doi", "mni", "brx", "sa", "bho", "raj", "hne", "bgc", "awa", "mag", "mwr", "tcy", "lus", "kha", "si", "ps", "my", "dz", "dv", "zh", "zh-TW", "yue", "ja", "ko", "id", "ms", "tl", "vi", "th", "km", "lo", "jv", "su", "ceb", "mn", "es", "fr", "de", "it", "pt", "ru", "nl", "pl", "uk", "el", "sv", "ro", "cs", "hu", "fi", "da", "no", "bg", "hr", "sr", "sk", "sl", "lt", "lv", "et", "sq", "ca", "eu", "ga", "ar", "fa", "he", "tr", "ku", "ckb", "az", "ka", "hy", "kk", "uz", "ky", "sw", "am", "yo", "ha", "ig", "zu", "xh", "af", "so", "om", "rw", "mg", "ht", "qu", "gn", "mi", "sm", "haw", "fj", "to"]
         },
         "largeTextMode": {
           "type": "boolean"
@@ -83,7 +83,7 @@
         },
         "language": {
           "type": "string",
-          "enum": ["en", "hi", "ta", "te", "bn", "mr"]
+          "enum": ["en", "hi", "bn", "te", "mr", "ta", "ur", "gu", "kn", "ml", "or", "pa", "as", "mai", "sat", "ks", "ne", "kok", "sd", "doi", "mni", "brx", "sa", "bho", "raj", "hne", "bgc", "tcy", "lus", "es", "fr", "de", "pt", "it", "ru", "nl", "pl", "uk", "zh", "zh-TW", "ja", "ko", "id", "ms", "vi", "th", "tl", "ar", "fa", "he", "tr", "sw", "am", "yo", "ha", "ht", "mi"]
         },
         "createdAt": {
           "type": "string",
@@ -110,7 +110,7 @@
         },
         "targetLanguage": {
           "type": "string",
-          "enum": ["en", "hi", "ta", "te", "bn", "mr", "kn", "ml", "gu", "pa", "or", "as", "ur", "ne", "si", "es", "fr", "de", "it", "pt", "ru", "zh", "ja", "ko", "ar", "fa", "tr", "id", "vi", "th", "nl", "sw"]
+          "enum": ["en", "hi", "bn", "te", "mr", "ta", "ur", "gu", "kn", "ml", "or", "pa", "as", "mai", "sat", "ks", "ne", "kok", "sd", "doi", "mni", "brx", "sa", "bho", "raj", "hne", "bgc", "awa", "mag", "mwr", "tcy", "lus", "kha", "si", "ps", "my", "dz", "dv", "zh", "zh-TW", "yue", "ja", "ko", "id", "ms", "tl", "vi", "th", "km", "lo", "jv", "su", "ceb", "mn", "es", "fr", "de", "it", "pt", "ru", "nl", "pl", "uk", "el", "sv", "ro", "cs", "hu", "fi", "da", "no", "bg", "hr", "sr", "sk", "sl", "lt", "lv", "et", "sq", "ca", "eu", "ga", "ar", "fa", "he", "tr", "ku", "ckb", "az", "ka", "hy", "kk", "uz", "ky", "sw", "am", "yo", "ha", "ig", "zu", "xh", "af", "so", "om", "rw", "mg", "ht", "qu", "gn", "mi", "sm", "haw", "fj", "to"]
         },
         "sourceSnippet": {
           "type": "string",

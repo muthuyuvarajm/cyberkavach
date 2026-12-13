@@ -26,10 +26,23 @@ test('classifyGeminiError does not failover on invalid API key errors', () => {
   assert.equal(invalidKey.isQuotaExhausted, false);
 });
 
-test('extractJsonFromModelText strips markdown json code fences cleanly', () => {
+test('extractJsonFromModelText strips markdown json code fences and surrounding prose cleanly', () => {
   const fenced = '```json\n{"riskScore": 92, "scamType": "Phishing"}\n```';
   assert.equal(extractJsonFromModelText(fenced), '{"riskScore": 92, "scamType": "Phishing"}');
 
+  const proseWrapped = 'Here is the analysis:\n{"ok": true, "score": 10}\nHope this helps!';
+  assert.equal(extractJsonFromModelText(proseWrapped), '{"ok": true, "score": 10}');
+
   const plain = '  {"ok": true}  ';
   assert.equal(extractJsonFromModelText(plain), '{"ok": true}');
+});
+
+test('classifyGeminiError triggers failover on malformed JSON or empty model responses', () => {
+  const syntaxErr = classifyGeminiError(new SyntaxError('Unexpected end of JSON input'));
+  assert.equal(syntaxErr.shouldFailover, true);
+  assert.equal(syntaxErr.isTransient, true);
+
+  const invalidJson = classifyGeminiError(new Error('Invalid JSON returned by AI model'));
+  assert.equal(invalidJson.shouldFailover, true);
+  assert.equal(invalidJson.isTransient, true);
 });
