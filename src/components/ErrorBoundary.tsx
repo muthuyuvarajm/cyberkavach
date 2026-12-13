@@ -29,13 +29,13 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 dark:bg-[#0c192b] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl p-6 space-y-4">
+        <div className="min-h-screen bg-[#f4f5f3] dark:bg-[#0b0f0e] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-xl p-6 space-y-4">
             <div className="flex items-center gap-3 text-red-700 dark:text-red-300">
               <ShieldAlert className="w-6 h-6 shrink-0" aria-hidden="true" />
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-[#e6f0fa]">Something went wrong</h1>
+              <h1 className="text-lg font-semibold text-[#111815] dark:text-[#eef4f1]">Something went wrong</h1>
             </div>
-            <p className="text-sm text-slate-600 dark:text-[#b6c7d8] leading-relaxed">
+            <p className="text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
               The interface encountered an unexpected error. Your data has not been lost.
             </p>
             <button
@@ -44,7 +44,7 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, message: '' });
                 window.location.reload();
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-lg transition-colors whitespace-nowrap"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               Reload CYBERKAVACH

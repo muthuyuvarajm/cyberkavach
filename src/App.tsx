@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Contrast,
   Globe,
   Languages,
@@ -64,6 +65,7 @@ import {
   CommunityWatchView,
   type CommunityReportPrefill,
 } from './components/CommunityWatchView';
+import { HowToUseView } from './components/HowToUseView';
 import { LanguagePicker } from './components/LanguagePicker';
 import { ToastBanner, type ToastNotice } from './components/ToastBanner';
 import { detectQuickCheckTarget } from './utils/quickCheckHelpers';
@@ -645,7 +647,10 @@ function CyberkavachApp() {
     { id: 'community', label: copy.navCommunity, Icon: Users },
   ];
 
-  const activeNavLabel = navItems.find((n) => n.id === activeModule)?.label ?? copy.navOverview;
+  const activeNavLabel =
+    activeModule === 'guide'
+      ? 'How to Use'
+      : navItems.find((n) => n.id === activeModule)?.label ?? copy.navOverview;
 
   const navigateTo = (module: ActiveModule) => {
     setActiveModule(module);
@@ -653,12 +658,12 @@ function CyberkavachApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f8fb] dark:bg-[#0b1626] text-slate-900 dark:text-[#e6f0fa] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#f4f5f3] dark:bg-[#0b0f0e] text-[#111815] dark:text-[#eef4f1] flex flex-col">
       {/* Skip-to-Main-Content Link for Keyboard & Screen Reader Users */}
       <a
         href="#main-content"
         data-testid="skip-to-content-link"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg dark:focus:bg-[#42dcbe] dark:focus:text-[#0c192b] no-print"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-lg focus:bg-emerald-700 focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg dark:focus:bg-emerald-400 dark:focus:text-[#061a14] no-print"
       >
         Skip to main content
       </a>
@@ -668,199 +673,234 @@ function CyberkavachApp() {
         Viewing {activeNavLabel}
       </div>
 
-      {/* Desktop Sidebar Navigation */}
-      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:start-0 lg:z-40 bg-white dark:bg-[#102036] border-e border-slate-200 dark:border-[#223650]">
-        <div className="h-16 px-5 flex items-center border-b border-slate-200 dark:border-[#223650]">
-          <button
-            type="button"
-            onClick={() => navigateTo('overview')}
-            className="inline-flex items-center gap-2.5 text-start group rounded-lg py-1 pe-2 whitespace-nowrap shrink-0"
-          >
-            <CyberkavachLogo size={26} />
-            <span className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-[#e6f0fa] group-hover:text-blue-700 dark:group-hover:text-[#42dcbe] transition-colors whitespace-nowrap">
-              CYBER<span className="text-blue-700 dark:text-[#42dcbe]">KAVACH</span>
-            </span>
-          </button>
-        </div>
-
-        <nav aria-label="Primary modules" className="flex-1 p-4 space-y-5 overflow-y-auto">
-          <div className="space-y-1">
-            <p className="px-3.5 pb-1 text-[11px] font-medium text-slate-400 dark:text-[#7f97b0]">
-              Protection Workspace
-            </p>
-            {navItems.slice(0, 4).map(({ id, label, Icon }) => {
-              const active = activeModule === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => navigateTo(id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-blue-50 dark:bg-[#18314f] text-blue-800 dark:text-[#42dcbe]'
-                      : 'text-slate-600 dark:text-[#b6c7d8] hover:bg-slate-100 dark:hover:bg-[#162942] hover:text-slate-900 dark:hover:text-[#e6f0fa]'
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      active ? 'text-blue-700 dark:text-[#42dcbe]' : 'text-slate-400 dark:text-[#7f97b0]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-[#1d324c]">
-            <p className="px-3.5 pb-1 text-[11px] font-medium text-slate-400 dark:text-[#7f97b0]">
-              Translate &amp; Community
-            </p>
-            {navItems.slice(4).map(({ id, label, Icon }) => {
-              const active = activeModule === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => navigateTo(id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-blue-50 dark:bg-[#18314f] text-blue-800 dark:text-[#42dcbe]'
-                      : 'text-slate-600 dark:text-[#b6c7d8] hover:bg-slate-100 dark:hover:bg-[#162942] hover:text-slate-900 dark:hover:text-[#e6f0fa]'
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      active ? 'text-blue-700 dark:text-[#42dcbe]' : 'text-slate-400 dark:text-[#7f97b0]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-
-        {/* Sidebar Accessibility, Offline Mode, Theme & World Language Controls */}
-        <div className="p-4 border-t border-slate-200 dark:border-[#223650] space-y-3">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sidebar-language-select"
-              className="flex items-center justify-between gap-1.5 text-xs font-medium text-slate-600 dark:text-[#b6c7d8]"
+      {/* Top Navigation Bar (Strict 3-Zone Contract: Brand — Clean Nav Links — Primary Account Action) */}
+      <header className="no-print sticky top-0 z-40 h-14 lg:h-16 bg-white/95 dark:bg-[#101614]/95 backdrop-blur-sm border-b border-stone-200 dark:border-[#24302c]">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6 lg:gap-8">
+          {/* Zone 1: Single-line Brand Wordmark + Mobile Menu Trigger */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              ref={mobileMenuTriggerRef}
+              type="button"
+              aria-label="Open navigation menu"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 -ms-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] rounded-lg transition-colors"
             >
-              <span className="inline-flex items-center gap-1.5">
-                <Languages className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f97b0]" aria-hidden="true" />
-                {copy.languageLabel}
+              <Menu className="w-5 h-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('overview')}
+              className="inline-flex items-center gap-2.5 text-start group rounded-lg py-1 whitespace-nowrap shrink-0"
+            >
+              <CyberkavachLogo size={26} />
+              <span className="font-display text-[16px] font-bold tracking-tight text-[#111815] dark:text-[#eef4f1] group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors whitespace-nowrap">
+                CYBER<span className="text-emerald-700 dark:text-emerald-400">KAVACH</span>
               </span>
-              <span className="font-mono text-[10px] text-slate-400 dark:text-[#7f97b0] tabular-nums">
-                57 UI
-              </span>
-            </label>
-            <LanguagePicker
-              id="sidebar-language-select"
-              ariaLabel={copy.languageLabel}
-              testId="sidebar-language-picker"
-              value={language}
-              onChange={(code) => setLanguage(code as SupportedLanguage)}
-              groups={UI_REGION_GROUPS}
-              placement="top"
-              align="left"
-              size="sm"
-              popoverWidthClassName="w-72 sm:w-80"
+            </button>
+          </div>
+
+          {/* Zone 2: Clean Single-Line Text Navigation Links */}
+          <nav
+            aria-label="Primary modules"
+            className="hidden lg:flex items-center gap-1 xl:gap-2 min-w-0"
+          >
+            {navItems.map(({ id, label }) => {
+              const active = activeModule === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => navigateTo(id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 rounded-md ${
+                    active
+                      ? 'text-emerald-800 dark:text-emerald-300 font-semibold'
+                      : 'text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:bg-stone-100/80 dark:hover:bg-[#18211e]'
+                  }`}
+                >
+                  <span>{label}</span>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-3 -bottom-[15px] h-[2px] bg-emerald-700 dark:bg-emerald-400 rounded-full"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Single Primary Account / Sign-in Action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <AccountMenu
+              user={user}
+              authReady={authReady}
+              isAuthenticating={isAuthenticating}
+              localOnlyMode={localOnlyMode}
+              copy={copy}
+              onOpenSignIn={() => openSignInModal('signin')}
+              onSwitchGoogleAccount={() => void switchAccount()}
+              onResendVerification={() => void resendVerification()}
+              onRefreshSession={() => void refreshSession()}
+              onSignOut={() => void signOut()}
             />
           </div>
+        </div>
+      </header>
 
-          <div
-            role="group"
-            aria-label="Quick workspace and accessibility preferences"
-            className="grid grid-cols-2 gap-1.5"
-          >
-            <button
-              type="button"
-              onClick={() => setLocalOnlyMode((prev) => !prev)}
-              aria-pressed={localOnlyMode}
-              aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
-              title={copy.localOnlyLabel}
-              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                localOnlyMode
-                  ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
-                  : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-600 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
-              }`}
-            >
-              <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Offline</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDarkMode((prev) => !prev)}
-              aria-pressed={darkMode}
-              aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Navy' : 'Light'}`}
-              title={copy.darkThemeLabel}
-              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                darkMode
-                  ? 'bg-[#18314f] border-[#42dcbe]/60 text-[#42dcbe]'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {darkMode ? (
-                <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              ) : (
-                <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>{darkMode ? 'Navy' : 'Light'}</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="toggle-large-text-btn"
-              onClick={() => setLargeTextMode((prev) => !prev)}
-              aria-pressed={largeTextMode}
-              aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
-              title={copy.largeTextLabel}
-              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                largeTextMode
-                  ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
-                  : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-600 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
-              }`}
-            >
-              <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span dir="ltr">Text+</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="toggle-high-contrast-btn"
-              onClick={() => setHighContrastMode((prev) => !prev)}
-              aria-pressed={highContrastMode}
-              aria-label={`High-Contrast Mode: ${highContrastMode ? 'On' : 'Off'}`}
-              title="High-Contrast Accessibility Mode"
-              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                highContrastMode
-                  ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
-                  : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-600 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
-              }`}
-            >
-              <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Contrast</span>
-            </button>
+      {/* Non-Sticky Workspace Controls & Accessibility Ribbon */}
+      <div className="no-print border-b border-stone-200/80 dark:border-[#1e2925] bg-[#fafaf8] dark:bg-[#0e1412]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs text-stone-500 dark:text-[#8fa59c] min-w-0">
+            {activeModule === 'guide' ? (
+              <span
+                data-testid="open-how-to-use-btn"
+                aria-current="page"
+                className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap shrink-0"
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>How to Use</span>
+              </span>
+            ) : (
+              <>
+                <span className="font-medium text-stone-700 dark:text-[#c7d6d0] truncate">
+                  {activeNavLabel}
+                </span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  data-testid="open-how-to-use-btn"
+                  onClick={() => navigateTo('guide')}
+                  className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400 hover:underline transition-colors whitespace-nowrap shrink-0"
+                >
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>How to Use</span>
+                </button>
+              </>
+            )}
+            {localOnlyMode && (
+              <>
+                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                  Local-Only Offline Mode
+                </span>
+              </>
+            )}
           </div>
 
-          <p className="text-[11px] text-slate-500 dark:text-[#8ea5bc] leading-relaxed">
-            {copy.tagline}
-          </p>
-        </div>
-      </aside>
+          <div className="hidden md:flex items-center gap-2 shrink-0">
+            <div className="w-52">
+              <label htmlFor="workspace-language-select" className="sr-only">
+                {copy.languageLabel}
+              </label>
+              <LanguagePicker
+                id="workspace-language-select"
+                ariaLabel={copy.languageLabel}
+                testId="sidebar-language-picker"
+                value={language}
+                onChange={(code) => setLanguage(code as SupportedLanguage)}
+                groups={UI_REGION_GROUPS}
+                placement="bottom"
+                align="right"
+                size="sm"
+                popoverWidthClassName="w-72 sm:w-80"
+              />
+            </div>
 
-      {/* Mobile Navigation Drawer */}
+            <div
+              role="group"
+              aria-label="Quick workspace and accessibility preferences"
+              className="inline-flex items-center gap-1.5"
+            >
+              <button
+                type="button"
+                onClick={() => setLocalOnlyMode((prev) => !prev)}
+                aria-pressed={localOnlyMode}
+                aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
+                title={copy.localOnlyLabel}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  localOnlyMode
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:border-stone-300 dark:hover:border-[#32433d]'
+                }`}
+              >
+                <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Offline</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDarkMode((prev) => !prev)}
+                aria-pressed={darkMode}
+                aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Dark' : 'Light'}`}
+                title={copy.darkThemeLabel}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  darkMode
+                    ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+                    : 'bg-white border-stone-200 text-stone-600 hover:text-[#111815] hover:border-stone-300'
+                }`}
+              >
+                {darkMode ? (
+                  <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{darkMode ? 'Obsidian' : 'Light'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="toggle-large-text-btn"
+                onClick={() => setLargeTextMode((prev) => !prev)}
+                aria-pressed={largeTextMode}
+                aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
+                title={copy.largeTextLabel}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  largeTextMode
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:border-stone-300 dark:hover:border-[#32433d]'
+                }`}
+              >
+                <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span dir="ltr">Text+</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="toggle-high-contrast-btn"
+                onClick={() => setHighContrastMode((prev) => !prev)}
+                aria-pressed={highContrastMode}
+                aria-label={`High-Contrast Mode: ${highContrastMode ? 'On' : 'Off'}`}
+                title="High-Contrast Accessibility Mode"
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  highContrastMode
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:border-stone-300 dark:hover:border-[#32433d]'
+                }`}
+              >
+                <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Contrast</span>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="md:hidden inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
+          >
+            <Languages className="w-3.5 h-3.5" aria-hidden="true" />
+            Language &amp; Display
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Navigation & Preferences Drawer */}
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/50"
+            className="fixed inset-0 bg-[#0b0f0e]/60 backdrop-blur-[2px]"
             onClick={() => {
               setMobileMenuOpen(false);
               window.setTimeout(() => mobileMenuTriggerRef.current?.focus(), 10);
@@ -871,13 +911,13 @@ function CyberkavachApp() {
             role="dialog"
             aria-modal="true"
             aria-label="Navigation menu"
-            className="relative w-72 max-w-[85vw] bg-white dark:bg-[#102036] h-full flex flex-col shadow-xl border-e border-slate-200 dark:border-[#223650]"
+            className="relative w-80 max-w-[88vw] bg-white dark:bg-[#101614] h-full flex flex-col shadow-2xl border-e border-stone-200 dark:border-[#24302c]"
           >
-            <div className="h-14 px-5 flex items-center justify-between border-b border-slate-200 dark:border-[#223650]">
+            <div className="h-14 px-5 flex items-center justify-between border-b border-stone-200 dark:border-[#24302c]">
               <div className="flex items-center gap-2.5">
                 <CyberkavachLogo size={24} />
-                <span className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-[#e6f0fa] whitespace-nowrap">
-                  CYBER<span className="text-blue-700 dark:text-[#42dcbe]">KAVACH</span>
+                <span className="font-display text-[15px] font-bold tracking-tight text-[#111815] dark:text-[#eef4f1] whitespace-nowrap">
+                  CYBER<span className="text-emerald-700 dark:text-emerald-400">KAVACH</span>
                 </span>
               </div>
               <button
@@ -888,7 +928,7 @@ function CyberkavachApp() {
                   setMobileMenuOpen(false);
                   window.setTimeout(() => mobileMenuTriggerRef.current?.focus(), 10);
                 }}
-                className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-slate-500 dark:text-[#b6c7d8] hover:text-slate-900 dark:hover:text-[#e6f0fa]"
+                className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-stone-500 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] rounded-lg"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -905,22 +945,49 @@ function CyberkavachApp() {
                     onClick={() => navigateTo(id)}
                     className={`w-full flex items-center gap-3 px-3.5 py-3 min-h-[44px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
                       active
-                        ? 'bg-blue-50 dark:bg-[#18314f] text-blue-800 dark:text-[#42dcbe]'
-                        : 'text-slate-700 dark:text-[#c7d7e8] hover:bg-slate-100 dark:hover:bg-[#162942]'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold'
+                        : 'text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-100 dark:hover:bg-[#18211e]'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        active ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400 dark:text-[#7f948c]'
+                      }`}
+                      aria-hidden="true"
+                    />
                     <span>{label}</span>
                   </button>
                 );
               })}
+              <div className="pt-2 mt-2 border-t border-stone-200 dark:border-[#24302c]">
+                <button
+                  type="button"
+                  aria-current={activeModule === 'guide' ? 'page' : undefined}
+                  onClick={() => navigateTo('guide')}
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 min-h-[44px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                    activeModule === 'guide'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold'
+                      : 'text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-100 dark:hover:bg-[#18211e]'
+                  }`}
+                >
+                  <BookOpen
+                    className={`w-4 h-4 shrink-0 ${
+                      activeModule === 'guide'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-stone-400 dark:text-[#7f948c]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>How to Use</span>
+                </button>
+              </div>
             </nav>
 
-            <div className="p-4 border-t border-slate-200 dark:border-[#223650] space-y-3">
+            <div className="p-4 border-t border-stone-200 dark:border-[#24302c] space-y-3 bg-[#fafaf8] dark:bg-[#0e1412]">
               <div className="space-y-1.5">
                 <label
                   htmlFor="mobile-language-select"
-                  className="text-xs font-medium text-slate-600 dark:text-[#b6c7d8] block"
+                  className="text-xs font-medium text-stone-600 dark:text-[#a6bab2] block"
                 >
                   {copy.languageLabel}
                 </label>
@@ -948,10 +1015,10 @@ function CyberkavachApp() {
                   onClick={() => setLocalOnlyMode((prev) => !prev)}
                   aria-pressed={localOnlyMode}
                   aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[42px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[44px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
                     localOnlyMode
-                      ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
-                      : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#e6f0fa]'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-700 dark:text-[#eef4f1]'
                   }`}
                 >
                   <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -962,11 +1029,11 @@ function CyberkavachApp() {
                   type="button"
                   onClick={() => setDarkMode((prev) => !prev)}
                   aria-pressed={darkMode}
-                  aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Navy' : 'Light'}`}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[42px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Dark' : 'Light'}`}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[44px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
                     darkMode
-                      ? 'bg-[#18314f] border-[#42dcbe]/60 text-[#42dcbe]'
-                      : 'bg-white border-slate-200 text-slate-700'
+                      ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+                      : 'bg-white border-stone-200 text-stone-700'
                   }`}
                 >
                   {darkMode ? (
@@ -974,7 +1041,7 @@ function CyberkavachApp() {
                   ) : (
                     <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   )}
-                  <span>{darkMode ? 'Navy' : 'Light'}</span>
+                  <span>{darkMode ? 'Obsidian' : 'Light'}</span>
                 </button>
 
                 <button
@@ -982,10 +1049,10 @@ function CyberkavachApp() {
                   onClick={() => setLargeTextMode((prev) => !prev)}
                   aria-pressed={largeTextMode}
                   aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[42px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[44px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
                     largeTextMode
-                      ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
-                      : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#e6f0fa]'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-700 dark:text-[#eef4f1]'
                   }`}
                 >
                   <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -997,10 +1064,10 @@ function CyberkavachApp() {
                   onClick={() => setHighContrastMode((prev) => !prev)}
                   aria-pressed={highContrastMode}
                   aria-label={`High-Contrast Mode: ${highContrastMode ? 'On' : 'Off'}`}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[42px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[44px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
                     highContrastMode
-                      ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
-                      : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#e6f0fa]'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-700 dark:text-[#eef4f1]'
                   }`}
                 >
                   <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1012,74 +1079,12 @@ function CyberkavachApp() {
         </div>
       )}
 
-      {/* Main Content Shell */}
-      <div className="flex-1 lg:ps-64 flex flex-col min-w-0">
-        {/* Clean Contextual Top Bar (Single Row, <=15% Mobile Height) */}
-        <header className="no-print sticky top-0 z-30 h-14 lg:h-16 bg-white/95 dark:bg-[#102036]/95 backdrop-blur-xs border-b border-slate-200 dark:border-[#223650] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              ref={mobileMenuTriggerRef}
-              type="button"
-              aria-label="Open navigation menu"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ms-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-slate-600 dark:text-[#b6c7d8] hover:text-slate-900 dark:hover:text-[#e6f0fa] rounded-md"
-            >
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            </button>
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <button
-                type="button"
-                onClick={() => navigateTo('overview')}
-                className="inline-flex items-center gap-2 lg:hidden whitespace-nowrap shrink-0"
-              >
-                <CyberkavachLogo size={22} />
-                <span className="font-bold tracking-tight text-slate-900 dark:text-[#e6f0fa]">
-                  CYBER<span className="text-blue-700 dark:text-[#42dcbe]">KAVACH</span>
-                </span>
-              </button>
-              <span className="text-slate-400 dark:text-[#7f97b0] hidden lg:inline" aria-hidden="true">
-                CYBERKAVACH
-              </span>
-              <span className="text-slate-300 dark:text-[#355175] hidden sm:inline" aria-hidden="true">
-                /
-              </span>
-              <span className="font-medium text-slate-800 dark:text-[#e6f0fa] truncate hidden sm:inline">
-                {activeNavLabel}
-              </span>
-              {localOnlyMode && (
-                <>
-                  <span className="text-slate-300 dark:text-[#355175] hidden md:inline" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="text-xs font-medium text-blue-700 dark:text-[#42dcbe] hidden md:inline whitespace-nowrap">
-                    Local-Only Offline Mode
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <AccountMenu
-              user={user}
-              authReady={authReady}
-              isAuthenticating={isAuthenticating}
-              localOnlyMode={localOnlyMode}
-              copy={copy}
-              onOpenSignIn={() => openSignInModal('signin')}
-              onSwitchGoogleAccount={() => void switchAccount()}
-              onResendVerification={() => void resendVerification()}
-              onRefreshSession={() => void refreshSession()}
-              onSignOut={() => void signOut()}
-            />
-          </div>
-        </header>
-
+      {/* Auth / Session Status Banners */}
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
         {authError && !isSignInModalOpen && (
           <div
             role="alert"
-            className="mx-4 sm:mx-6 lg:mx-8 mt-4 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-lg text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2"
+            className="mt-4 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-lg text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2"
           >
             <span>{authError}</span>
             <button
@@ -1095,7 +1100,7 @@ function CyberkavachApp() {
         {authNotice && !isSignInModalOpen && (
           <div
             role="status"
-            className="mx-4 sm:mx-6 lg:mx-8 mt-4 p-3 bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 rounded-lg text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2"
+            className="mt-4 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-lg text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2"
           >
             <span>{authNotice}</span>
             <button
@@ -1111,7 +1116,7 @@ function CyberkavachApp() {
         {user && user.isAnonymous && (
           <div
             role="status"
-            className="mx-4 sm:mx-6 lg:mx-8 mt-4 p-3 bg-blue-50 dark:bg-[#18314f] border border-blue-200 dark:border-[#2c4666] rounded-lg text-xs text-blue-900 dark:text-[#e6f0fa] flex flex-wrap items-center justify-between gap-2"
+            className="mt-4 p-3 bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-lg text-xs text-stone-700 dark:text-[#c7d6d0] flex flex-wrap items-center justify-between gap-2"
           >
             <span>
               You are browsing as an Anonymous Guest. Sign in with Google or a verified email to enable Private Cloud Sync and Community Watch publishing.
@@ -1119,7 +1124,7 @@ function CyberkavachApp() {
             <button
               type="button"
               onClick={() => openSignInModal('signin')}
-              className="font-semibold text-blue-700 dark:text-[#42dcbe] hover:underline whitespace-nowrap"
+              className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
             >
               Change Sign-in Method
             </button>
@@ -1129,7 +1134,7 @@ function CyberkavachApp() {
         {user && !user.isAnonymous && !user.emailVerified && (
           <div
             role="status"
-            className="mx-4 sm:mx-6 lg:mx-8 mt-4 p-3 bg-blue-50 dark:bg-[#18314f] border border-blue-200 dark:border-[#2c4666] rounded-lg text-xs text-blue-900 dark:text-[#e6f0fa] flex flex-wrap items-center justify-between gap-2"
+            className="mt-4 p-3 bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-lg text-xs text-stone-700 dark:text-[#c7d6d0] flex flex-wrap items-center justify-between gap-2"
           >
             <span>
               Your email address is not verified yet. Verify your inbox link to enable Cloud Sync and Community Watch reporting.
@@ -1139,7 +1144,7 @@ function CyberkavachApp() {
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void resendVerification()}
-                className="font-semibold text-blue-700 dark:text-[#42dcbe] hover:underline disabled:opacity-60 whitespace-nowrap"
+                className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-60 whitespace-nowrap"
               >
                 Resend Verification Email
               </button>
@@ -1147,149 +1152,172 @@ function CyberkavachApp() {
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void refreshSession()}
-                className="font-semibold text-slate-700 dark:text-[#e6f0fa] hover:underline disabled:opacity-60 whitespace-nowrap"
+                className="font-semibold text-stone-700 dark:text-[#eef4f1] hover:underline disabled:opacity-60 whitespace-nowrap"
               >
                 Refresh Status
               </button>
               <button
                 type="button"
                 onClick={() => openSignInModal('signin')}
-                className="font-semibold text-blue-700 dark:text-[#42dcbe] hover:underline whitespace-nowrap"
+                className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
               >
                 Switch Method
               </button>
             </div>
           </div>
         )}
-
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 focus:outline-none"
-        >
-          <div key={activeModule} className="animate-fade-in">
-            {activeModule === 'overview' && (
-              <OverviewView
-                copy={copy}
-                scanHistory={scanHistory}
-                communityReports={communityReports}
-                totalRedactions={totalRedactions}
-                accountLabel={user ? user.displayName || 'Signed-in Member' : 'Local Session'}
-                localOnlyMode={localOnlyMode}
-                onToggleLocalOnly={() => setLocalOnlyMode((prev) => !prev)}
-                onNavigate={navigateTo}
-                onQuickCheck={handleQuickCheck}
-                onDeleteHistoryItem={(item) => void handleDeleteHistoryItem(item)}
-                onClearLocalHistory={handleClearLocalHistory}
-              />
-            )}
-
-            {activeModule === 'message' && (
-              <MessageScannerView
-                language={language}
-                copy={copy}
-                localOnlyMode={localOnlyMode}
-                prefillText={messagePrefill}
-                onClearPrefill={handleClearMessagePrefill}
-                onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-                onSummaryCopied={() =>
-                  showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
-                }
-                onPrefillCommunityReport={handlePrefillCommunityReport}
-              />
-            )}
-
-            {activeModule === 'url' && (
-              <UrlScannerView
-                language={language}
-                copy={copy}
-                localOnlyMode={localOnlyMode}
-                prefillUrl={urlPrefill}
-                onClearPrefill={handleClearUrlPrefill}
-                onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-                onSummaryCopied={() =>
-                  showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
-                }
-                onPrefillCommunityReport={handlePrefillCommunityReport}
-              />
-            )}
-
-            {activeModule === 'qr' && (
-              <QrScannerView
-                language={language}
-                copy={copy}
-                localOnlyMode={localOnlyMode}
-                prefillPayload={qrPrefill}
-                onClearPrefill={handleClearQrPrefill}
-                onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-                onSummaryCopied={() =>
-                  showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
-                }
-                onPrefillCommunityReport={handlePrefillCommunityReport}
-              />
-            )}
-
-            {activeModule === 'translate' && (
-              <TranslatorView
-                language={language}
-                copy={copy}
-                localOnlyMode={localOnlyMode}
-                defaultTargetLanguage={defaultTranslationTarget}
-                onDefaultTargetLanguageChange={setDefaultTranslationTarget}
-                translationHistory={translationHistory}
-                onTranslationCompleted={(raw, res) => void handleTranslationCompleted(raw, res)}
-                onDeleteTranslationItem={(item) => handleDeleteTranslationItem(item)}
-                onClearLocalTranslations={handleClearLocalTranslations}
-                onDisableLocalOnly={() => setLocalOnlyMode(false)}
-                onSendToMessageScanner={handleSendToMessageScanner}
-              />
-            )}
-
-            {activeModule === 'community' && (
-              <CommunityWatchView
-                user={user}
-                copy={copy}
-                reports={communityReports}
-                isLoadingReports={isLoadingReports}
-                prefill={reportPrefill}
-                onClearPrefill={handleClearReportPrefill}
-                onReportSubmitted={(created) =>
-                  setCommunityReports((prev) => [created, ...prev])
-                }
-                onReportUpdated={(reportId, patch) =>
-                  setCommunityReports((prev) =>
-                    prev.map((r) => (r.id === reportId ? { ...r, ...patch } : r))
-                  )
-                }
-                onInspectIndicator={(rawIndicator) => {
-                  const detected = detectQuickCheckTarget(rawIndicator);
-                  handleQuickCheck(detected.channel, detected.normalized);
-                }}
-                onNotify={(message, tone) => showToast({ message, tone: tone ?? 'success' }, 3200)}
-                onSignIn={() => openSignInModal('signin')}
-                isAuthenticating={isAuthenticating}
-              />
-            )}
-          </div>
-        </main>
-
-        <footer className="no-print border-t border-slate-200 dark:border-[#223650] bg-white dark:bg-[#102036] px-4 sm:px-6 lg:px-8 py-4">
-          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500 dark:text-[#9cb2c9]">
-            <span>CYBERKAVACH — {copy.tagline}</span>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>{copy.privacyBadgeText}</span>
-              <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <a
-                href={`${import.meta.env.BASE_URL}assets/aistudio/CYBERKAVACH_Demo_d369f9f6.html`}
-                download="CYBERKAVACH_Offline_Demo.html"
-                className="font-medium text-blue-700 dark:text-[#42dcbe] hover:underline whitespace-nowrap"
-              >
-                Download Portable Offline Demo (.html)
-              </a>
-            </div>
-          </div>
-        </footer>
       </div>
+
+      {/* Main Content Workspace */}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 focus:outline-none"
+      >
+        <div key={activeModule} className="animate-fade-in">
+          {activeModule === 'overview' && (
+            <OverviewView
+              copy={copy}
+              scanHistory={scanHistory}
+              communityReports={communityReports}
+              totalRedactions={totalRedactions}
+              accountLabel={user ? user.displayName || 'Signed-in Member' : 'Local Session'}
+              localOnlyMode={localOnlyMode}
+              onToggleLocalOnly={() => setLocalOnlyMode((prev) => !prev)}
+              onNavigate={navigateTo}
+              onQuickCheck={handleQuickCheck}
+              onDeleteHistoryItem={(item) => void handleDeleteHistoryItem(item)}
+              onClearLocalHistory={handleClearLocalHistory}
+            />
+          )}
+
+          {activeModule === 'message' && (
+            <MessageScannerView
+              language={language}
+              copy={copy}
+              localOnlyMode={localOnlyMode}
+              prefillText={messagePrefill}
+              onClearPrefill={handleClearMessagePrefill}
+              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
+              onSummaryCopied={() =>
+                showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
+              }
+              onPrefillCommunityReport={handlePrefillCommunityReport}
+            />
+          )}
+
+          {activeModule === 'url' && (
+            <UrlScannerView
+              language={language}
+              copy={copy}
+              localOnlyMode={localOnlyMode}
+              prefillUrl={urlPrefill}
+              onClearPrefill={handleClearUrlPrefill}
+              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
+              onSummaryCopied={() =>
+                showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
+              }
+              onPrefillCommunityReport={handlePrefillCommunityReport}
+            />
+          )}
+
+          {activeModule === 'qr' && (
+            <QrScannerView
+              language={language}
+              copy={copy}
+              localOnlyMode={localOnlyMode}
+              prefillPayload={qrPrefill}
+              onClearPrefill={handleClearQrPrefill}
+              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
+              onSummaryCopied={() =>
+                showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
+              }
+              onPrefillCommunityReport={handlePrefillCommunityReport}
+            />
+          )}
+
+          {activeModule === 'translate' && (
+            <TranslatorView
+              language={language}
+              copy={copy}
+              localOnlyMode={localOnlyMode}
+              defaultTargetLanguage={defaultTranslationTarget}
+              onDefaultTargetLanguageChange={setDefaultTranslationTarget}
+              translationHistory={translationHistory}
+              onTranslationCompleted={(raw, res) => void handleTranslationCompleted(raw, res)}
+              onDeleteTranslationItem={(item) => handleDeleteTranslationItem(item)}
+              onClearLocalTranslations={handleClearLocalTranslations}
+              onDisableLocalOnly={() => setLocalOnlyMode(false)}
+              onSendToMessageScanner={handleSendToMessageScanner}
+            />
+          )}
+
+          {activeModule === 'community' && (
+            <CommunityWatchView
+              user={user}
+              copy={copy}
+              reports={communityReports}
+              isLoadingReports={isLoadingReports}
+              prefill={reportPrefill}
+              onClearPrefill={handleClearReportPrefill}
+              onReportSubmitted={(created) =>
+                setCommunityReports((prev) => [created, ...prev])
+              }
+              onReportUpdated={(reportId, patch) =>
+                setCommunityReports((prev) =>
+                  prev.map((r) => (r.id === reportId ? { ...r, ...patch } : r))
+                )
+              }
+              onInspectIndicator={(rawIndicator) => {
+                const detected = detectQuickCheckTarget(rawIndicator);
+                handleQuickCheck(detected.channel, detected.normalized);
+              }}
+              onNotify={(message, tone) => showToast({ message, tone: tone ?? 'success' }, 3200)}
+              onSignIn={() => openSignInModal('signin')}
+              isAuthenticating={isAuthenticating}
+            />
+          )}
+          {activeModule === 'guide' && (
+            <HowToUseView
+              localOnlyMode={localOnlyMode}
+              darkMode={darkMode}
+              largeTextMode={largeTextMode}
+              highContrastMode={highContrastMode}
+              onToggleLocalOnly={() => setLocalOnlyMode((prev) => !prev)}
+              onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+              onToggleLargeText={() => setLargeTextMode((prev) => !prev)}
+              onToggleHighContrast={() => setHighContrastMode((prev) => !prev)}
+              onNavigate={navigateTo}
+              onQuickCheck={handleQuickCheck}
+            />
+          )}
+        </div>
+      </main>
+
+      <footer className="no-print border-t border-stone-200 dark:border-[#24302c] bg-white dark:bg-[#101614] px-4 sm:px-6 lg:px-8 py-4">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-stone-500 dark:text-[#8fa59c]">
+          <span>CYBERKAVACH — {copy.tagline}</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{copy.privacyBadgeText}</span>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
+            <button
+              type="button"
+              onClick={() => navigateTo('guide')}
+              className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
+            >
+              How to Use
+            </button>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
+            <a
+              href={`${import.meta.env.BASE_URL}assets/aistudio/CYBERKAVACH_Demo_d369f9f6.html`}
+              download="CYBERKAVACH_Offline_Demo.html"
+              className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
+            >
+              Download Portable Offline Demo (.html)
+            </a>
+          </div>
+        </div>
+      </footer>
 
       <div className="no-print">
         <ToastBanner toast={toast} onDismiss={dismissToast} />

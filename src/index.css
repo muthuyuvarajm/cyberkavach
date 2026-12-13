@@ -2,9 +2,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-sans: "Public Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -17,19 +17,19 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #f6f8fb;
-    background-image: radial-gradient(960px 420px at 65% -120px, rgba(29, 78, 216, 0.045), transparent 70%);
-    color: #0f172a;
+    background-color: #f4f5f3;
+    background-image: radial-gradient(1080px 420px at 50% -140px, rgba(4, 120, 87, 0.055), transparent 72%);
+    color: #111815;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   html.dark body {
-    background-color: #0b1626;
-    background-image: radial-gradient(960px 440px at 65% -120px, rgba(66, 220, 190, 0.055), transparent 70%);
-    color: #e6f0fa;
-    letter-spacing: 0.006em;
+    background-color: #0b0f0e;
+    background-image: radial-gradient(1080px 460px at 50% -140px, rgba(52, 211, 153, 0.065), transparent 72%);
+    color: #eef4f1;
+    letter-spacing: 0.008em;
   }
 
   h1, h2, h3, h4 {
@@ -48,7 +48,7 @@
   textarea:focus-visible,
   select:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #1d4ed8;
+    outline: 2px solid #047857;
     outline-offset: 2px;
   }
 
@@ -58,7 +58,7 @@
   html.dark textarea:focus-visible,
   html.dark select:focus-visible,
   html.dark [tabindex]:focus-visible {
-    outline-color: #42dcbe;
+    outline-color: #34d399;
   }
 }
 
@@ -129,13 +129,13 @@ html.high-contrast input,
 html.high-contrast textarea,
 html.high-contrast select,
 html.high-contrast button {
-  border-color: #0f172a !important;
+  border-color: #111815 !important;
 }
 
-html.high-contrast .text-slate-400,
-html.high-contrast .text-slate-500,
-html.high-contrast .text-slate-600 {
-  color: #1e293b !important;
+html.high-contrast .text-stone-400,
+html.high-contrast .text-stone-500,
+html.high-contrast .text-stone-600 {
+  color: #1c1917 !important;
 }
 
 html.high-contrast button:focus-visible,
@@ -162,14 +162,14 @@ html.dark.high-contrast input,
 html.dark.high-contrast textarea,
 html.dark.high-contrast select,
 html.dark.high-contrast button {
-  border-color: #e2e8f0 !important;
+  border-color: #e7ebe8 !important;
 }
 
-html.dark.high-contrast .dark\:text-\[\#7f97b0\],
-html.dark.high-contrast .dark\:text-\[\#8ea5bc\],
-html.dark.high-contrast .dark\:text-\[\#9cb2c9\],
-html.dark.high-contrast .dark\:text-\[\#b6c7d8\] {
-  color: #f1f5f9 !important;
+html.dark.high-contrast .dark\:text-\[\#7f948c\],
+html.dark.high-contrast .dark\:text-\[\#96aaa2\],
+html.dark.high-contrast .dark\:text-\[\#a6bab2\],
+html.dark.high-contrast .dark\:text-\[\#b8cac2\] {
+  color: #f3f7f5 !important;
 }
 
 html.dark.high-contrast button:focus-visible,
@@ -178,7 +178,7 @@ html.dark.high-contrast input:focus-visible,
 html.dark.high-contrast textarea:focus-visible,
 html.dark.high-contrast select:focus-visible,
 html.dark.high-contrast [tabindex]:focus-visible {
-  outline: 3px solid #67f5db;
+  outline: 3px solid #6ee7b7;
   outline-offset: 2px;
 }
 
@@ -213,10 +213,10 @@ html.dark.high-contrast [tabindex]:focus-visible {
   }
 
   #risk-report-printable {
-    border: 1.5px solid #0f172a !important;
+    border: 1.5px solid #111815 !important;
     box-shadow: none !important;
     break-inside: avoid;
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #111815 !important;
   }
 }

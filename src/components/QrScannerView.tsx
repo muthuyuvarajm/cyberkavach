@@ -7,7 +7,7 @@ import { SAMPLE_QR_PAYLOADS, type UiCopy } from '../data/translations';
 import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
-import qrGuideImg from '../assets/images/qr_payment_verify_guide_1796992678879.jpg';
+import qrDeskVerifyImg from '../assets/images/cyberkavach_qr_desk_verify_1797169248439.jpg';
 
 interface QrScannerViewProps {
   language: SupportedLanguage;
@@ -220,7 +220,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       const dataUrl = await QRCode.toDataURL(sample.payload, {
         width: 280,
         margin: 2,
-        color: { dark: '#0f172a', light: '#ffffff' },
+        color: { dark: '#111815', light: '#ffffff' },
       });
       decodeImageDataUrl(dataUrl, sample.label);
     } catch {
@@ -295,19 +295,19 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-[#e6f0fa] tracking-tight">
+        <h1 className="font-display text-2xl font-bold text-[#111815] dark:text-[#eef4f1] tracking-tight">
           {copy.navQr}
         </h1>
-        <p className="text-sm text-slate-600 dark:text-[#b6c7d8]">
+        <p className="text-sm text-stone-600 dark:text-[#a6bab2]">
           Decode QR codes safely inside CYBERKAVACH before opening any link or payment app. Catch fake UPI refund traps and tampered stickers.
         </p>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: QR Input, Upload, Camera & Sample Generator */}
-        <section className="lg:col-span-8 bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl p-6 space-y-6">
+        <section className="lg:col-span-8 bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-6 space-y-6 shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
           {localOnlyMode && (
-            <div className="flex items-center gap-2 text-xs font-medium text-blue-800 dark:text-[#42dcbe]">
+            <div className="flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
               <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
                 Local-Only Mode is active — QR decoding and UPI/link checks run strictly on your device.
@@ -328,7 +328,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               <Upload className="w-4 h-4" aria-hidden="true" />
               Upload QR Image
@@ -336,7 +336,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
             <button
               type="button"
               onClick={() => (cameraActive ? stopCamera() : void startCamera())}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#111815] dark:text-[#eef4f1] bg-white dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-50 dark:hover:bg-[#232f2b] rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               {cameraActive ? (
                 <>
@@ -345,7 +345,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
                 </>
               ) : (
                 <>
-                  <Camera className="w-4 h-4 text-slate-600 dark:text-[#42dcbe]" aria-hidden="true" />
+                  <Camera className="w-4 h-4 text-stone-600 dark:text-emerald-400" aria-hidden="true" />
                   Scan with Camera
                 </>
               )}
@@ -354,17 +354,17 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
 
           {/* Live Camera Viewport */}
           {cameraActive && (
-            <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-[#243b57] bg-slate-900 relative max-w-md">
+            <div className="rounded-xl overflow-hidden border border-stone-200 dark:border-[#24302c] bg-[#0b0f0e] relative max-w-md">
               <video ref={videoRef} playsInline muted className="w-full h-64 object-cover" />
-              <div className="p-2.5 bg-slate-900 text-xs text-slate-200 text-center">
+              <div className="p-2.5 bg-[#0b0f0e] text-xs text-[#c7d6d0] text-center">
                 Point your camera at a QR code — destination will be inspected without opening
               </div>
             </div>
           )}
 
           {/* Realistic Scannable Sample QR Codes */}
-          <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-[#1d324c]">
-            <span className="text-xs font-medium text-slate-500 dark:text-[#9cb2c9] block">
+          <div className="space-y-2.5 pt-2 border-t border-stone-100 dark:border-[#1e2925]">
+            <span className="text-xs font-medium text-stone-500 dark:text-[#96aaa2] block">
               Or generate &amp; decode a realistic test QR code:
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -373,12 +373,12 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
                   key={sample.id}
                   type="button"
                   onClick={() => void handleLoadSampleQr(sample)}
-                  className="text-start p-3.5 bg-slate-50 dark:bg-[#0e1d31] hover:bg-slate-100 dark:hover:bg-[#162942] border border-slate-200 dark:border-[#243b57] rounded-lg transition-colors space-y-1"
+                  className="text-start p-3.5 bg-[#fafaf8] dark:bg-[#0e1412] hover:bg-stone-100 dark:hover:bg-[#1b2421] border border-stone-200 dark:border-[#24302c] hover:border-emerald-600/60 dark:hover:border-emerald-400/70 rounded-xl transition-colors space-y-1"
                 >
-                  <div className="text-xs font-semibold text-slate-900 dark:text-[#e6f0fa]">
+                  <div className="text-xs font-semibold text-[#111815] dark:text-[#eef4f1]">
                     {sample.label}
                   </div>
-                  <div className="text-xs text-slate-600 dark:text-[#b6c7d8] leading-snug">
+                  <div className="text-xs text-stone-600 dark:text-[#a6bab2] leading-snug">
                     {sample.caption}
                   </div>
                 </button>
@@ -390,24 +390,24 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
           {(qrPreviewDataUrl || decodedPayload) && (
             <div
               data-testid="qr-decoded-preview"
-              className="flex flex-col sm:flex-row items-start gap-4 p-4 bg-slate-50 dark:bg-[#0e1d31] border border-slate-200 dark:border-[#243b57] rounded-lg"
+              className="flex flex-col sm:flex-row items-start gap-4 p-4 bg-[#fafaf8] dark:bg-[#0e1412] border border-stone-200 dark:border-[#24302c] rounded-xl"
             >
               {qrPreviewDataUrl && (
                 <img
                   src={qrPreviewDataUrl}
                   alt="Scanned QR code bitmap preview"
                   referrerPolicy="no-referrer"
-                  className="w-28 h-28 object-contain bg-white border border-slate-200 dark:border-[#243b57] rounded-md p-1.5 shrink-0"
+                  className="w-28 h-28 object-contain bg-white border border-stone-200 dark:border-[#24302c] rounded-lg p-1.5 shrink-0"
                 />
               )}
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="text-xs font-semibold text-slate-900 dark:text-[#e6f0fa]">
+                <div className="text-xs font-semibold text-[#111815] dark:text-[#eef4f1]">
                   Safely Decoded QR Destination (Not Opened)
                 </div>
                 {decodeStatus && (
-                  <p className="text-xs text-emerald-700 dark:text-[#42dcbe]">{decodeStatus}</p>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400">{decodeStatus}</p>
                 )}
-                <div className="p-2.5 bg-white dark:bg-[#0c192b] border border-slate-200 dark:border-[#243b57] rounded font-mono text-xs text-slate-800 dark:text-[#e6f0fa] break-all">
+                <div className="p-2.5 bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-lg font-mono text-xs text-[#111815] dark:text-[#eef4f1] break-all">
                   {decodedPayload}
                 </div>
               </div>
@@ -420,11 +420,11 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
               e.preventDefault();
               void inspectDecodedPayload(manualPayload);
             }}
-            className="pt-2 border-t border-slate-100 dark:border-[#1d324c] space-y-2"
+            className="pt-2 border-t border-stone-100 dark:border-[#1e2925] space-y-2"
           >
             <label
               htmlFor="manual-qr-payload"
-              className="text-xs font-medium text-slate-700 dark:text-[#c7d7e8] block"
+              className="text-xs font-medium text-stone-700 dark:text-[#c7d6d0] block"
             >
               Or paste a raw decoded QR string (e.g., upi://pay?pa=... or URL):
             </label>
@@ -435,14 +435,14 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
                 value={manualPayload}
                 onChange={(e) => setManualPayload(e.target.value)}
                 placeholder="upi://pay?pa=merchant@bank&pn=Shop&am=500"
-                className="flex-1 rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:focus:ring-[#42dcbe]/25"
+                className="flex-1 rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] px-3.5 py-2 text-xs font-mono text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 dark:focus:ring-emerald-400/20"
               />
               <button
                 type="submit"
                 disabled={isAnalyzing}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-slate-900 dark:text-[#e6f0fa] bg-slate-100 dark:bg-[#162942] hover:bg-slate-200 dark:hover:bg-[#1d3452] border border-slate-300 dark:border-[#2f4b6e] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#111815] dark:text-[#eef4f1] bg-[#f4f5f3] dark:bg-[#1b2421] hover:bg-stone-200/80 dark:hover:bg-[#232f2b] border border-stone-300 dark:border-[#2a3833] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                <QrCode className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                 Inspect Payload
               </button>
             </div>
@@ -456,31 +456,31 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         </section>
 
         {/* Right: Golden Rule of QR Safety Editorial Card */}
-        <aside className="lg:col-span-4 bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl overflow-hidden">
-          <div className="aspect-[4/3] bg-slate-100 dark:bg-[#0e1d31]">
+        <aside className="lg:col-span-4 bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
+          <div className="aspect-[4/3] bg-stone-100 dark:bg-[#0e1412]">
             {!guideImgFailed ? (
               <img
-                src={qrGuideImg}
-                alt="Person calmly inspecting a matte black tabletop QR payment standee at a sunlit cafe counter"
+                src={qrDeskVerifyImg}
+                alt="Smartphone scanning a matte slate QR payment coaster on a sunlit stone cafe counter with deep emerald tiles"
                 referrerPolicy="no-referrer"
                 onError={() => setGuideImgFailed(true)}
                 className="w-full h-full object-cover object-center"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-500 dark:text-[#8ea5bc]">
+              <div className="w-full h-full flex items-center justify-center text-stone-500 dark:text-[#7f948c]">
                 <QrCode className="w-12 h-12" aria-hidden="true" />
               </div>
             )}
           </div>
           <div className="p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-blue-700 dark:text-[#42dcbe]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Golden Rule of QR Payments</span>
             </div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#e6f0fa]">
+            <h2 className="font-display text-base font-semibold text-[#111815] dark:text-[#eef4f1]">
               Never scan a QR code to receive money
             </h2>
-            <p className="text-xs text-slate-600 dark:text-[#b6c7d8] leading-relaxed">
+            <p className="text-xs text-stone-600 dark:text-[#a6bab2] leading-relaxed">
               Scanning a payment QR code and entering your UPI PIN always sends money <strong>out</strong> of your bank account. Scammers posing as marketplace buyers or refund agents send debit QR codes disguised as cashback links.
             </p>
           </div>

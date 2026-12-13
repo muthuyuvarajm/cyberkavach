@@ -134,17 +134,17 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-[#e6f0fa] tracking-tight">
+        <h1 className="font-display text-2xl font-bold text-[#111815] dark:text-[#eef4f1] tracking-tight">
           {copy.navUrl}
         </h1>
-        <p className="text-sm text-slate-600 dark:text-[#b6c7d8]">
+        <p className="text-sm text-stone-600 dark:text-[#a6bab2]">
           Inspect any web link without opening it. CYBERKAVACH checks brand lookalikes, punycode spoofing, direct IP hosts, shorteners, and encryption.
         </p>
       </header>
 
-      <section className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl p-6 space-y-5">
+      <section className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
         {localOnlyMode && (
-          <div className="flex items-center gap-2 text-xs font-medium text-blue-800 dark:text-[#42dcbe]">
+          <div className="flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
             <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>
               Local-Only Mode is active — URL rules run strictly on your device with zero network requests.
@@ -153,7 +153,7 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
         )}
 
         <div className="space-y-2">
-          <span className="text-xs font-medium text-slate-500 dark:text-[#9cb2c9] block">
+          <span className="text-xs font-medium text-stone-500 dark:text-[#96aaa2] block">
             Test with a sample link:
           </span>
           <div className="flex flex-wrap gap-2">
@@ -165,7 +165,7 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
                   setUrlInput(sample.url);
                   setValidationError(null);
                 }}
-                className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#c7d7e8] bg-slate-100 dark:bg-[#162942] hover:bg-slate-200 dark:hover:bg-[#1d3452] rounded-md transition-colors whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 text-xs font-medium text-stone-700 dark:text-[#c7d6d0] bg-[#f4f5f3] dark:bg-[#1b2421] hover:bg-stone-200/80 dark:hover:bg-[#232f2b] border border-stone-200/80 dark:border-[#2a3833] rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 {sample.label}
               </button>
@@ -178,24 +178,24 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="phishing-url-input"
-                className="text-sm font-medium text-slate-900 dark:text-[#e6f0fa]"
+                className="text-sm font-medium text-[#111815] dark:text-[#eef4f1]"
               >
                 Website URL to Inspect
               </label>
               <button
                 type="button"
                 onClick={() => void handlePasteClipboard()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 dark:text-[#42dcbe] hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
               >
                 <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
                 Paste
               </button>
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="flex-1 flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-slate-50 dark:bg-[#0c192b] border border-slate-200 dark:border-[#2a4362] focus-within:border-blue-600 dark:focus-within:border-[#42dcbe] focus-within:ring-2 focus-within:ring-blue-600/15 dark:focus-within:ring-[#42dcbe]/20 transition-all">
+              <div className="flex-1 flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-[#f7f8f6] dark:bg-[#0e1412] border border-stone-200 dark:border-[#2a3833] focus-within:border-emerald-700 dark:focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-700/15 dark:focus-within:ring-emerald-400/20 transition-all">
                 <div dir="ltr" className="relative flex-1 min-w-0">
                   <Globe
-                    className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-4 h-4 text-stone-400 dark:text-[#7f948c] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -207,13 +207,13 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
                       if (validationError) setValidationError(null);
                     }}
                     placeholder="https://suspicious-link.example/login"
-                    className="w-full rounded-lg bg-transparent ps-9 pe-3 py-2 text-sm font-mono text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:outline-none"
+                    className="w-full rounded-lg bg-transparent ps-9 pe-3 py-2 text-sm font-mono text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isAnalyzing}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
                   <Search className="w-4 h-4" aria-hidden="true" />
                   {isAnalyzing ? copy.scanningLabel : 'Scan URL'}
@@ -229,7 +229,7 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
                     setReport(null);
                     setValidationError(null);
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-stone-700 dark:text-[#eef4f1] bg-white dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-50 dark:hover:bg-[#232f2b] rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="w-4 h-4" aria-hidden="true" />
                   Clear
