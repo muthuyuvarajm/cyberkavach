@@ -45,7 +45,6 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      requestIdRef.current += 1;
     };
   }, []);
 
@@ -108,9 +107,11 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
         redactPii: false,
         localOnly: localOnlyMode,
       });
-      if (!mountedRef.current || reqId !== requestIdRef.current) return;
-      setReport(result);
+      if (reqId !== requestIdRef.current) return;
       onScanCompleted(result, target);
+      if (mountedRef.current) {
+        setReport(result);
+      }
     } catch (err: unknown) {
       if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setValidationError(
@@ -194,19 +195,20 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
               <div className="flex-1 flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-slate-50 dark:bg-[#0c192b] border border-slate-200 dark:border-[#2a4362] focus-within:border-blue-600 dark:focus-within:border-[#42dcbe] focus-within:ring-2 focus-within:ring-blue-600/15 dark:focus-within:ring-[#42dcbe]/20 transition-all">
                 <div className="relative flex-1 min-w-0">
                   <Globe
-                    className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
                     id="phishing-url-input"
                     type="text"
+                    dir="ltr"
                     value={urlInput}
                     onChange={(e) => {
                       setUrlInput(e.target.value);
                       if (validationError) setValidationError(null);
                     }}
                     placeholder="https://suspicious-link.example/login"
-                    className="w-full rounded-lg bg-transparent pl-9 pr-3 py-2 text-sm font-mono text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:outline-none"
+                    className="w-full rounded-lg bg-transparent ps-9 pe-3 py-2 text-sm font-mono text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:outline-none"
                   />
                 </div>
                 <button

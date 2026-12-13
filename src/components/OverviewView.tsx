@@ -227,7 +227,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-slate-50 dark:bg-[#0c192b] border border-slate-200 dark:border-[#2a4362] focus-within:border-blue-600 dark:focus-within:border-[#42dcbe] focus-within:ring-2 focus-within:ring-blue-600/15 dark:focus-within:ring-[#42dcbe]/20 transition-all">
                 <div className="relative flex-1 min-w-0">
                   <Search
-                    className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -239,7 +239,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       if (quickError) setQuickError(null);
                     }}
                     placeholder="Paste a link, UPI ID, or SMS…"
-                    className="w-full rounded-lg bg-transparent pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:outline-none"
+                    className="w-full rounded-lg bg-transparent ps-9 pe-3 py-2 text-sm text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:outline-none"
                   />
                 </div>
                 <button
@@ -359,7 +359,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('community')}
-          className="p-5 space-y-1 text-left hover:bg-slate-50/70 dark:hover:bg-[#162942]/60 transition-colors"
+          className="p-5 space-y-1 text-start hover:bg-slate-50/70 dark:hover:bg-[#162942]/60 transition-colors"
         >
           <div className="text-xs text-slate-500 dark:text-[#9cb2c9] flex items-center justify-between gap-2">
             <span>Verified Community Alerts</span>
@@ -398,7 +398,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               key={id}
               type="button"
               onClick={() => onNavigate(id)}
-              className="text-left p-5 bg-white dark:bg-[#112238] border border-slate-200/90 dark:border-[#243b57] hover:border-blue-400 dark:hover:border-[#42dcbe] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md transition-all duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-5 group"
+              className="text-start p-5 bg-white dark:bg-[#112238] border border-slate-200/90 dark:border-[#243b57] hover:border-blue-400 dark:hover:border-[#42dcbe] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md transition-all duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-5 group"
             >
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
@@ -504,7 +504,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <div className="relative flex-1 max-w-xs">
                 <Search
-                  className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f97b0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f97b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -513,7 +513,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   onChange={(e) => setHistorySearch(e.target.value)}
                   aria-label="Filter recent scan history"
                   placeholder="Filter history by keyword or risk…"
-                  className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] ps-8 pe-3 py-1.5 text-xs text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
                 />
               </div>
 
@@ -555,7 +555,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         {scanHistory.length === 0 ? (
           <div className="p-7 sm:p-8 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-start">
               <div className="space-y-1">
                 <span className="font-mono text-[11px] font-semibold text-blue-700 dark:text-[#42dcbe] tabular-nums">
                   01
@@ -635,58 +635,76 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-start border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-[#243b57] bg-slate-50 dark:bg-[#0e1d31] text-xs font-medium text-slate-500 dark:text-[#9cb2c9]">
                   <th className="py-2.5 px-6">Channel</th>
                   <th className="py-2.5 px-4">Redacted Content</th>
                   <th className="py-2.5 px-4">Classification</th>
-                  <th className="py-2.5 px-4 text-right">Risk Score</th>
-                  <th className="py-2.5 px-6 text-right">Action</th>
+                  <th className="py-2.5 px-4 text-end">Risk Score</th>
+                  <th className="py-2.5 px-6 text-end">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#1d324c] text-sm">
-                {filteredHistory.slice(0, 10).map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/80 dark:hover:bg-[#162942]/70 transition-colors">
-                    <td className="py-3 px-6 whitespace-nowrap text-xs font-medium text-slate-700 dark:text-[#c7d7e8]">
-                      {formatScanType(item.scanType)}
-                    </td>
-                    <td className="py-3 px-4 max-w-md">
-                      <div className="truncate text-slate-800 dark:text-[#e6f0fa] font-mono text-xs">
-                        {item.previewSnippet}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap text-xs text-slate-600 dark:text-[#b6c7d8]">
-                      {item.scamType}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap font-mono tabular-nums text-xs">
-                      <div className="inline-flex items-center justify-end gap-2.5">
-                        <div
-                          aria-hidden="true"
-                          className="hidden sm:block w-14 h-1.5 rounded-full bg-slate-200 dark:bg-[#1d324c] overflow-hidden"
-                        >
-                          <div
-                            className={`h-full rounded-full ${riskBarColor(item.riskLevel)}`}
-                            style={{ width: `${Math.min(100, Math.max(4, item.riskScore))}%` }}
-                          />
+                {filteredHistory.slice(0, 10).map((item) => {
+                  const filledSegs =
+                    item.riskScore >= 80
+                      ? 5
+                      : item.riskScore >= 60
+                        ? 4
+                        : item.riskScore >= 35
+                          ? 3
+                          : item.riskScore >= 15
+                            ? 2
+                            : 1;
+                  return (
+                    <tr key={item.id} className="hover:bg-slate-50/80 dark:hover:bg-[#162942]/70 transition-colors">
+                      <td className="py-3 px-6 whitespace-nowrap text-xs font-medium text-slate-700 dark:text-[#c7d7e8]">
+                        {formatScanType(item.scanType)}
+                      </td>
+                      <td className="py-3 px-4 max-w-md">
+                        <div className="truncate text-slate-800 dark:text-[#e6f0fa] font-mono text-xs">
+                          {item.previewSnippet}
                         </div>
-                        <span className={riskTextColor(item.riskLevel)}>
-                          {item.riskScore}/100 · {item.riskLevel}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-6 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onDeleteHistoryItem(item)}
-                        aria-label={`Delete scan ${item.scamType}`}
-                        className="p-1.5 text-slate-400 dark:text-[#8ea5bc] hover:text-red-700 dark:hover:text-red-300 rounded transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" aria-hidden="true" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap text-xs text-slate-600 dark:text-[#b6c7d8]">
+                        {item.scamType}
+                      </td>
+                      <td className="py-3 px-4 text-end whitespace-nowrap font-mono tabular-nums text-xs">
+                        <div className="inline-flex items-center justify-end gap-2.5">
+                          <div
+                            aria-hidden="true"
+                            className="hidden sm:grid grid-cols-5 gap-0.5 w-14"
+                          >
+                            {[1, 2, 3, 4, 5].map((seg) => (
+                              <span
+                                key={seg}
+                                className={`h-1.5 rounded-[1px] ${
+                                  seg <= filledSegs
+                                    ? riskBarColor(item.riskLevel)
+                                    : 'bg-slate-200 dark:bg-[#1d324c]'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <span className={riskTextColor(item.riskLevel)}>
+                            {item.riskScore}/100 · {item.riskLevel}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-6 text-end whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteHistoryItem(item)}
+                          aria-label={`Delete scan ${item.scamType}`}
+                          className="p-1.5 text-slate-400 dark:text-[#8ea5bc] hover:text-red-700 dark:hover:text-red-300 rounded transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

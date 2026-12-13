@@ -75,7 +75,6 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      requestIdRef.current += 1;
       stopCamera();
     };
   }, []);
@@ -123,9 +122,11 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         redactPii: false,
         localOnly: localOnlyMode,
       });
-      if (!mountedRef.current || reqId !== requestIdRef.current) return;
-      setReport(result);
+      if (reqId !== requestIdRef.current) return;
       onScanCompleted(result, trimmed);
+      if (mountedRef.current) {
+        setReport(result);
+      }
     } catch (err: unknown) {
       if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setDecodeError(
@@ -161,6 +162,9 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         setDecodeError('Unable to initialize image decoder.');
         return;
       }
+      // Fill white background so transparent-background QR PNGs decode reliably
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const qrResult = jsQR(imageData.data, imageData.width, imageData.height);
@@ -184,6 +188,14 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     // Reset input value so uploading the same file again still triggers onChange
     e.target.value = '';
     if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      setDecodeError('Please upload an image file (PNG, JPG, WebP, or screenshot of a QR code).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setDecodeError('Image file is too large (maximum 10 MB). Please choose a smaller screenshot.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {

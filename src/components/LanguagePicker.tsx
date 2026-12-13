@@ -44,9 +44,12 @@ export function LanguagePicker<T extends LanguagePickerItem>({
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeRegion, setActiveRegion] = useState<string>('all');
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const optionRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const generatedId = useId();
   const listboxId = `${generatedId}-listbox`;
 
@@ -65,10 +68,31 @@ export function LanguagePicker<T extends LanguagePickerItem>({
     [groups, searchQuery, activeRegion]
   );
 
+  const showAutoOption =
+    includeAutoOption && !searchQuery.trim() && activeRegion === 'all';
+
+  const flatOptionCodes = useMemo(() => {
+    const codes: string[] = [];
+    if (showAutoOption) codes.push('auto');
+    for (const group of filteredGroups) {
+      for (const lang of group.languages) {
+        codes.push(lang.code);
+      }
+    }
+    return codes;
+  }, [filteredGroups, showAutoOption]);
+
   const totalMatches = useMemo(
     () => filteredGroups.reduce((sum, g) => sum + g.languages.length, 0),
     [filteredGroups]
   );
+
+  const closeAndReturnFocus = () => {
+    setOpen(false);
+    window.setTimeout(() => {
+      triggerRef.current?.focus();
+    }, 10);
+  };
 
   // Close on outside click or Escape key
   useEffect(() => {
@@ -81,7 +105,8 @@ export function LanguagePicker<T extends LanguagePickerItem>({
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setOpen(false);
+        event.preventDefault();
+        closeAndReturnFocus();
       }
     };
 
@@ -93,22 +118,79 @@ export function LanguagePicker<T extends LanguagePickerItem>({
     };
   }, [open]);
 
-  // Autofocus search input when opening
+  // Autofocus search input and initialize highlight when opening
   useEffect(() => {
     if (open) {
+      const currentIdx = flatOptionCodes.indexOf(value);
+      setHighlightedIndex(currentIdx >= 0 ? currentIdx : 0);
       window.setTimeout(() => {
         searchInputRef.current?.focus();
       }, 20);
     } else {
       setSearchQuery('');
       setActiveRegion('all');
+      setHighlightedIndex(0);
     }
   }, [open]);
 
+  // Keep highlight index bounded when search or region filters change
+  useEffect(() => {
+    if (!open) return;
+    setHighlightedIndex(0);
+  }, [searchQuery, activeRegion, open]);
+
+  // Keep highlighted option visible in scroll container
+  useEffect(() => {
+    if (!open) return;
+    const code = flatOptionCodes[highlightedIndex];
+    if (!code) return;
+    const el = optionRefs.current.get(code);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [highlightedIndex, flatOptionCodes, open]);
+
   const handleSelect = (code: string) => {
     onChange(code);
-    setOpen(false);
+    closeAndReturnFocus();
   };
+
+  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (flatOptionCodes.length === 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setHighlightedIndex((prev) => (prev + 1) % flatOptionCodes.length);
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setHighlightedIndex(
+        (prev) => (prev - 1 + flatOptionCodes.length) % flatOptionCodes.length
+      );
+      return;
+    }
+    if (event.key === 'Home') {
+      event.preventDefault();
+      setHighlightedIndex(0);
+      return;
+    }
+    if (event.key === 'End') {
+      event.preventDefault();
+      setHighlightedIndex(flatOptionCodes.length - 1);
+      return;
+    }
+    if (event.key === 'Enter') {
+      const chosen = flatOptionCodes[highlightedIndex];
+      if (chosen) {
+        event.preventDefault();
+        handleSelect(chosen);
+      }
+    }
+  };
+
+  const highlightedCode = flatOptionCodes[highlightedIndex] ?? null;
+  const activeDescendantId = highlightedCode
+    ? `${listboxId}-opt-${highlightedCode}`
+    : undefined;
 
   const displayTitle =
     value === 'auto' && includeAutoOption
@@ -119,17 +201,18 @@ export function LanguagePicker<T extends LanguagePickerItem>({
 
   const sizeClasses =
     size === 'sm'
-      ? 'px-2.5 py-1.5 text-xs min-h-[34px]'
-      : 'px-3 py-2.5 text-sm min-h-[42px]';
+      ? 'px-2.5 py-1.5 text-xs min-h-[36px]'
+      : 'px-3 py-2.5 text-sm min-h-[44px]';
 
   const placementClasses =
     placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2';
 
-  const alignClasses = align === 'right' ? 'right-0' : 'left-0';
+  const alignClasses = align === 'right' ? 'end-0' : 'start-0';
 
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         disabled={disabled}
@@ -139,7 +222,7 @@ export function LanguagePicker<T extends LanguagePickerItem>({
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] text-left font-medium text-slate-800 dark:text-[#e6f0fa] hover:border-slate-400 dark:hover:border-[#3e618a] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed transition-colors ${sizeClasses} ${triggerClassName}`}
+        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] text-start font-medium text-slate-800 dark:text-[#e6f0fa] hover:border-slate-400 dark:hover:border-[#3e618a] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed transition-colors ${sizeClasses} ${triggerClassName}`}
       >
         <span className="truncate">{displayTitle}</span>
         <ChevronDown
@@ -152,7 +235,6 @@ export function LanguagePicker<T extends LanguagePickerItem>({
 
       {open && (
         <div
-          id={listboxId}
           role="dialog"
           aria-label={ariaLabel || 'Select language'}
           data-testid={testId ? `${testId}-popover` : undefined}
@@ -162,24 +244,30 @@ export function LanguagePicker<T extends LanguagePickerItem>({
           <div className="p-2.5 border-b border-slate-200 dark:border-[#223650] space-y-2">
             <div className="relative">
               <Search
-                className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f97b0] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f97b0] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
                 ref={searchInputRef}
                 type="search"
+                role="combobox"
+                aria-expanded={open}
+                aria-controls={listboxId}
+                aria-activedescendant={activeDescendantId}
+                aria-autocomplete="list"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
                 placeholder={`Search ${allLanguages.length} languages or regions…`}
                 aria-label="Search languages by name, script, or region"
-                className="w-full rounded-lg border border-slate-200 dark:border-[#2a4362] bg-slate-50 dark:bg-[#0c192b] pl-8 pr-7 py-1.5 text-xs text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:bg-white dark:focus:bg-[#0c192b] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 dark:border-[#2a4362] bg-slate-50 dark:bg-[#0c192b] ps-8 pe-7 py-1.5 text-xs text-slate-900 dark:text-[#e6f0fa] placeholder:text-slate-400 dark:placeholder:text-[#7f97b0] focus:bg-white dark:focus:bg-[#0c192b] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label="Clear language search"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-[#e6f0fa]"
+                  className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-[#e6f0fa]"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -229,20 +317,29 @@ export function LanguagePicker<T extends LanguagePickerItem>({
 
           {/* Scrollable Results List */}
           <div
+            id={listboxId}
             role="listbox"
             aria-label="Available languages"
             className="max-h-72 overflow-y-auto p-1.5 space-y-2"
           >
-            {includeAutoOption && !searchQuery.trim() && activeRegion === 'all' && (
+            {showAutoOption && (
               <button
+                ref={(el) => {
+                  if (el) optionRefs.current.set('auto', el);
+                  else optionRefs.current.delete('auto');
+                }}
+                id={`${listboxId}-opt-auto`}
                 type="button"
                 role="option"
                 aria-selected={value === 'auto'}
+                onMouseEnter={() => setHighlightedIndex(0)}
                 onClick={() => handleSelect('auto')}
-                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors ${
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-start transition-colors ${
                   value === 'auto'
                     ? 'bg-blue-50 dark:bg-[#18314f] text-blue-800 dark:text-[#42dcbe] font-semibold'
-                    : 'text-slate-700 dark:text-[#c7d7e8] hover:bg-slate-100 dark:hover:bg-[#162942]'
+                    : highlightedCode === 'auto'
+                      ? 'bg-slate-100 dark:bg-[#162942] text-slate-900 dark:text-[#e6f0fa]'
+                      : 'text-slate-700 dark:text-[#c7d7e8] hover:bg-slate-100 dark:hover:bg-[#162942]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
@@ -278,17 +375,29 @@ export function LanguagePicker<T extends LanguagePickerItem>({
                   </div>
                   {group.languages.map((lang) => {
                     const isSelected = lang.code === value;
+                    const isHighlighted = lang.code === highlightedCode;
+                    const optionIdx = flatOptionCodes.indexOf(lang.code);
                     return (
                       <button
                         key={lang.code}
+                        ref={(el) => {
+                          if (el) optionRefs.current.set(lang.code, el);
+                          else optionRefs.current.delete(lang.code);
+                        }}
+                        id={`${listboxId}-opt-${lang.code}`}
                         type="button"
                         role="option"
                         aria-selected={isSelected}
+                        onMouseEnter={() => {
+                          if (optionIdx >= 0) setHighlightedIndex(optionIdx);
+                        }}
                         onClick={() => handleSelect(lang.code)}
-                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors ${
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-start transition-colors ${
                           isSelected
                             ? 'bg-blue-50 dark:bg-[#18314f] text-blue-800 dark:text-[#42dcbe] font-semibold'
-                            : 'text-slate-800 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#162942]'
+                            : isHighlighted
+                              ? 'bg-slate-100 dark:bg-[#162942] text-slate-900 dark:text-[#e6f0fa] ring-1 ring-blue-600/30 dark:ring-[#42dcbe]/40'
+                              : 'text-slate-800 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#162942]'
                         }`}
                       >
                         <span className="min-w-0 truncate">
@@ -313,12 +422,12 @@ export function LanguagePicker<T extends LanguagePickerItem>({
             )}
           </div>
 
-          {/* Quiet Footer Count */}
+          {/* Quiet Footer Count & Keyboard Hint */}
           <div className="px-3 py-1.5 border-t border-slate-100 dark:border-[#1d324c] bg-slate-50/70 dark:bg-[#0c192b] flex items-center justify-between text-[11px] text-slate-500 dark:text-[#8ea5bc]">
             <span className="font-mono tabular-nums">
               {totalMatches} of {allLanguages.length} languages
             </span>
-            <span>Esc to close</span>
+            <span>↑↓ + Enter · Esc</span>
           </div>
         </div>
       )}

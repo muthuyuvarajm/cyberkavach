@@ -44,6 +44,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const session = getAuthSessionSummary(user, localOnlyMode);
 
@@ -60,7 +61,9 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         setMenuOpen(false);
+        window.setTimeout(() => triggerRef.current?.focus(), 10);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -106,13 +109,14 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-label={`Account menu for ${session.displayName}`}
         data-testid="account-menu-trigger"
         onClick={() => setMenuOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border border-slate-300 dark:border-[#2f4b6e] bg-white dark:bg-[#162942] hover:bg-slate-50 dark:hover:bg-[#1d3452] transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-2 ps-1.5 pe-2.5 py-1 rounded-lg border border-slate-300 dark:border-[#2f4b6e] bg-white dark:bg-[#162942] hover:bg-slate-50 dark:hover:bg-[#1d3452] transition-colors whitespace-nowrap shrink-0"
       >
         {user.photoURL && !avatarFailed ? (
           <img
@@ -146,7 +150,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
           role="menu"
           aria-label="Account options"
           data-testid="account-menu-dropdown"
-          className="absolute right-0 mt-2 w-72 rounded-xl bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] shadow-lg overflow-hidden z-50"
+          className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] shadow-lg overflow-hidden z-50"
         >
           <div className="p-4 border-b border-slate-200 dark:border-[#243b57] space-y-2">
             <div className="min-w-0">
@@ -198,7 +202,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                     setMenuOpen(false);
                     onResendVerification();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-blue-700 dark:text-[#42dcbe] hover:bg-blue-50 dark:hover:bg-[#18314f] disabled:opacity-50 rounded-lg transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-blue-700 dark:text-[#42dcbe] hover:bg-blue-50 dark:hover:bg-[#18314f] disabled:opacity-50 rounded-lg transition-colors text-start"
                 >
                   <MailCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   Resend Verification Email
@@ -211,7 +215,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                     setMenuOpen(false);
                     onRefreshSession();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#18314f] disabled:opacity-50 rounded-lg transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#18314f] disabled:opacity-50 rounded-lg transition-colors text-start"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#9cb2c9] shrink-0" aria-hidden="true" />
                   Refresh Verification Status
@@ -227,7 +231,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 setMenuOpen(false);
                 onOpenSignIn();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#18314f] disabled:opacity-50 rounded-lg transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#18314f] disabled:opacity-50 rounded-lg transition-colors text-start"
             >
               <KeyRound className="w-3.5 h-3.5 text-slate-500 dark:text-[#9cb2c9] shrink-0" aria-hidden="true" />
               Change Sign-in Method
@@ -241,7 +245,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 setMenuOpen(false);
                 onSwitchGoogleAccount();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#18314f] disabled:opacity-50 rounded-lg transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-[#e6f0fa] hover:bg-slate-100 dark:hover:bg-[#18314f] disabled:opacity-50 rounded-lg transition-colors text-start"
             >
               <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#9cb2c9] shrink-0" aria-hidden="true" />
               Switch Google Account
@@ -255,7 +259,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 setMenuOpen(false);
                 onSignOut();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/35 disabled:opacity-50 rounded-lg transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/35 disabled:opacity-50 rounded-lg transition-colors text-start"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               {copy.signOutBtn}

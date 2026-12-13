@@ -44,6 +44,11 @@ import {
   type TranslatedReportPayload,
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
+import {
+  safeStorageGet,
+  safeStorageRemove,
+  safeStorageSet,
+} from '../utils/browserCompat';
 
 const LOCAL_HISTORY_KEY = 'cyberkavach_local_scan_history_v1';
 const LOCAL_TRANSLATIONS_KEY = 'cyberkavach_local_translation_history_v1';
@@ -276,7 +281,7 @@ export async function translateAnalysisReport(params: {
 // --- Local Scan History (Privacy-first browser fallback when signed out) ---
 export function loadLocalScanHistory(): ScanHistoryItem[] {
   try {
-    const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
+    const raw = safeStorageGet(LOCAL_HISTORY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -300,26 +305,18 @@ export function loadLocalScanHistory(): ScanHistoryItem[] {
 export function saveLocalScanHistory(item: ScanHistoryItem): ScanHistoryItem[] {
   const existing = loadLocalScanHistory();
   const updated = [item, ...existing.filter((x) => x.id !== item.id)].slice(0, 20);
-  try {
-    localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(updated));
-  } catch {
-    // Ignore storage quota errors
-  }
+  safeStorageSet(LOCAL_HISTORY_KEY, JSON.stringify(updated));
   return updated;
 }
 
 export function clearLocalScanHistory(): void {
-  try {
-    localStorage.removeItem(LOCAL_HISTORY_KEY);
-  } catch {
-    // Ignore storage errors
-  }
+  safeStorageRemove(LOCAL_HISTORY_KEY);
 }
 
 // --- Local Translation History (Privacy-first browser fallback) ---
 export function loadLocalTranslationHistory(): TranslationHistoryItem[] {
   try {
-    const raw = localStorage.getItem(LOCAL_TRANSLATIONS_KEY);
+    const raw = safeStorageGet(LOCAL_TRANSLATIONS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -343,20 +340,12 @@ export function loadLocalTranslationHistory(): TranslationHistoryItem[] {
 export function saveLocalTranslationHistory(item: TranslationHistoryItem): TranslationHistoryItem[] {
   const existing = loadLocalTranslationHistory();
   const updated = [item, ...existing.filter((x) => x.id !== item.id)].slice(0, 20);
-  try {
-    localStorage.setItem(LOCAL_TRANSLATIONS_KEY, JSON.stringify(updated));
-  } catch {
-    // Ignore storage quota errors
-  }
+  safeStorageSet(LOCAL_TRANSLATIONS_KEY, JSON.stringify(updated));
   return updated;
 }
 
 export function clearLocalTranslationHistory(): void {
-  try {
-    localStorage.removeItem(LOCAL_TRANSLATIONS_KEY);
-  } catch {
-    // Ignore storage errors
-  }
+  safeStorageRemove(LOCAL_TRANSLATIONS_KEY);
 }
 
 // --- Firestore User Profile & Preferences ---

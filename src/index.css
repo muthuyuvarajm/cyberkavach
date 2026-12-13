@@ -10,6 +10,9 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
@@ -19,6 +22,7 @@
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   html.dark body {
@@ -32,11 +36,18 @@
     font-family: var(--font-display);
   }
 
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
-  select:focus-visible {
+  select:focus-visible,
+  [tabindex]:focus-visible {
     outline: 2px solid #1d4ed8;
     outline-offset: 2px;
   }
@@ -45,7 +56,8 @@
   html.dark a:focus-visible,
   html.dark input:focus-visible,
   html.dark textarea:focus-visible,
-  html.dark select:focus-visible {
+  html.dark select:focus-visible,
+  html.dark [tabindex]:focus-visible {
     outline-color: #42dcbe;
   }
 }
@@ -97,6 +109,80 @@ html.large-text-mode {
   font-size: 18px;
 }
 
+/* Accessibility: WCAG AAA High-Contrast Mode (Light & Dark) */
+html.high-contrast body {
+  background-color: #ffffff;
+  background-image: none;
+  color: #000000;
+}
+
+html.high-contrast a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+html.high-contrast section,
+html.high-contrast aside,
+html.high-contrast header,
+html.high-contrast footer,
+html.high-contrast input,
+html.high-contrast textarea,
+html.high-contrast select,
+html.high-contrast button {
+  border-color: #0f172a !important;
+}
+
+html.high-contrast .text-slate-400,
+html.high-contrast .text-slate-500,
+html.high-contrast .text-slate-600 {
+  color: #1e293b !important;
+}
+
+html.high-contrast button:focus-visible,
+html.high-contrast a:focus-visible,
+html.high-contrast input:focus-visible,
+html.high-contrast textarea:focus-visible,
+html.high-contrast select:focus-visible,
+html.high-contrast [tabindex]:focus-visible {
+  outline: 3px solid #000000;
+  outline-offset: 2px;
+}
+
+html.dark.high-contrast body {
+  background-color: #000000;
+  background-image: none;
+  color: #ffffff;
+}
+
+html.dark.high-contrast section,
+html.dark.high-contrast aside,
+html.dark.high-contrast header,
+html.dark.high-contrast footer,
+html.dark.high-contrast input,
+html.dark.high-contrast textarea,
+html.dark.high-contrast select,
+html.dark.high-contrast button {
+  border-color: #e2e8f0 !important;
+}
+
+html.dark.high-contrast .dark\:text-\[\#7f97b0\],
+html.dark.high-contrast .dark\:text-\[\#8ea5bc\],
+html.dark.high-contrast .dark\:text-\[\#9cb2c9\],
+html.dark.high-contrast .dark\:text-\[\#b6c7d8\] {
+  color: #f1f5f9 !important;
+}
+
+html.dark.high-contrast button:focus-visible,
+html.dark.high-contrast a:focus-visible,
+html.dark.high-contrast input:focus-visible,
+html.dark.high-contrast textarea:focus-visible,
+html.dark.high-contrast select:focus-visible,
+html.dark.high-contrast [tabindex]:focus-visible {
+  outline: 3px solid #67f5db;
+  outline-offset: 2px;
+}
+
+/* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -105,5 +191,32 @@ html.large-text-mode {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Universal Print / Save PDF Compatibility for Threat Reports */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    background-image: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  #risk-report-printable {
+    border: 1.5px solid #0f172a !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    background: #ffffff !important;
+    color: #0f172a !important;
   }
 }

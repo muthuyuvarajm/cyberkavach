@@ -9,10 +9,13 @@ import {
   Languages,
   Loader2,
   Lock,
+  Printer,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Square,
+  Volume2,
 } from 'lucide-react';
 import type { AnalysisReport, SupportedLanguage } from '../types/cyberkavach';
 import { UI_TRANSLATIONS, type UiCopy } from '../data/translations';
@@ -23,6 +26,11 @@ import {
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
 import { formatRiskSummaryForShare } from '../utils/languageSearch';
+import {
+  buildReadableAlertSpeechText,
+  copyTextWithFallback,
+  isSpeechSynthesisSupported,
+} from '../utils/browserCompat';
 import { translateAnalysisReport } from '../services/cyberkavachService';
 import { LanguagePicker } from './LanguagePicker';
 
@@ -113,20 +121,35 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const speechSupported = isSpeechSynthesisSupported();
   const translateReqIdRef = useRef(0);
   const mountedRef = useRef(true);
+
+  const stopSpeech = () => {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // Ignore speech cleanup issues on older browsers
+    }
+    setIsSpeaking(false);
+  };
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       translateReqIdRef.current += 1;
+      stopSpeech();
     };
   }, []);
 
-  // Reset inline translation whenever a new scan report arrives
+  // Reset inline translation and stop speech whenever a new scan report arrives
   useEffect(() => {
     translateReqIdRef.current += 1;
+    stopSpeech();
     setIsTranslating(false);
     setTranslatedReport(null);
     setTranslatedLang(null);
@@ -181,13 +204,45 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   };
 
   const handleCopySummary = async () => {
-    try {
-      await navigator.clipboard.writeText(formatRiskSummaryForShare(activeReport));
+    const copied = await copyTextWithFallback(formatRiskSummaryForShare(activeReport));
+    if (copied) {
       setCopiedSummary(true);
       onSummaryCopied?.();
       window.setTimeout(() => setCopiedSummary(false), 2200);
+    }
+  };
+
+  const handleToggleSpeech = () => {
+    if (!speechSupported) return;
+    if (isSpeaking) {
+      stopSpeech();
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(
+        buildReadableAlertSpeechText(activeReport)
+      );
+      utterance.lang = translatedLang ?? activeReport.language ?? 'en';
+      utterance.rate = 0.96;
+      utterance.onend = () => {
+        if (mountedRef.current) setIsSpeaking(false);
+      };
+      utterance.onerror = () => {
+        if (mountedRef.current) setIsSpeaking(false);
+      };
+      setIsSpeaking(true);
+      window.speechSynthesis.speak(utterance);
     } catch {
-      // Clipboard write unavailable in restricted context
+      setIsSpeaking(false);
+    }
+  };
+
+  const handlePrintReport = () => {
+    try {
+      window.print();
+    } catch {
+      // Print unavailable in restricted webview
     }
   };
 
@@ -204,6 +259,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
 
   return (
     <section
+      id="risk-report-printable"
       aria-label="Threat analysis report"
       data-testid="risk-report-panel"
       className="bg-white dark:bg-[#112238] border border-slate-200 dark:border-[#243b57] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] animate-fade-in"
@@ -302,14 +358,14 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
           </div>
         </div>
 
-        {/* Inline On-Demand Report Translation & Share Bar */}
-        <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-[#243b57] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700 dark:text-[#c7d7e8]">
+        {/* Inline On-Demand Report Translation, Read-Aloud, Print & Share Bar */}
+        <div className="no-print mt-4 pt-3 border-t border-slate-200/70 dark:border-[#243b57] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-[#c7d7e8]">
             <button
               type="button"
               data-testid="copy-risk-summary-btn"
               onClick={() => void handleCopySummary()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] text-xs font-medium text-slate-800 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-slate-800 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {copiedSummary ? (
                 <>
@@ -323,6 +379,43 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                 </>
               )}
             </button>
+
+            {speechSupported && (
+              <button
+                type="button"
+                data-testid="listen-risk-report-btn"
+                aria-pressed={isSpeaking}
+                onClick={handleToggleSpeech}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  isSpeaking
+                    ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
+                    : 'text-slate-800 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452]'
+                }`}
+              >
+                {isSpeaking ? (
+                  <>
+                    <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                    Stop Audio
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="w-3.5 h-3.5 text-blue-700 dark:text-[#42dcbe]" aria-hidden="true" />
+                    Listen
+                  </>
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="print-risk-report-btn"
+              onClick={handlePrintReport}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-slate-800 dark:text-[#e6f0fa] bg-white dark:bg-[#162942] border border-slate-300 dark:border-[#2f4b6e] hover:bg-slate-50 dark:hover:bg-[#1d3452] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-[#9cb2c9]" aria-hidden="true" />
+              Print / PDF
+            </button>
+
             {translatedLabel && (
               <span data-testid="report-translated-status" className="text-xs text-slate-700 dark:text-[#c7d7e8]">
                 Translated to <strong className="text-slate-900 dark:text-[#e6f0fa]">{translatedLabel}</strong>
@@ -473,7 +566,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
           </ol>
 
           {activeReport.riskScore >= 35 && onReportToCommunity && (
-            <div className="pt-4 border-t border-slate-200 dark:border-[#243b57]">
+            <div className="no-print pt-4 border-t border-slate-200 dark:border-[#243b57]">
               <button
                 type="button"
                 onClick={onReportToCommunity}

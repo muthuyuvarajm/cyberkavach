@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Contrast,
   Globe,
   Languages,
   LayoutDashboard,
@@ -70,30 +71,25 @@ import {
   optimisticallyRemoveById,
   restoreRemovedItem,
 } from './utils/optimisticHelpers';
+import {
+  detectPreferredDarkMode,
+  detectPreferredHighContrast,
+  getDocumentDirection,
+  safeReadBooleanStorage,
+  safeStorageGet,
+  safeStorageSet,
+} from './utils/browserCompat';
 import { redactSensitiveInfo } from './utils/privacy';
 
 const THEME_STORAGE_KEY = 'cyberkavach_theme_v1';
 const LOCAL_ONLY_STORAGE_KEY = 'cyberkavach_local_only_v1';
 const LANGUAGE_STORAGE_KEY = 'cyberkavach_language_v1';
-
-function readBooleanStorage(key: string, fallback: boolean): boolean {
-  try {
-    const val = localStorage.getItem(key);
-    if (val === 'true') return true;
-    if (val === 'false') return false;
-  } catch {
-    // ignore
-  }
-  return fallback;
-}
+const HIGH_CONTRAST_STORAGE_KEY = 'cyberkavach_high_contrast_v1';
+const LARGE_TEXT_STORAGE_KEY = 'cyberkavach_large_text_v1';
 
 function readLanguageStorage(): SupportedLanguage {
-  try {
-    const val = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (val && isSupportedUiLanguage(val)) return val;
-  } catch {
-    // ignore
-  }
+  const val = safeStorageGet(LANGUAGE_STORAGE_KEY);
+  if (val && isSupportedUiLanguage(val)) return val;
   return 'en';
 }
 
@@ -102,14 +98,21 @@ function CyberkavachApp() {
   const [language, setLanguage] = useState<SupportedLanguage>(() => readLanguageStorage());
   const [defaultTranslationTarget, setDefaultTranslationTarget] =
     useState<TranslationLanguageCode>('hi');
-  const [largeTextMode, setLargeTextMode] = useState(false);
+  const [largeTextMode, setLargeTextMode] = useState<boolean>(() =>
+    safeReadBooleanStorage(LARGE_TEXT_STORAGE_KEY, false)
+  );
+  const [highContrastMode, setHighContrastMode] = useState<boolean>(() =>
+    safeReadBooleanStorage(HIGH_CONTRAST_STORAGE_KEY, detectPreferredHighContrast())
+  );
   const [darkMode, setDarkMode] = useState<boolean>(() =>
-    readBooleanStorage(THEME_STORAGE_KEY, false)
+    safeReadBooleanStorage(THEME_STORAGE_KEY, detectPreferredDarkMode())
   );
   const [localOnlyMode, setLocalOnlyMode] = useState<boolean>(() =>
-    readBooleanStorage(LOCAL_ONLY_STORAGE_KEY, false)
+    safeReadBooleanStorage(LOCAL_ONLY_STORAGE_KEY, false)
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const {
     user,
@@ -193,7 +196,19 @@ function CyberkavachApp() {
     } else {
       root.classList.remove('large-text-mode');
     }
+    safeStorageSet(LARGE_TEXT_STORAGE_KEY, String(largeTextMode));
   }, [largeTextMode]);
+
+  // Toggle WCAG AAA High-Contrast mode on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (highContrastMode) {
+      root.classList.add('high-contrast');
+    } else {
+      root.classList.remove('high-contrast');
+    }
+    safeStorageSet(HIGH_CONTRAST_STORAGE_KEY, String(highContrastMode));
+  }, [highContrastMode]);
 
   // Toggle CYBERKAVACH Dark Navy & Teal theme on <html>
   useEffect(() => {
@@ -203,29 +218,36 @@ function CyberkavachApp() {
     } else {
       root.classList.remove('dark');
     }
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, String(darkMode));
-    } catch {
-      // ignore
-    }
+    safeStorageSet(THEME_STORAGE_KEY, String(darkMode));
   }, [darkMode]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_ONLY_STORAGE_KEY, String(localOnlyMode));
-    } catch {
-      // ignore
-    }
+    safeStorageSet(LOCAL_ONLY_STORAGE_KEY, String(localOnlyMode));
   }, [localOnlyMode]);
 
+  // Sync document language and writing direction (LTR / RTL) globally
   useEffect(() => {
     document.documentElement.lang = language;
-    try {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
-    } catch {
-      // ignore
-    }
+    document.documentElement.dir = getDocumentDirection(language);
+    safeStorageSet(LANGUAGE_STORAGE_KEY, language);
   }, [language]);
+
+  // Accessible mobile drawer Escape handling and focus management
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    window.setTimeout(() => {
+      mobileCloseBtnRef.current?.focus();
+    }, 20);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileMenuOpen(false);
+        window.setTimeout(() => mobileMenuTriggerRef.current?.focus(), 10);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
 
   // Load public community reports from Firestore merged with baseline advisories
   useEffect(() => {
@@ -356,7 +378,7 @@ function CyberkavachApp() {
 
       const scrubbedSnippet = redactSensitiveInfo(rawInput.trim()).redactedText.slice(0, 235);
       const localItem: ScanHistoryItem = {
-        id: `local_${Date.now()}`,
+        id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         scanType: report.scanType,
         previewSnippet: scrubbedSnippet || 'Scanned item',
         riskScore: report.riskScore,
@@ -388,14 +410,10 @@ function CyberkavachApp() {
   );
 
   const persistLocalScans = (items: ScanHistoryItem[]) => {
-    try {
-      localStorage.setItem(
-        'cyberkavach_local_scan_history_v1',
-        JSON.stringify(items.filter((x) => x.source === 'local'))
-      );
-    } catch {
-      // ignore
-    }
+    safeStorageSet(
+      'cyberkavach_local_scan_history_v1',
+      JSON.stringify(items.filter((x) => x.source === 'local'))
+    );
   };
 
   const handleDeleteHistoryItem = (item: ScanHistoryItem) => {
@@ -488,7 +506,7 @@ function CyberkavachApp() {
       ).slice(0, 395);
 
       const localItem: TranslationHistoryItem = {
-        id: `local_trn_${Date.now()}`,
+        id: `local_trn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         detectedLanguage: result.detectedLanguage || 'Detected',
         targetLanguage: result.targetLanguage,
         sourceSnippet,
@@ -518,14 +536,10 @@ function CyberkavachApp() {
   );
 
   const persistLocalTranslations = (items: TranslationHistoryItem[]) => {
-    try {
-      localStorage.setItem(
-        'cyberkavach_local_translation_history_v1',
-        JSON.stringify(items.filter((x) => x.source === 'local'))
-      );
-    } catch {
-      // ignore
-    }
+    safeStorageSet(
+      'cyberkavach_local_translation_history_v1',
+      JSON.stringify(items.filter((x) => x.source === 'local'))
+    );
   };
 
   const handleDeleteTranslationItem = (item: TranslationHistoryItem) => {
@@ -614,6 +628,11 @@ function CyberkavachApp() {
     setActiveModule('message');
   }, []);
 
+  const handleClearMessagePrefill = useCallback(() => setMessagePrefill(null), []);
+  const handleClearUrlPrefill = useCallback(() => setUrlPrefill(null), []);
+  const handleClearQrPrefill = useCallback(() => setQrPrefill(null), []);
+  const handleClearReportPrefill = useCallback(() => setReportPrefill(null), []);
+
   const handleQuickCheck = useCallback((channel: ScanType, input: string) => {
     if (channel === 'url') {
       setUrlPrefill(input);
@@ -647,8 +666,22 @@ function CyberkavachApp() {
 
   return (
     <div className="min-h-screen bg-[#f6f8fb] dark:bg-[#0b1626] text-slate-900 dark:text-[#e6f0fa] flex flex-col lg:flex-row">
+      {/* Skip-to-Main-Content Link for Keyboard & Screen Reader Users */}
+      <a
+        href="#main-content"
+        data-testid="skip-to-content-link"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg dark:focus:bg-[#42dcbe] dark:focus:text-[#0c192b] no-print"
+      >
+        Skip to main content
+      </a>
+
+      {/* Screen-Reader Live Route Announcement */}
+      <div role="status" aria-live="polite" className="sr-only">
+        Viewing {activeNavLabel}
+      </div>
+
       {/* Desktop Sidebar Navigation */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:z-40 bg-white dark:bg-[#102036] border-r border-slate-200 dark:border-[#223650]">
+      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:start-0 lg:z-40 bg-white dark:bg-[#102036] border-e border-slate-200 dark:border-[#223650]">
         <div className="h-16 px-5 flex items-center border-b border-slate-200 dark:border-[#223650]">
           <button
             type="button"
@@ -755,8 +788,8 @@ function CyberkavachApp() {
 
           <div
             role="group"
-            aria-label="Quick workspace preferences"
-            className="grid grid-cols-3 gap-1.5"
+            aria-label="Quick workspace and accessibility preferences"
+            className="grid grid-cols-2 gap-1.5"
           >
             <button
               type="button"
@@ -764,7 +797,7 @@ function CyberkavachApp() {
               aria-pressed={localOnlyMode}
               aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
               title={copy.localOnlyLabel}
-              className={`flex flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
                 localOnlyMode
                   ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
                   : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-600 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
@@ -780,7 +813,7 @@ function CyberkavachApp() {
               aria-pressed={darkMode}
               aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Navy' : 'Light'}`}
               title={copy.darkThemeLabel}
-              className={`flex flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
                 darkMode
                   ? 'bg-[#18314f] border-[#42dcbe]/60 text-[#42dcbe]'
                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -796,18 +829,36 @@ function CyberkavachApp() {
 
             <button
               type="button"
+              data-testid="toggle-large-text-btn"
               onClick={() => setLargeTextMode((prev) => !prev)}
               aria-pressed={largeTextMode}
               aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
               title={copy.largeTextLabel}
-              className={`flex flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
                 largeTextMode
                   ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
                   : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-600 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
               }`}
             >
               <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Text+</span>
+              <span dir="ltr">Text+</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="toggle-high-contrast-btn"
+              onClick={() => setHighContrastMode((prev) => !prev)}
+              aria-pressed={highContrastMode}
+              aria-label={`High-Contrast Mode: ${highContrastMode ? 'On' : 'Off'}`}
+              title="High-Contrast Accessibility Mode"
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                highContrastMode
+                  ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
+                  : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-600 dark:text-[#c7d7e8] hover:bg-slate-50 dark:hover:bg-[#162942]'
+              }`}
+            >
+              <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Contrast</span>
             </button>
           </div>
 
@@ -819,13 +870,21 @@ function CyberkavachApp() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
           <div
             className="fixed inset-0 bg-slate-900/50"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              window.setTimeout(() => mobileMenuTriggerRef.current?.focus(), 10);
+            }}
             aria-hidden="true"
           />
-          <div className="relative w-72 max-w-[85vw] bg-white dark:bg-[#102036] h-full flex flex-col shadow-xl border-r border-slate-200 dark:border-[#223650]">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            className="relative w-72 max-w-[85vw] bg-white dark:bg-[#102036] h-full flex flex-col shadow-xl border-e border-slate-200 dark:border-[#223650]"
+          >
             <div className="h-14 px-5 flex items-center justify-between border-b border-slate-200 dark:border-[#223650]">
               <div className="flex items-center gap-2.5">
                 <CyberkavachLogo size={24} />
@@ -834,24 +893,29 @@ function CyberkavachApp() {
                 </span>
               </div>
               <button
+                ref={mobileCloseBtnRef}
                 type="button"
                 aria-label="Close navigation menu"
-                onClick={() => setMobileMenuOpen(false)}
-                className="p-2 text-slate-500 dark:text-[#b6c7d8] hover:text-slate-900 dark:hover:text-[#e6f0fa]"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  window.setTimeout(() => mobileMenuTriggerRef.current?.focus(), 10);
+                }}
+                className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-slate-500 dark:text-[#b6c7d8] hover:text-slate-900 dark:hover:text-[#e6f0fa]"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <nav aria-label="Mobile navigation" className="flex-1 p-4 space-y-1">
+            <nav aria-label="Mobile navigation" className="flex-1 p-4 space-y-1 overflow-y-auto">
               {navItems.map(({ id, label, Icon }) => {
                 const active = activeModule === id;
                 return (
                   <button
                     key={id}
                     type="button"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => navigateTo(id)}
-                    className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                    className={`w-full flex items-center gap-3 px-3.5 py-3 min-h-[44px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-blue-50 dark:bg-[#18314f] text-blue-800 dark:text-[#42dcbe]'
                         : 'text-slate-700 dark:text-[#c7d7e8] hover:bg-slate-100 dark:hover:bg-[#162942]'
@@ -888,15 +952,15 @@ function CyberkavachApp() {
 
               <div
                 role="group"
-                aria-label="Mobile workspace preferences"
-                className="grid grid-cols-3 gap-1.5"
+                aria-label="Mobile workspace and accessibility preferences"
+                className="grid grid-cols-2 gap-1.5"
               >
                 <button
                   type="button"
                   onClick={() => setLocalOnlyMode((prev) => !prev)}
                   aria-pressed={localOnlyMode}
                   aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
-                  className={`flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[42px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
                     localOnlyMode
                       ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
                       : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#e6f0fa]'
@@ -911,7 +975,7 @@ function CyberkavachApp() {
                   onClick={() => setDarkMode((prev) => !prev)}
                   aria-pressed={darkMode}
                   aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Navy' : 'Light'}`}
-                  className={`flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[42px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
                     darkMode
                       ? 'bg-[#18314f] border-[#42dcbe]/60 text-[#42dcbe]'
                       : 'bg-white border-slate-200 text-slate-700'
@@ -930,14 +994,29 @@ function CyberkavachApp() {
                   onClick={() => setLargeTextMode((prev) => !prev)}
                   aria-pressed={largeTextMode}
                   aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
-                  className={`flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[42px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
                     largeTextMode
                       ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
                       : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#e6f0fa]'
                   }`}
                 >
                   <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Text+</span>
+                  <span dir="ltr">Text+</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setHighContrastMode((prev) => !prev)}
+                  aria-pressed={highContrastMode}
+                  aria-label={`High-Contrast Mode: ${highContrastMode ? 'On' : 'Off'}`}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[42px] text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                    highContrastMode
+                      ? 'bg-blue-50 dark:bg-[#18314f] border-blue-300 dark:border-[#42dcbe]/60 text-blue-800 dark:text-[#42dcbe]'
+                      : 'bg-white dark:bg-[#0c192b] border-slate-200 dark:border-[#243b57] text-slate-700 dark:text-[#e6f0fa]'
+                  }`}
+                >
+                  <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Contrast</span>
                 </button>
               </div>
             </div>
@@ -946,15 +1025,17 @@ function CyberkavachApp() {
       )}
 
       {/* Main Content Shell */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
+      <div className="flex-1 lg:ps-64 flex flex-col min-w-0">
         {/* Clean Contextual Top Bar (Single Row, <=15% Mobile Height) */}
-        <header className="sticky top-0 z-30 h-14 lg:h-16 bg-white/95 dark:bg-[#102036]/95 backdrop-blur-xs border-b border-slate-200 dark:border-[#223650] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header className="no-print sticky top-0 z-30 h-14 lg:h-16 bg-white/95 dark:bg-[#102036]/95 backdrop-blur-xs border-b border-slate-200 dark:border-[#223650] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={mobileMenuTriggerRef}
               type="button"
               aria-label="Open navigation menu"
+              aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 text-slate-600 dark:text-[#b6c7d8] hover:text-slate-900 dark:hover:text-[#e6f0fa] rounded-md"
+              className="lg:hidden p-2 -ms-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-slate-600 dark:text-[#b6c7d8] hover:text-slate-900 dark:hover:text-[#e6f0fa] rounded-md"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -1093,7 +1174,11 @@ function CyberkavachApp() {
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 focus:outline-none"
+        >
           <div key={activeModule} className="animate-fade-in">
             {activeModule === 'overview' && (
               <OverviewView
@@ -1117,7 +1202,7 @@ function CyberkavachApp() {
                 copy={copy}
                 localOnlyMode={localOnlyMode}
                 prefillText={messagePrefill}
-                onClearPrefill={() => setMessagePrefill(null)}
+                onClearPrefill={handleClearMessagePrefill}
                 onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
                 onSummaryCopied={() =>
                   showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
@@ -1132,7 +1217,7 @@ function CyberkavachApp() {
                 copy={copy}
                 localOnlyMode={localOnlyMode}
                 prefillUrl={urlPrefill}
-                onClearPrefill={() => setUrlPrefill(null)}
+                onClearPrefill={handleClearUrlPrefill}
                 onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
                 onSummaryCopied={() =>
                   showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
@@ -1147,7 +1232,7 @@ function CyberkavachApp() {
                 copy={copy}
                 localOnlyMode={localOnlyMode}
                 prefillPayload={qrPrefill}
-                onClearPrefill={() => setQrPrefill(null)}
+                onClearPrefill={handleClearQrPrefill}
                 onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
                 onSummaryCopied={() =>
                   showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
@@ -1179,7 +1264,7 @@ function CyberkavachApp() {
                 reports={communityReports}
                 isLoadingReports={isLoadingReports}
                 prefill={reportPrefill}
-                onClearPrefill={() => setReportPrefill(null)}
+                onClearPrefill={handleClearReportPrefill}
                 onReportSubmitted={(created) =>
                   setCommunityReports((prev) => [created, ...prev])
                 }
@@ -1200,7 +1285,7 @@ function CyberkavachApp() {
           </div>
         </main>
 
-        <footer className="border-t border-slate-200 dark:border-[#223650] bg-white dark:bg-[#102036] px-4 sm:px-6 lg:px-8 py-4">
+        <footer className="no-print border-t border-slate-200 dark:border-[#223650] bg-white dark:bg-[#102036] px-4 sm:px-6 lg:px-8 py-4">
           <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500 dark:text-[#9cb2c9]">
             <span>CYBERKAVACH — {copy.tagline}</span>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -1218,7 +1303,9 @@ function CyberkavachApp() {
         </footer>
       </div>
 
-      <ToastBanner toast={toast} onDismiss={dismissToast} />
+      <div className="no-print">
+        <ToastBanner toast={toast} onDismiss={dismissToast} />
+      </div>
       <SignInModal />
     </div>
   );

@@ -47,7 +47,6 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      requestIdRef.current += 1;
     };
   }, []);
 
@@ -115,9 +114,11 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
         redactPii,
         localOnly: localOnlyMode,
       });
-      if (!mountedRef.current || reqId !== requestIdRef.current) return;
-      setReport(result);
+      if (reqId !== requestIdRef.current) return;
       onScanCompleted(result, targetText);
+      if (mountedRef.current) {
+        setReport(result);
+      }
     } catch (err: unknown) {
       if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setValidationError(

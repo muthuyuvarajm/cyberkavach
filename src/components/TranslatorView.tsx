@@ -26,6 +26,7 @@ import {
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
 import { translateTextContent } from '../services/cyberkavachService';
+import { copyTextWithFallback } from '../utils/browserCompat';
 import { LanguagePicker } from './LanguagePicker';
 
 interface TranslatorViewProps {
@@ -153,7 +154,6 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      requestIdRef.current += 1;
     };
   }, []);
 
@@ -239,9 +239,11 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
         sourceLanguage,
         redactPii,
       });
-      if (!mountedRef.current || reqId !== requestIdRef.current) return;
-      setResult(translated);
+      if (reqId !== requestIdRef.current) return;
       onTranslationCompleted(validation.normalizedText, translated);
+      if (mountedRef.current) {
+        setResult(translated);
+      }
     } catch (err: unknown) {
       if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setError(
@@ -263,12 +265,10 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
 
   const handleCopyTranslation = async () => {
     if (!result?.translatedText) return;
-    try {
-      await navigator.clipboard.writeText(result.translatedText);
+    const ok = await copyTextWithFallback(result.translatedText);
+    if (ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback ignored if clipboard permissions are restricted
     }
   };
 
@@ -500,7 +500,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 Clear
               </button>
             )}
-            <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#7f97b0] ml-auto">
+            <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#7f97b0] ms-auto">
               Ctrl+Enter to translate
             </span>
           </div>
