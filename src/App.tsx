@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Contrast,
+  Download,
   Globe,
   Languages,
   LayoutDashboard,
@@ -74,6 +75,7 @@ import {
   restoreRemovedItem,
 } from './utils/optimisticHelpers';
 import {
+  copyTextWithFallback,
   detectPreferredDarkMode,
   detectPreferredHighContrast,
   getDocumentDirection,
@@ -81,6 +83,10 @@ import {
   safeStorageGet,
   safeStorageSet,
 } from './utils/browserCompat';
+import {
+  downloadPortableOfflineDemo,
+  OFFLINE_DEMO_FILENAME,
+} from './utils/offlineDemo';
 import { redactSensitiveInfo } from './utils/privacy';
 
 const THEME_STORAGE_KEY = 'cyberkavach_theme_v1';
@@ -177,6 +183,41 @@ function CyberkavachApp() {
     },
     []
   );
+
+  const handleDownloadOfflineDemo = useCallback(() => {
+    try {
+      const { filename, html } = downloadPortableOfflineDemo(OFFLINE_DEMO_FILENAME);
+      showToast(
+        {
+          message: `Downloaded ${filename} — open it anytime in any browser without internet.`,
+          tone: 'success',
+          actionLabel: 'Copy HTML',
+          onAction: () => {
+            void copyTextWithFallback(html).then((copied) => {
+              showToast(
+                {
+                  message: copied
+                    ? 'Copied full standalone offline demo HTML to clipboard.'
+                    : 'Could not access clipboard. Use the downloaded .html file directly.',
+                  tone: copied ? 'success' : 'error',
+                },
+                3500
+              );
+            });
+          },
+        },
+        6000
+      );
+    } catch {
+      showToast(
+        {
+          message: 'Unable to start automatic download. Please try again.',
+          tone: 'error',
+        },
+        4500
+      );
+    }
+  }, [showToast]);
 
   useEffect(() => {
     return () => {
@@ -1289,6 +1330,7 @@ function CyberkavachApp() {
               onToggleHighContrast={() => setHighContrastMode((prev) => !prev)}
               onNavigate={navigateTo}
               onQuickCheck={handleQuickCheck}
+              onDownloadOfflineDemo={handleDownloadOfflineDemo}
             />
           )}
         </div>
@@ -1308,13 +1350,15 @@ function CyberkavachApp() {
               How to Use
             </button>
             <span aria-hidden="true" className="hidden sm:inline">·</span>
-            <a
-              href={`${import.meta.env.BASE_URL}assets/aistudio/CYBERKAVACH_Demo_d369f9f6.html`}
-              download="CYBERKAVACH_Offline_Demo.html"
-              className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
+            <button
+              type="button"
+              data-testid="download-offline-demo-btn"
+              onClick={handleDownloadOfflineDemo}
+              className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
             >
+              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               Download Portable Offline Demo (.html)
-            </a>
+            </button>
           </div>
         </div>
       </footer>

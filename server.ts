@@ -23,6 +23,10 @@ import {
   classifyGeminiError,
   extractJsonFromModelText,
 } from './src/utils/geminiHelpers.ts';
+import {
+  buildPortableOfflineDemoHtml,
+  OFFLINE_DEMO_FILENAME,
+} from './src/utils/offlineDemo.ts';
 
 dotenv.config();
 
@@ -172,6 +176,31 @@ async function createServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  app.get('/api/offline-demo', (_req, res) => {
+    const html = buildPortableOfflineDemoHtml();
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${OFFLINE_DEMO_FILENAME}"`
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(html);
+  });
+
+  app.get('/assets/aistudio/CYBERKAVACH_Demo_d369f9f6.html', (req, res) => {
+    const html = buildPortableOfflineDemoHtml();
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (req.query.download === '1') {
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${OFFLINE_DEMO_FILENAME}"`
+      );
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).send(html);
   });
 
   app.post('/api/analyze', async (req, res) => {

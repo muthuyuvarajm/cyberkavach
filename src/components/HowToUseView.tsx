@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ClipboardList,
   Contrast,
+  Download,
   Globe,
   Languages,
   Lock,
@@ -48,6 +49,7 @@ interface HowToUseViewProps {
   onToggleHighContrast: () => void;
   onNavigate: (module: ActiveModule) => void;
   onQuickCheck: (channel: ScanType, input: string) => void;
+  onDownloadOfflineDemo?: () => void;
 }
 
 const TOOL_ICONS: Record<GuideToolId, React.ElementType> = {
@@ -91,6 +93,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
   onToggleHighContrast,
   onNavigate,
   onQuickCheck,
+  onDownloadOfflineDemo,
 }) => {
   const [selectedToolId, setSelectedToolId] = useState<GuideToolId>('quick_check');
   const [previewOffline, setPreviewOffline] = useState<boolean>(localOnlyMode);
@@ -617,19 +620,32 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                 Runs scam, link, and QR checks inside your browser with zero network requests.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onToggleLocalOnly}
-              aria-pressed={localOnlyMode}
-              className={`self-start inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
-                localOnlyMode
-                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                  : 'bg-[#fafaf8] dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-[#111815] dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#232f2b]'
-              }`}
-            >
-              <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
-              {localOnlyMode ? 'Offline Mode: Active' : 'Try Offline Mode'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onToggleLocalOnly}
+                aria-pressed={localOnlyMode}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
+                  localOnlyMode
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-[#fafaf8] dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-[#111815] dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#232f2b]'
+                }`}
+              >
+                <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
+                {localOnlyMode ? 'Offline Mode: Active' : 'Try Offline Mode'}
+              </button>
+              {onDownloadOfflineDemo && (
+                <button
+                  type="button"
+                  data-testid="guide-download-offline-demo-btn"
+                  onClick={onDownloadOfflineDemo}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-stone-300 dark:border-[#2a3833] bg-[#fafaf8] dark:bg-[#1b2421] text-[#111815] dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#232f2b] transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                  Download Offline Demo (.html)
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-5 flex flex-col justify-between gap-4">

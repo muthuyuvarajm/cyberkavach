@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Info, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Copy, Info, RotateCcw, X } from 'lucide-react';
 
 export interface ToastNotice {
   id: string;
@@ -27,6 +27,10 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ toast, onDismiss }) =>
         ? 'text-emerald-700 dark:text-emerald-400'
         : 'text-emerald-700 dark:text-emerald-400';
 
+  const isCopyAction = Boolean(
+    toast.actionLabel && toast.actionLabel.toLowerCase().includes('copy')
+  );
+
   return (
     <div
       role="status"
@@ -49,7 +53,11 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ toast, onDismiss }) =>
             onClick={toast.onAction}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
-            <RotateCcw className="w-3 h-3" aria-hidden="true" />
+            {isCopyAction ? (
+              <Copy className="w-3 h-3" aria-hidden="true" />
+            ) : (
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
+            )}
             {toast.actionLabel}
           </button>
         )}
