@@ -341,7 +341,7 @@ export const SignInModal: React.FC = () => {
               >
                 Email Address
               </label>
-              <div className="relative">
+              <div dir="ltr" className="relative">
                 <Mail
                   className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
@@ -349,7 +349,6 @@ export const SignInModal: React.FC = () => {
                 <input
                   id="auth-email"
                   type="email"
-                  dir="ltr"
                   autoComplete="email"
                   maxLength={200}
                   value={email}

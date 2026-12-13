@@ -193,7 +193,7 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="flex-1 flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-slate-50 dark:bg-[#0c192b] border border-slate-200 dark:border-[#2a4362] focus-within:border-blue-600 dark:focus-within:border-[#42dcbe] focus-within:ring-2 focus-within:ring-blue-600/15 dark:focus-within:ring-[#42dcbe]/20 transition-all">
-                <div className="relative flex-1 min-w-0">
+                <div dir="ltr" className="relative flex-1 min-w-0">
                   <Globe
                     className="w-4 h-4 text-slate-400 dark:text-[#7f97b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
@@ -201,7 +201,6 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
                   <input
                     id="phishing-url-input"
                     type="text"
-                    dir="ltr"
                     value={urlInput}
                     onChange={(e) => {
                       setUrlInput(e.target.value);

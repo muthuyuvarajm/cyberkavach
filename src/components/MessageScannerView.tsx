@@ -288,7 +288,7 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
                 Clear
               </button>
             )}
-            <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#7f97b0] ml-auto">
+            <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#7f97b0] ms-auto">
               Ctrl+Enter to analyze
             </span>
           </div>

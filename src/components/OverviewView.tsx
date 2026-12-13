@@ -332,7 +332,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Full-Width 4-Column Operational Summary Strip */}
       <section
         aria-label="Protection overview metrics"
-        className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#112238] border border-slate-200/90 dark:border-[#243b57] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-[#243b57] overflow-hidden"
+        className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#112238] border border-slate-200/90 dark:border-[#243b57] rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-[#243b57] overflow-hidden"
       >
         <a
           href="#recent-scan-history"

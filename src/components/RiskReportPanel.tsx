@@ -125,6 +125,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   const speechSupported = isSpeechSynthesisSupported();
   const translateReqIdRef = useRef(0);
   const mountedRef = useRef(true);
+  const prevScanKeyRef = useRef<string>(`${report.scanType}:${report.redaction.redactedText}`);
 
   const stopSpeech = () => {
     try {
@@ -146,18 +147,22 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
     };
   }, []);
 
-  // Reset inline translation and stop speech whenever a new scan report arrives
+  // Reset inline translation whenever report updates; only stop speech on a genuinely different scan
   useEffect(() => {
+    const scanKey = `${report.scanType}:${report.redaction.redactedText}`;
+    if (prevScanKeyRef.current !== scanKey) {
+      prevScanKeyRef.current = scanKey;
+      stopSpeech();
+      setCopiedSummary(false);
+      setTargetLang(report.language === 'en' ? 'hi' : 'en');
+    }
     translateReqIdRef.current += 1;
-    stopSpeech();
     setIsTranslating(false);
     setTranslatedReport(null);
     setTranslatedLang(null);
     setTranslatedLabel(null);
     setTranslatedDir('ltr');
     setTranslateError(null);
-    setCopiedSummary(false);
-    setTargetLang(report.language === 'en' ? 'hi' : 'en');
   }, [report]);
 
   const activeReport = translatedReport ?? report;
@@ -424,7 +429,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-[#b6c7d8] mr-0.5">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-[#b6c7d8] me-0.5">
               <Languages className="w-3.5 h-3.5 text-blue-700 dark:text-[#42dcbe] shrink-0" aria-hidden="true" />
               Translate:
             </span>
@@ -438,7 +443,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
               value={targetLang}
               onChange={(code) => setTargetLang(code as TranslationLanguageCode)}
               groups={TRANSLATION_REGION_GROUPS}
-              disabled={isTranslating || localOnlyMode}
+              disabled={isTranslating || isEnhancingWithAi || localOnlyMode}
               size="sm"
               align="right"
               placement="bottom"
@@ -447,8 +452,14 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
             <button
               type="button"
               onClick={() => void handleTranslateReport()}
-              disabled={isTranslating || localOnlyMode}
-              title={localOnlyMode ? 'Disable Local-Only Mode to translate reports' : undefined}
+              disabled={isTranslating || isEnhancingWithAi || localOnlyMode}
+              title={
+                localOnlyMode
+                  ? 'Disable Local-Only Mode to translate reports'
+                  : isEnhancingWithAi
+                    ? 'Waiting for AI explanation before translating'
+                    : undefined
+              }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-semibold text-white dark:text-[#0c192b] bg-blue-700 dark:bg-[#42dcbe] hover:bg-blue-800 dark:hover:bg-[#36c7ab] disabled:opacity-55 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Languages className="w-3.5 h-3.5" aria-hidden="true" />
@@ -516,7 +527,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       {/* Explainable AI & Recommended Actions Split */}
       <div
         dir={activeDir}
-        className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-[#243b57]"
+        className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-slate-200 dark:divide-[#243b57]"
       >
         {/* Left: Explainable AI Red Flags */}
         <div className="lg:col-span-7 p-6 space-y-4">

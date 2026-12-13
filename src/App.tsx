@@ -186,7 +186,7 @@ function CyberkavachApp() {
     };
   }, []);
 
-  const copy = UI_TRANSLATIONS[language];
+  const copy = UI_TRANSLATIONS[language] ?? UI_TRANSLATIONS.en;
 
   // Toggle accessible large-text mode on <html>
   useEffect(() => {
@@ -417,15 +417,12 @@ function CyberkavachApp() {
   };
 
   const handleDeleteHistoryItem = (item: ScanHistoryItem) => {
-    let removedIndex = 0;
-    setScanHistory((prev) => {
-      const { next, index } = optimisticallyRemoveById(prev, item.id);
-      removedIndex = index === -1 ? 0 : index;
-      if (item.source === 'local') {
-        persistLocalScans(next);
-      }
-      return next;
-    });
+    const { next: initialNext, index } = optimisticallyRemoveById(scanHistory, item.id);
+    const removedIndex = index === -1 ? 0 : index;
+    setScanHistory((prev) => optimisticallyRemoveById(prev, item.id).next);
+    if (item.source === 'local') {
+      persistLocalScans(initialNext);
+    }
 
     const deleteKey = `scan:${item.id}`;
     const existingTimer = pendingCloudDeletesRef.current.get(deleteKey);
@@ -460,13 +457,10 @@ function CyberkavachApp() {
           window.clearTimeout(pending);
           pendingCloudDeletesRef.current.delete(deleteKey);
         }
-        setScanHistory((prev) => {
-          const restored = restoreRemovedItem(prev, item, removedIndex);
-          if (item.source === 'local') {
-            persistLocalScans(restored);
-          }
-          return restored;
-        });
+        setScanHistory((prev) => restoreRemovedItem(prev, item, removedIndex));
+        if (item.source === 'local') {
+          persistLocalScans(restoreRemovedItem(initialNext, item, removedIndex));
+        }
         showToast({ message: 'Scan entry restored.', tone: 'success' }, 2600);
       },
     });
@@ -543,15 +537,12 @@ function CyberkavachApp() {
   };
 
   const handleDeleteTranslationItem = (item: TranslationHistoryItem) => {
-    let removedIndex = 0;
-    setTranslationHistory((prev) => {
-      const { next, index } = optimisticallyRemoveById(prev, item.id);
-      removedIndex = index === -1 ? 0 : index;
-      if (item.source === 'local') {
-        persistLocalTranslations(next);
-      }
-      return next;
-    });
+    const { next: initialNext, index } = optimisticallyRemoveById(translationHistory, item.id);
+    const removedIndex = index === -1 ? 0 : index;
+    setTranslationHistory((prev) => optimisticallyRemoveById(prev, item.id).next);
+    if (item.source === 'local') {
+      persistLocalTranslations(initialNext);
+    }
 
     const deleteKey = `trn:${item.id}`;
     const existingTimer = pendingCloudDeletesRef.current.get(deleteKey);
@@ -586,13 +577,10 @@ function CyberkavachApp() {
           window.clearTimeout(pending);
           pendingCloudDeletesRef.current.delete(deleteKey);
         }
-        setTranslationHistory((prev) => {
-          const restored = restoreRemovedItem(prev, item, removedIndex);
-          if (item.source === 'local') {
-            persistLocalTranslations(restored);
-          }
-          return restored;
-        });
+        setTranslationHistory((prev) => restoreRemovedItem(prev, item, removedIndex));
+        if (item.source === 'local') {
+          persistLocalTranslations(restoreRemovedItem(initialNext, item, removedIndex));
+        }
         showToast({ message: 'Translation restored.', tone: 'success' }, 2600);
       },
     });
@@ -686,7 +674,7 @@ function CyberkavachApp() {
           <button
             type="button"
             onClick={() => navigateTo('overview')}
-            className="inline-flex items-center gap-2.5 text-left group rounded-lg py-1 pr-2 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 text-start group rounded-lg py-1 pe-2 whitespace-nowrap shrink-0"
           >
             <CyberkavachLogo size={26} />
             <span className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-[#e6f0fa] group-hover:text-blue-700 dark:group-hover:text-[#42dcbe] transition-colors whitespace-nowrap">
@@ -1292,7 +1280,7 @@ function CyberkavachApp() {
               <span>{copy.privacyBadgeText}</span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
               <a
-                href="/assets/aistudio/CYBERKAVACH_Demo_d369f9f6.html"
+                href={`${import.meta.env.BASE_URL}assets/aistudio/CYBERKAVACH_Demo_d369f9f6.html`}
                 download="CYBERKAVACH_Offline_Demo.html"
                 className="font-medium text-blue-700 dark:text-[#42dcbe] hover:underline whitespace-nowrap"
               >

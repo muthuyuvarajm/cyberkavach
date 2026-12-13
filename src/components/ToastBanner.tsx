@@ -32,7 +32,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ toast, onDismiss }) =>
       role="status"
       aria-live="polite"
       data-testid="optimistic-toast"
-      className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:max-w-md bg-white dark:bg-[#132640] border border-slate-200 dark:border-[#2c4666] ring-1 ring-slate-900/5 dark:ring-white/10 rounded-xl shadow-xl px-4 py-3 flex items-center justify-between gap-3 animate-fade-in"
+      className="fixed bottom-4 end-4 start-4 sm:start-auto z-50 sm:max-w-md bg-white dark:bg-[#132640] border border-slate-200 dark:border-[#2c4666] ring-1 ring-slate-900/5 dark:ring-white/10 rounded-xl shadow-xl px-4 py-3 flex items-center justify-between gap-3 animate-fade-in"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <Icon className={`w-4 h-4 shrink-0 ${iconClass}`} aria-hidden="true" />

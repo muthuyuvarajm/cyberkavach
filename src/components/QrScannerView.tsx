@@ -162,19 +162,24 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         setDecodeError('Unable to initialize image decoder.');
         return;
       }
-      // Fill white background so transparent-background QR PNGs decode reliably
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const qrResult = jsQR(imageData.data, imageData.width, imageData.height);
-      if (!qrResult || !qrResult.data) {
-        setDecodeError('No readable QR code was detected in that image. Try a clearer photo or paste the payload below.');
+      try {
+        // Fill white background so transparent-background QR PNGs decode reliably
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const qrResult = jsQR(imageData.data, imageData.width, imageData.height);
+        if (!qrResult || !qrResult.data) {
+          setDecodeError('No readable QR code was detected in that image. Try a clearer photo or paste the payload below.');
+          setDecodeStatus(null);
+          return;
+        }
+        setDecodeStatus(`Decoded from ${sourceLabel} without opening destination.`);
+        void inspectDecodedPayload(qrResult.data);
+      } catch {
+        setDecodeError('Could not decode pixels from that image. Please try a standard PNG or JPG screenshot.');
         setDecodeStatus(null);
-        return;
       }
-      setDecodeStatus(`Decoded from ${sourceLabel} without opening destination.`);
-      void inspectDecodedPayload(qrResult.data);
     };
     img.onerror = () => {
       if (!mountedRef.current) return;
@@ -265,14 +270,18 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         scanCanvas.height = video.videoHeight;
         const ctx = scanCanvas.getContext('2d');
         if (!ctx) return;
-        ctx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
-        const frame = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
-        const found = jsQR(frame.data, frame.width, frame.height);
-        if (found?.data) {
-          setQrPreviewDataUrl(scanCanvas.toDataURL('image/png'));
-          setDecodeStatus('Decoded live from camera without opening destination.');
-          stopCamera();
-          void inspectDecodedPayload(found.data);
+        try {
+          ctx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+          const frame = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+          const found = jsQR(frame.data, frame.width, frame.height);
+          if (found?.data) {
+            setQrPreviewDataUrl(scanCanvas.toDataURL('image/png'));
+            setDecodeStatus('Decoded live from camera without opening destination.');
+            stopCamera();
+            void inspectDecodedPayload(found.data);
+          }
+        } catch {
+          // Ignore transient camera frame decode errors
         }
       }, 350);
     } catch {
@@ -364,7 +373,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
                   key={sample.id}
                   type="button"
                   onClick={() => void handleLoadSampleQr(sample)}
-                  className="text-left p-3.5 bg-slate-50 dark:bg-[#0e1d31] hover:bg-slate-100 dark:hover:bg-[#162942] border border-slate-200 dark:border-[#243b57] rounded-lg transition-colors space-y-1"
+                  className="text-start p-3.5 bg-slate-50 dark:bg-[#0e1d31] hover:bg-slate-100 dark:hover:bg-[#162942] border border-slate-200 dark:border-[#243b57] rounded-lg transition-colors space-y-1"
                 >
                   <div className="text-xs font-semibold text-slate-900 dark:text-[#e6f0fa]">
                     {sample.label}
