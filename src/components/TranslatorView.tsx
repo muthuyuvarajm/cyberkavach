@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Check,
+  ClipboardPaste,
   Copy,
   Languages,
   Lock,
@@ -20,7 +21,8 @@ import type { UiCopy } from '../data/translations';
 import { redactSensitiveInfo } from '../utils/privacy';
 import {
   getTranslationLanguageOption,
-  TRANSLATION_LANGUAGES,
+  GLOBAL_TRANSLATION_LANGUAGES,
+  INDIAN_TRANSLATION_LANGUAGES,
   validateTranslationText,
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
@@ -75,6 +77,20 @@ const SAMPLE_MULTILINGUAL_TEXTS: Array<{
     suggestedTarget: 'en',
     text: 'Aviso urgente: Su cuenta bancaria ha sido bloqueada temporalmente. Verifique su identidad ahora en http://banco-seguro-verificar.xyz o perderá el acceso en 2 horas.',
   },
+  {
+    id: 'urdu-kyc',
+    label: 'Urdu Bank Alert (RTL)',
+    source: 'ur',
+    suggestedTarget: 'en',
+    text: 'فوری اطلاع: آپ کا بینک اکاؤنٹ آج رات بند کر دیا جائے گا۔ فوری طور پر http://bank-verify-update.xyz پر جائیں اور اپنا OTP 593021 درج کریں۔',
+  },
+  {
+    id: 'japanese-phish',
+    label: 'Japanese Parcel Scam',
+    source: 'ja',
+    suggestedTarget: 'en',
+    text: '【重要】お荷物の住所不明により配達できませんでした。24時間以内に http://jp-delivery-check.xyz から確認してください。',
+  },
 ];
 
 export const TranslatorView: React.FC<TranslatorViewProps> = ({
@@ -122,12 +138,27 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
   );
 
   const targetLangMeta = getTranslationLanguageOption(targetLanguage);
+  const sourceDir =
+    sourceLanguage === 'auto' ? 'auto' : getTranslationLanguageOption(sourceLanguage).dir;
+
+  const handlePasteClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) {
+        setSourceText(text.trim());
+        setError(null);
+      }
+    } catch {
+      // Clipboard access denied or unavailable
+    }
+  };
 
   const handleSwapLanguages = () => {
     if (sourceLanguage === 'auto') return;
     const prevSource = sourceLanguage;
     setSourceLanguage(targetLanguage);
     setTargetLanguage(prevSource);
+    onDefaultTargetLanguageChange(prevSource);
     if (result?.translatedText) {
       setSourceText(result.translatedText);
       setResult(null);
@@ -254,11 +285,20 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
               >
                 <option value="auto">Auto-detect language</option>
-                {TRANSLATION_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.nativeLabel} ({lang.label})
-                  </option>
-                ))}
+                <optgroup label="Indian & South Asian Languages">
+                  {INDIAN_TRANSLATION_LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.nativeLabel} ({lang.label})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Global Languages">
+                  {GLOBAL_TRANSLATION_LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.nativeLabel} ({lang.label})
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 
@@ -290,11 +330,20 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 }}
                 className="w-full rounded-lg border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-3 py-2.5 text-sm text-slate-900 dark:text-[#e6f0fa] focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
               >
-                {TRANSLATION_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.nativeLabel} ({lang.label})
-                  </option>
-                ))}
+                <optgroup label="Indian & South Asian Languages">
+                  {INDIAN_TRANSLATION_LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.nativeLabel} ({lang.label})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Global Languages">
+                  {GLOBAL_TRANSLATION_LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.nativeLabel} ({lang.label})
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
           </div>
@@ -308,14 +357,25 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               >
                 Message or Security Warning to Translate
               </label>
-              <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-[#8ea5bc]">
-                {sourceText.length}/4000
-              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handlePasteClipboard()}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-[#42dcbe] hover:underline whitespace-nowrap"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
+                  Paste
+                </button>
+                <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-[#8ea5bc]">
+                  {sourceText.length}/4000
+                </span>
+              </div>
             </div>
             <textarea
               id="translator-source-input"
               rows={5}
               maxLength={4000}
+              dir={sourceDir}
               value={sourceText}
               onChange={(e) => {
                 setSourceText(e.target.value);

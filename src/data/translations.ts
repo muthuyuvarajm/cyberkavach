@@ -76,7 +76,7 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     analyzeBtn: 'Analyze Risk',
     scanningLabel: 'Inspecting threat signals…',
     translateSubtitle:
-      'Translate suspicious SMS, WhatsApp forwards, emails, or security notices across 13 Indian and global languages with automatic PII masking.',
+      'Translate suspicious SMS, WhatsApp forwards, emails, or security notices across 32 Indian, South Asian, and global languages with automatic PII masking.',
     translateBtn: 'Translate',
     translatingLabel: 'Translating…',
     toolsHeading: 'Proactive Inspection Tools',
@@ -122,7 +122,7 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     analyzeBtn: 'जोखिम जांचें',
     scanningLabel: 'सुरक्षा जांच चल रही है…',
     translateSubtitle:
-      'निजी जानकारी (OTP, फ़ोन, कार्ड) को स्वतः छिपाते हुए संदिग्ध SMS, WhatsApp संदेश या सुरक्षा चेतावनियों का 13 भाषाओं में अनुवाद करें।',
+      'निजी जानकारी (OTP, फ़ोन, कार्ड) को स्वतः छिपाते हुए संदिग्ध SMS, WhatsApp संदेश या सुरक्षा चेतावनियों का 32 भाषाओं में अनुवाद करें।',
     translateBtn: 'अनुवाद करें',
     translatingLabel: 'अनुवाद हो रहा है…',
     toolsHeading: 'सक्रिय सुरक्षा उपकरण',
@@ -168,7 +168,7 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     analyzeBtn: 'ஆபத்தை ஆய்வு செய்',
     scanningLabel: 'பாதுகாப்பு சோதனை நடைபெறுகிறது…',
     translateSubtitle:
-      'தனிப்பட்ட தகவல்களைத் தானாக மறைத்து, சந்தேகமான SMS மற்றும் பாதுகாப்பு எச்சரிக்கைகளை 13 மொழிகளில் மொழிபெயர்க்கவும்.',
+      'தனிப்பட்ட தகவல்களைத் தானாக மறைத்து, சந்தேகமான SMS மற்றும் பாதுகாப்பு எச்சரிக்கைகளை 32 மொழிகளில் மொழிபெயர்க்கவும்.',
     translateBtn: 'மொழிபெயர்',
     translatingLabel: 'மொழிபெயர்க்கிறது…',
     toolsHeading: 'பாதுகாப்பு ஆய்வு கருவிகள்',
@@ -214,7 +214,7 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     analyzeBtn: 'ప్రమాదాన్ని విశ్లేషించండి',
     scanningLabel: 'భద్రతా సంకేతాలను తనిఖీ చేస్తోంది…',
     translateSubtitle:
-      'వ్యక్తిగత వివరాలను దాచి, అనుమానాస్పద SMS మరియు భద్రతా హెచ్చరికలను 13 భాషల్లోకి అనువదించండి.',
+      'వ్యక్తిగత వివరాలను దాచి, అనుమానాస్పద SMS మరియు భద్రతా హెచ్చరికలను 32 భాషల్లోకి అనువదించండి.',
     translateBtn: 'అనువదించండి',
     translatingLabel: 'అనువదిస్తోంది…',
     toolsHeading: 'భద్రతా తనిఖీ సాధనాలు',
@@ -260,7 +260,7 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     analyzeBtn: 'ঝুঁকি বিশ্লেষণ করুন',
     scanningLabel: 'নিরাপত্তা পরীক্ষা চলছে…',
     translateSubtitle:
-      'ব্যক্তিগত তথ্য স্বয়ংক্রিয়ভাবে গোপন রেখে সন্দেহজনক বার্তা ও নিরাপত্তা সতর্কতা ১৩টি ভাষায় অনুবাদ করুন।',
+      'ব্যক্তিগত তথ্য স্বয়ংক্রিয়ভাবে গোপন রেখে সন্দেহজনক বার্তা ও নিরাপত্তা সতর্কতা ৩২টি ভাষায় অনুবাদ করুন।',
     translateBtn: 'অনুবাদ করুন',
     translatingLabel: 'অনুবাদ হচ্ছে…',
     toolsHeading: 'নিরাপত্তা যাচাই সরঞ্জাম',
@@ -306,7 +306,7 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     analyzeBtn: 'धोका तपासा',
     scanningLabel: 'सुरक्षा तपासणी सुरू आहे…',
     translateSubtitle:
-      'वैयक्तिक माहिती आपोआप लपवून संशयास्पद SMS किंवा सुरक्षा सूचनांचे १३ भाषांमध्ये भाषांतर करा.',
+      'वैयक्तिक माहिती आपोआप लपवून संशयास्पद SMS किंवा सुरक्षा सूचनांचे ३२ भाषांमध्ये भाषांतर करा.',
     translateBtn: 'भाषांतर करा',
     translatingLabel: 'भाषांतर सुरू आहे…',
     toolsHeading: 'सक्रिय सुरक्षा साधने',

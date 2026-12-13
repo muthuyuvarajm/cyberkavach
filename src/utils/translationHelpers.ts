@@ -11,33 +11,84 @@ export type TranslationLanguageCode =
   | 'ml'
   | 'gu'
   | 'pa'
+  | 'or'
+  | 'as'
+  | 'ur'
+  | 'ne'
+  | 'si'
   | 'es'
   | 'fr'
-  | 'ar';
+  | 'de'
+  | 'it'
+  | 'pt'
+  | 'ru'
+  | 'zh'
+  | 'ja'
+  | 'ko'
+  | 'ar'
+  | 'fa'
+  | 'tr'
+  | 'id'
+  | 'vi'
+  | 'th'
+  | 'nl'
+  | 'sw';
+
+export type TranslationLanguageGroup = 'indian' | 'global';
 
 export interface TranslationLanguageOption {
   code: TranslationLanguageCode;
   label: string;
   nativeLabel: string;
   dir: 'ltr' | 'rtl';
-  bhashiniSupported: boolean;
+  group: TranslationLanguageGroup;
 }
 
 export const TRANSLATION_LANGUAGES: TranslationLanguageOption[] = [
-  { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr', bhashiniSupported: true },
-  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', dir: 'ltr', bhashiniSupported: true },
-  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', dir: 'ltr', bhashiniSupported: true },
-  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', dir: 'ltr', bhashiniSupported: true },
-  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', dir: 'ltr', bhashiniSupported: true },
-  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', dir: 'ltr', bhashiniSupported: true },
-  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', dir: 'ltr', bhashiniSupported: true },
-  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', dir: 'ltr', bhashiniSupported: true },
-  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', dir: 'ltr', bhashiniSupported: true },
-  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', dir: 'ltr', bhashiniSupported: true },
-  { code: 'es', label: 'Spanish', nativeLabel: 'Español', dir: 'ltr', bhashiniSupported: false },
-  { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr', bhashiniSupported: false },
-  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl', bhashiniSupported: false },
+  // Indian & South Asian Languages
+  { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr', group: 'indian' },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', dir: 'ltr', group: 'indian' },
+  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', dir: 'ltr', group: 'indian' },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', dir: 'ltr', group: 'indian' },
+  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', dir: 'ltr', group: 'indian' },
+  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', dir: 'ltr', group: 'indian' },
+  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', dir: 'ltr', group: 'indian' },
+  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', dir: 'ltr', group: 'indian' },
+  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', dir: 'ltr', group: 'indian' },
+  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', dir: 'ltr', group: 'indian' },
+  { code: 'or', label: 'Odia', nativeLabel: 'ଓଡ଼ିଆ', dir: 'ltr', group: 'indian' },
+  { code: 'as', label: 'Assamese', nativeLabel: 'অসমীয়া', dir: 'ltr', group: 'indian' },
+  { code: 'ur', label: 'Urdu', nativeLabel: 'اردو', dir: 'rtl', group: 'indian' },
+  { code: 'ne', label: 'Nepali', nativeLabel: 'नेपाली', dir: 'ltr', group: 'indian' },
+  { code: 'si', label: 'Sinhala', nativeLabel: 'සිංහල', dir: 'ltr', group: 'indian' },
+
+  // Global Languages
+  { code: 'es', label: 'Spanish', nativeLabel: 'Español', dir: 'ltr', group: 'global' },
+  { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr', group: 'global' },
+  { code: 'de', label: 'German', nativeLabel: 'Deutsch', dir: 'ltr', group: 'global' },
+  { code: 'it', label: 'Italian', nativeLabel: 'Italiano', dir: 'ltr', group: 'global' },
+  { code: 'pt', label: 'Portuguese', nativeLabel: 'Português', dir: 'ltr', group: 'global' },
+  { code: 'ru', label: 'Russian', nativeLabel: 'Русский', dir: 'ltr', group: 'global' },
+  { code: 'zh', label: 'Chinese (Simplified)', nativeLabel: '简体中文', dir: 'ltr', group: 'global' },
+  { code: 'ja', label: 'Japanese', nativeLabel: '日本語', dir: 'ltr', group: 'global' },
+  { code: 'ko', label: 'Korean', nativeLabel: '한국어', dir: 'ltr', group: 'global' },
+  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl', group: 'global' },
+  { code: 'fa', label: 'Persian', nativeLabel: 'فارسی', dir: 'rtl', group: 'global' },
+  { code: 'tr', label: 'Turkish', nativeLabel: 'Türkçe', dir: 'ltr', group: 'global' },
+  { code: 'id', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia', dir: 'ltr', group: 'global' },
+  { code: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt', dir: 'ltr', group: 'global' },
+  { code: 'th', label: 'Thai', nativeLabel: 'ไทย', dir: 'ltr', group: 'global' },
+  { code: 'nl', label: 'Dutch', nativeLabel: 'Nederlands', dir: 'ltr', group: 'global' },
+  { code: 'sw', label: 'Swahili', nativeLabel: 'Kiswahili', dir: 'ltr', group: 'global' },
 ];
+
+export const INDIAN_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'indian'
+);
+
+export const GLOBAL_TRANSLATION_LANGUAGES = TRANSLATION_LANGUAGES.filter(
+  (lang) => lang.group === 'global'
+);
 
 export interface TranslatedReportPayload {
   scamType: string;
@@ -99,7 +150,10 @@ export function mergeTranslatedReportFields(
   const safeRedFlags: AiRedFlag[] =
     Array.isArray(translated.redFlags) && translated.redFlags.length > 0
       ? translated.redFlags.map((flag, idx) => ({
-          title: typeof flag.title === 'string' && flag.title.trim() ? flag.title.trim() : original.redFlags[idx]?.title ?? 'Signal',
+          title:
+            typeof flag.title === 'string' && flag.title.trim()
+              ? flag.title.trim()
+              : original.redFlags[idx]?.title ?? 'Signal',
           explanation:
             typeof flag.explanation === 'string' && flag.explanation.trim()
               ? flag.explanation.trim()
@@ -110,7 +164,9 @@ export function mergeTranslatedReportFields(
 
   const safeActions =
     Array.isArray(translated.recommendedActions) && translated.recommendedActions.length > 0
-      ? translated.recommendedActions.filter((step) => typeof step === 'string' && step.trim().length > 0)
+      ? translated.recommendedActions.filter(
+          (step) => typeof step === 'string' && step.trim().length > 0
+        )
       : original.recommendedActions;
 
   return {

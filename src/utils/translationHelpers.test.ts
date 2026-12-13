@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   getLanguagePromptName,
   getTranslationLanguageOption,
+  GLOBAL_TRANSLATION_LANGUAGES,
+  INDIAN_TRANSLATION_LANGUAGES,
   isSupportedTranslationLanguage,
   mergeTranslatedReportFields,
   TRANSLATION_LANGUAGES,
@@ -10,16 +12,29 @@ import {
 } from './translationHelpers';
 import type { AnalysisReport } from '../types/cyberkavach';
 
-test('translation language catalog supports Indian and global languages with RTL metadata', () => {
-  assert.ok(TRANSLATION_LANGUAGES.length >= 12);
+test('translation language catalog supports 32 regional and global languages with RTL metadata', () => {
+  assert.equal(TRANSLATION_LANGUAGES.length, 32);
+  assert.equal(
+    INDIAN_TRANSLATION_LANGUAGES.length + GLOBAL_TRANSLATION_LANGUAGES.length,
+    TRANSLATION_LANGUAGES.length
+  );
   assert.equal(isSupportedTranslationLanguage('hi'), true);
-  assert.equal(isSupportedTranslationLanguage('kn'), true);
-  assert.equal(isSupportedTranslationLanguage('ar'), true);
+  assert.equal(isSupportedTranslationLanguage('or'), true);
+  assert.equal(isSupportedTranslationLanguage('as'), true);
+  assert.equal(isSupportedTranslationLanguage('ur'), true);
+  assert.equal(isSupportedTranslationLanguage('ja'), true);
+  assert.equal(isSupportedTranslationLanguage('de'), true);
+  assert.equal(isSupportedTranslationLanguage('zh'), true);
+  assert.equal(isSupportedTranslationLanguage('sw'), true);
   assert.equal(isSupportedTranslationLanguage('xx-invalid'), false);
   assert.equal(getTranslationLanguageOption('ar').dir, 'rtl');
+  assert.equal(getTranslationLanguageOption('ur').dir, 'rtl');
+  assert.equal(getTranslationLanguageOption('fa').dir, 'rtl');
   assert.equal(getTranslationLanguageOption('ta').dir, 'ltr');
+  assert.equal(getTranslationLanguageOption('ja').dir, 'ltr');
   assert.equal(getLanguagePromptName('en'), 'English');
   assert.match(getLanguagePromptName('hi'), /Hindi/);
+  assert.match(getLanguagePromptName('ja'), /Japanese/);
 });
 
 test('validateTranslationText rejects empty, too short, and overly long inputs', () => {

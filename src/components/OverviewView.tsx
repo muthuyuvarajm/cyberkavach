@@ -300,7 +300,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500 dark:text-[#9cb2c9] pt-2.5 border-t border-slate-100 dark:border-[#1d324c]">
             <span>Explainable AI &amp; Offline Rules</span>
-            <span>13 Regional &amp; Global Languages</span>
+            <span>32 Regional &amp; Global Languages</span>
             <span>Automatic PII Masking</span>
           </div>
         </div>

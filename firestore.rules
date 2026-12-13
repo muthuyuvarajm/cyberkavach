@@ -45,8 +45,10 @@ service cloud.firestore {
 
     function isValidTranslationLanguage(lang) {
       return lang is string && lang in [
-        'en', 'hi', 'ta', 'te', 'bn', 'mr',
-        'kn', 'ml', 'gu', 'pa', 'es', 'fr', 'ar'
+        'en', 'hi', 'ta', 'te', 'bn', 'mr', 'kn', 'ml', 'gu', 'pa',
+        'or', 'as', 'ur', 'ne', 'si',
+        'es', 'fr', 'de', 'it', 'pt', 'ru', 'zh', 'ja', 'ko',
+        'ar', 'fa', 'tr', 'id', 'vi', 'th', 'nl', 'sw'
       ];
     }
 

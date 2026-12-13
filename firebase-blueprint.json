@@ -27,7 +27,7 @@
         },
         "defaultTranslationTarget": {
           "type": "string",
-          "enum": ["en", "hi", "ta", "te", "bn", "mr", "kn", "ml", "gu", "pa", "es", "fr", "ar"]
+          "enum": ["en", "hi", "ta", "te", "bn", "mr", "kn", "ml", "gu", "pa", "or", "as", "ur", "ne", "si", "es", "fr", "de", "it", "pt", "ru", "zh", "ja", "ko", "ar", "fa", "tr", "id", "vi", "th", "nl", "sw"]
         },
         "largeTextMode": {
           "type": "boolean"
@@ -110,7 +110,7 @@
         },
         "targetLanguage": {
           "type": "string",
-          "enum": ["en", "hi", "ta", "te", "bn", "mr", "kn", "ml", "gu", "pa", "es", "fr", "ar"]
+          "enum": ["en", "hi", "ta", "te", "bn", "mr", "kn", "ml", "gu", "pa", "or", "as", "ur", "ne", "si", "es", "fr", "de", "it", "pt", "ru", "zh", "ja", "ko", "ar", "fa", "tr", "id", "vi", "th", "nl", "sw"]
         },
         "sourceSnippet": {
           "type": "string",

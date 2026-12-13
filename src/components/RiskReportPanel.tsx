@@ -16,7 +16,8 @@ import { UI_TRANSLATIONS, type UiCopy } from '../data/translations';
 import type { RiskLevel } from '../utils/threatEngine';
 import {
   getTranslationLanguageOption,
-  TRANSLATION_LANGUAGES,
+  GLOBAL_TRANSLATION_LANGUAGES,
+  INDIAN_TRANSLATION_LANGUAGES,
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
 import { translateAnalysisReport } from '../services/cyberkavachService';
@@ -247,11 +248,20 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
               disabled={isTranslating || localOnlyMode}
               className="rounded-md border border-slate-300 dark:border-[#2c4666] bg-white dark:bg-[#0c192b] px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-[#e6f0fa] disabled:opacity-55 focus:border-blue-600 dark:focus:border-[#42dcbe] focus:outline-none"
             >
-              {TRANSLATION_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.nativeLabel} ({lang.label})
-                </option>
-              ))}
+              <optgroup label="Indian & South Asian Languages">
+                {INDIAN_TRANSLATION_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.nativeLabel} ({lang.label})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Global Languages">
+                {GLOBAL_TRANSLATION_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.nativeLabel} ({lang.label})
+                  </option>
+                ))}
+              </optgroup>
             </select>
             <button
               type="button"
