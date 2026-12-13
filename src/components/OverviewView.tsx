@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -97,6 +97,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 }) => {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [exportedRecently, setExportedRecently] = useState(false);
+  const exportTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exportTimerRef.current !== null) {
+        window.clearTimeout(exportTimerRef.current);
+      }
+    };
+  }, []);
 
   const [quickInput, setQuickInput] = useState('');
   const [quickError, setQuickError] = useState<string | null>(null);
@@ -133,7 +142,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     });
     downloadTextReport(text, getReportFilename());
     setExportedRecently(true);
-    window.setTimeout(() => setExportedRecently(false), 2500);
+    if (exportTimerRef.current !== null) {
+      window.clearTimeout(exportTimerRef.current);
+    }
+    exportTimerRef.current = window.setTimeout(() => {
+      setExportedRecently(false);
+      exportTimerRef.current = null;
+    }, 2500);
   };
 
   const highRiskCount = scanHistory.filter(

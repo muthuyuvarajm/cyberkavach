@@ -655,15 +655,25 @@ export async function submitCommunityScamReport(
   const reportId = makeCleanId('rpt');
   const path = `scamReports/${reportId}`;
 
-  // Privacy-first sanitization adhering strictly to blueprint maxLength
-  const title = redactSensitiveInfo(input.title.trim()).redactedText.slice(0, 120);
-  const indicator = redactSensitiveInfo(input.indicator.trim()).redactedText.slice(0, 280);
-  const description = redactSensitiveInfo(input.description.trim()).redactedText.slice(0, 600);
+  // Privacy-first sanitization adhering strictly to blueprint & firestore.rules bounds
+  const title = redactSensitiveInfo(input.title.trim()).redactedText.trim().slice(0, 120);
+  const indicator = redactSensitiveInfo(input.indicator.trim()).redactedText.trim().slice(0, 280);
+  const description = redactSensitiveInfo(input.description.trim()).redactedText.trim().slice(0, 600);
   const reporterAlias = (
     user.displayName?.trim() ||
     user.email?.split('@')[0]?.trim() ||
     'Community Member'
   ).slice(0, 60);
+
+  if (title.length < 5) {
+    throw new Error('Scam report title must be at least 5 characters after privacy masking.');
+  }
+  if (indicator.length < 4) {
+    throw new Error('Suspicious indicator must be at least 4 characters after privacy masking.');
+  }
+  if (description.length < 10) {
+    throw new Error('Scam description must be at least 10 characters after privacy masking.');
+  }
 
   try {
     await setDoc(doc(db, 'scamReports', reportId), {

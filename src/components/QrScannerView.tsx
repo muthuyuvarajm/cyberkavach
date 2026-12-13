@@ -203,11 +203,13 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     }
     const reader = new FileReader();
     reader.onload = () => {
+      if (!mountedRef.current) return;
       if (typeof reader.result === 'string') {
         decodeImageDataUrl(reader.result, file.name);
       }
     };
     reader.onerror = () => {
+      if (!mountedRef.current) return;
       setDecodeError('Could not read the selected image file.');
     };
     reader.readAsDataURL(file);
@@ -222,8 +224,10 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         margin: 2,
         color: { dark: '#111815', light: '#ffffff' },
       });
+      if (!mountedRef.current) return;
       decodeImageDataUrl(dataUrl, sample.label);
     } catch {
+      if (!mountedRef.current) return;
       setDecodeError('Could not render sample QR code.');
     }
   };

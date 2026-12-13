@@ -43,7 +43,13 @@ export const SignInModal: React.FC = () => {
   const [localError, setLocalError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const isAuthenticatingRef = useRef(isAuthenticating);
 
+  useEffect(() => {
+    isAuthenticatingRef.current = isAuthenticating;
+  }, [isAuthenticating]);
+
+  // Open/close lifecycle: capture opener focus once on open, reset form & restore focus on close
   useEffect(() => {
     if (!isSignInModalOpen) {
       setDisplayName('');
@@ -64,14 +70,25 @@ export const SignInModal: React.FC = () => {
     const focusTimer = window.setTimeout(() => {
       const dialog = dialogRef.current;
       if (!dialog) return;
-      const firstFocusable = dialog.querySelector<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-      );
-      firstFocusable?.focus();
+      const primaryTarget =
+        dialog.querySelector<HTMLElement>('[data-testid="signin-method-google"]:not([disabled])') ||
+        dialog.querySelector<HTMLElement>(
+          'input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+        );
+      primaryTarget?.focus();
     }, 15);
 
+    return () => {
+      window.clearTimeout(focusTimer);
+    };
+  }, [isSignInModalOpen]);
+
+  // Keyboard trap (Tab) and Escape dismissal without re-running open focus logic
+  useEffect(() => {
+    if (!isSignInModalOpen) return;
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isAuthenticating) {
+      if (event.key === 'Escape' && !isAuthenticatingRef.current) {
         event.preventDefault();
         closeSignInModal();
         return;
@@ -100,10 +117,9 @@ export const SignInModal: React.FC = () => {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isSignInModalOpen, isAuthenticating, closeSignInModal]);
+  }, [isSignInModalOpen, closeSignInModal]);
 
   if (!isSignInModalOpen) return null;
 

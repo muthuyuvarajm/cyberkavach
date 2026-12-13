@@ -1,238 +1,290 @@
+
+> react-example@0.0.0 test
+> tsx --test src/utils/*.test.ts
+
 TAP version 13
 # Subtest: formatFirebaseAuthError maps Google, Email/Password, and Anonymous error codes accurately
 ok 1 - formatFirebaseAuthError maps Google, Email/Password, and Anonymous error codes accurately
   ---
-  duration_ms: 1.567445
+  duration_ms: 2.595674
   type: 'test'
   ...
 # Subtest: email, password, and display name validators enforce sign-in and sign-up rules
 ok 2 - email, password, and display name validators enforce sign-in and sign-up rules
   ---
-  duration_ms: 1.368591
+  duration_ms: 0.856611
   type: 'test'
   ...
 # Subtest: getAuthProviderLabel and getUserInitials handle Google, Email, and Anonymous accounts
 ok 3 - getAuthProviderLabel and getUserInitials handle Google, Email, and Anonymous accounts
   ---
-  duration_ms: 0.443305
+  duration_ms: 0.594077
   type: 'test'
   ...
 # Subtest: getAuthSessionSummary accurately classifies guest, anonymous, verified email/google, admin, and local-only states
 ok 4 - getAuthSessionSummary accurately classifies guest, anonymous, verified email/google, admin, and local-only states
   ---
-  duration_ms: 0.641678
+  duration_ms: 0.978869
   type: 'test'
   ...
 # Subtest: getDocumentDirection identifies RTL and LTR languages including regional subtags
 ok 5 - getDocumentDirection identifies RTL and LTR languages including regional subtags
   ---
-  duration_ms: 21.896413
+  duration_ms: 42.155237
   type: 'test'
   ...
 # Subtest: safeStorage helpers handle working storage and throwing restricted storage gracefully
 ok 6 - safeStorage helpers handle working storage and throwing restricted storage gracefully
   ---
-  duration_ms: 0.587397
+  duration_ms: 1.638953
   type: 'test'
   ...
 # Subtest: copyTextWithFallback succeeds via modern clipboard and falls back cleanly on permission denial
 ok 7 - copyTextWithFallback succeeds via modern clipboard and falls back cleanly on permission denial
   ---
-  duration_ms: 3.371449
+  duration_ms: 0.83018
   type: 'test'
   ...
 # Subtest: buildReadableAlertSpeechText builds clear spoken advisory text with top actions
 ok 8 - buildReadableAlertSpeechText builds clear spoken advisory text with top actions
   ---
-  duration_ms: 2.068104
+  duration_ms: 0.965558
   type: 'test'
   ...
 # Subtest: classifyGeminiError triggers failover on 429 RESOURCE_EXHAUSTED quota errors
 ok 9 - classifyGeminiError triggers failover on 429 RESOURCE_EXHAUSTED quota errors
   ---
-  duration_ms: 1.90973
+  duration_ms: 1.711828
   type: 'test'
   ...
 # Subtest: classifyGeminiError triggers failover on 503 high demand and timeout aborts
 ok 10 - classifyGeminiError triggers failover on 503 high demand and timeout aborts
   ---
-  duration_ms: 0.210982
+  duration_ms: 0.302568
   type: 'test'
   ...
 # Subtest: classifyGeminiError does not failover on invalid API key errors
 ok 11 - classifyGeminiError does not failover on invalid API key errors
   ---
-  duration_ms: 0.153097
+  duration_ms: 0.27732
   type: 'test'
   ...
 # Subtest: extractJsonFromModelText strips markdown json code fences and surrounding prose cleanly
 ok 12 - extractJsonFromModelText strips markdown json code fences and surrounding prose cleanly
   ---
-  duration_ms: 3.265272
+  duration_ms: 0.972415
   type: 'test'
   ...
 # Subtest: classifyGeminiError triggers failover on malformed JSON or empty model responses
 ok 13 - classifyGeminiError triggers failover on malformed JSON or empty model responses
   ---
-  duration_ms: 0.246424
+  duration_ms: 0.305796
+  type: 'test'
+  ...
+# Subtest: GUIDE_QUICK_STEPS provides 3 clear sequential onboarding steps
+ok 14 - GUIDE_QUICK_STEPS provides 3 clear sequential onboarding steps
+  ---
+  duration_ms: 2.755286
+  type: 'test'
+  ...
+# Subtest: ARCHITECTURE_STAGES and ARCHITECTURE_LAYERS describe the end-to-end flow and offline bypass
+ok 15 - ARCHITECTURE_STAGES and ARCHITECTURE_LAYERS describe the end-to-end flow and offline bypass
+  ---
+  duration_ms: 0.774623
+  type: 'test'
+  ...
+# Subtest: GUIDE_TOOL_WALKTHROUGHS covers all 6 core user workflows with concise steps
+ok 16 - GUIDE_TOOL_WALKTHROUGHS covers all 6 core user workflows with concise steps
+  ---
+  duration_ms: 0.521644
+  type: 'test'
+  ...
+# Subtest: RISK_SCORE_BANDS covers 0 to 100 contiguously with 1-5 segments
+ok 17 - RISK_SCORE_BANDS covers 0 to 100 contiguously with 1-5 segments
+  ---
+  duration_ms: 0.46513
+  type: 'test'
+  ...
+# Subtest: filterGuideFaqs searches across questions, answers, and keywords case-insensitively
+ok 18 - filterGuideFaqs searches across questions, answers, and keywords case-insensitively
+  ---
+  duration_ms: 0.502681
   type: 'test'
   ...
 # Subtest: filterLanguageGroups filters by English name, native script, ISO code, and world region
-ok 14 - filterLanguageGroups filters by English name, native script, ISO code, and world region
+ok 19 - filterLanguageGroups filters by English name, native script, ISO code, and world region
   ---
-  duration_ms: 9.347352
+  duration_ms: 24.184443
   type: 'test'
   ...
 # Subtest: getShortRegionLabel returns concise labels for all 7 world regions
-ok 15 - getShortRegionLabel returns concise labels for all 7 world regions
+ok 20 - getShortRegionLabel returns concise labels for all 7 world regions
   ---
-  duration_ms: 0.520308
+  duration_ms: 0.250688
   type: 'test'
   ...
 # Subtest: formatRiskSummaryForShare builds clean plain-language warning summary
-ok 16 - formatRiskSummaryForShare builds clean plain-language warning summary
+ok 21 - formatRiskSummaryForShare builds clean plain-language warning summary
   ---
-  duration_ms: 0.437706
+  duration_ms: 0.646424
+  type: 'test'
+  ...
+# Subtest: buildPortableOfflineDemoHtml generates a complete self-contained HTML document
+ok 22 - buildPortableOfflineDemoHtml generates a complete self-contained HTML document
+  ---
+  duration_ms: 1.798736
+  type: 'test'
+  ...
+# Subtest: portable offline demo has zero external script or stylesheet dependencies
+ok 23 - portable offline demo has zero external script or stylesheet dependencies
+  ---
+  duration_ms: 0.413825
+  type: 'test'
+  ...
+# Subtest: portable offline demo embedded script compiles with valid JavaScript syntax
+ok 24 - portable offline demo embedded script compiles with valid JavaScript syntax
+  ---
+  duration_ms: 1.723109
   type: 'test'
   ...
 # Subtest: buildInstantOptimisticReport produces deterministic risk score and PII redaction synchronously
-ok 17 - buildInstantOptimisticReport produces deterministic risk score and PII redaction synchronously
+ok 25 - buildInstantOptimisticReport produces deterministic risk score and PII redaction synchronously
   ---
-  duration_ms: 23.931309
+  duration_ms: 5.498045
   type: 'test'
   ...
 # Subtest: optimisticallyRemoveById and restoreRemovedItem support exact-position Undo idempotently
-ok 18 - optimisticallyRemoveById and restoreRemovedItem support exact-position Undo idempotently
+ok 26 - optimisticallyRemoveById and restoreRemovedItem support exact-position Undo idempotently
   ---
-  duration_ms: 10.853358
+  duration_ms: 1.987053
   type: 'test'
   ...
 # Subtest: applyOptimisticSighting increments and rolls back safely without negative counts
-ok 19 - applyOptimisticSighting increments and rolls back safely without negative counts
+ok 27 - applyOptimisticSighting increments and rolls back safely without negative counts
   ---
-  duration_ms: 0.367844
+  duration_ms: 0.318409
   type: 'test'
   ...
 # Subtest: detectQuickCheckTarget routes URLs, UPI QR payloads, and SMS messages accurately
-ok 20 - detectQuickCheckTarget routes URLs, UPI QR payloads, and SMS messages accurately
+ok 28 - detectQuickCheckTarget routes URLs, UPI QR payloads, and SMS messages accurately
   ---
-  duration_ms: 1.713741
+  duration_ms: 1.576151
   type: 'test'
   ...
 # Subtest: filterScanHistory filters by channel and keyword case-insensitively
-ok 21 - filterScanHistory filters by channel and keyword case-insensitively
+ok 29 - filterScanHistory filters by channel and keyword case-insensitively
   ---
-  duration_ms: 4.922388
+  duration_ms: 0.327702
   type: 'test'
   ...
 # Subtest: getReportFilename produces predictable YYYY-MM-DD .txt filename
-ok 22 - getReportFilename produces predictable YYYY-MM-DD .txt filename
+ok 30 - getReportFilename produces predictable YYYY-MM-DD .txt filename
   ---
-  duration_ms: 8.812353
+  duration_ms: 2.076462
   type: 'test'
   ...
 # Subtest: buildScanHistoryTextReport summarizes counts, average risk score, and redacted entries
-ok 23 - buildScanHistoryTextReport summarizes counts, average risk score, and redacted entries
+ok 31 - buildScanHistoryTextReport summarizes counts, average risk score, and redacted entries
   ---
-  duration_ms: 1.905984
+  duration_ms: 1.131323
   type: 'test'
   ...
 # Subtest: buildScanHistoryTextReport handles empty history gracefully
-ok 24 - buildScanHistoryTextReport handles empty history gracefully
+ok 32 - buildScanHistoryTextReport handles empty history gracefully
   ---
-  duration_ms: 0.356827
+  duration_ms: 0.328034
   type: 'test'
   ...
 # Subtest: redactSensitiveInfo masks phone, email, OTP, Aadhaar, PAN, and card numbers
-ok 25 - redactSensitiveInfo masks phone, email, OTP, Aadhaar, PAN, and card numbers
+ok 33 - redactSensitiveInfo masks phone, email, OTP, Aadhaar, PAN, and card numbers
   ---
-  duration_ms: 3.139196
+  duration_ms: 4.155425
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics flags brand-impersonating phishing URL as High/Critical
-ok 26 - analyzeUrlHeuristics flags brand-impersonating phishing URL as High/Critical
+ok 34 - analyzeUrlHeuristics flags brand-impersonating phishing URL as High/Critical
   ---
-  duration_ms: 4.417769
+  duration_ms: 1.432162
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics recognizes legitimate official HTTPS domain as Safe
-ok 27 - analyzeUrlHeuristics recognizes legitimate official HTTPS domain as Safe
+ok 35 - analyzeUrlHeuristics recognizes legitimate official HTTPS domain as Safe
   ---
-  duration_ms: 0.268797
+  duration_ms: 0.660868
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics catches punycode homograph and IP host attacks
-ok 28 - analyzeUrlHeuristics catches punycode homograph and IP host attacks
+ok 36 - analyzeUrlHeuristics catches punycode homograph and IP host attacks
   ---
-  duration_ms: 0.639995
+  duration_ms: 0.691571
   type: 'test'
   ...
 # Subtest: analyzeMessageHeuristics catches fake KYC urgency + phishing URL scam
-ok 29 - analyzeMessageHeuristics catches fake KYC urgency + phishing URL scam
+ok 37 - analyzeMessageHeuristics catches fake KYC urgency + phishing URL scam
   ---
-  duration_ms: 0.651672
+  duration_ms: 1.169594
   type: 'test'
   ...
 # Subtest: analyzeQrPayload detects fraudulent UPI refund collect QR as Critical
-ok 30 - analyzeQrPayload detects fraudulent UPI refund collect QR as Critical
+ok 38 - analyzeQrPayload detects fraudulent UPI refund collect QR as Critical
   ---
-  duration_ms: 33.461072
+  duration_ms: 31.979536
   type: 'test'
   ...
 # Subtest: analyzeQrPayload recognizes verified merchant UPI QR as Safe
-ok 31 - analyzeQrPayload recognizes verified merchant UPI QR as Safe
+ok 39 - analyzeQrPayload recognizes verified merchant UPI QR as Safe
   ---
-  duration_ms: 0.45379
+  duration_ms: 0.909059
   type: 'test'
   ...
 # Subtest: analyzeQrPayload detects standalone suspicious UPI VPA handles routed from Instant Smart Check
-ok 32 - analyzeQrPayload detects standalone suspicious UPI VPA handles routed from Instant Smart Check
+ok 40 - analyzeQrPayload detects standalone suspicious UPI VPA handles routed from Instant Smart Check
   ---
-  duration_ms: 0.211061
+  duration_ms: 0.572994
   type: 'test'
   ...
 # Subtest: classifyRiskLevel and mergeAiAndHeuristicScores preserve safety floor
-ok 33 - classifyRiskLevel and mergeAiAndHeuristicScores preserve safety floor
+ok 41 - classifyRiskLevel and mergeAiAndHeuristicScores preserve safety floor
   ---
-  duration_ms: 0.372731
+  duration_ms: 0.969839
   type: 'test'
   ...
 # Subtest: buildOfflineHeuristicReport evaluates demo OTP + unencrypted HTTP sample locally with High risk
-ok 34 - buildOfflineHeuristicReport evaluates demo OTP + unencrypted HTTP sample locally with High risk
+ok 42 - buildOfflineHeuristicReport evaluates demo OTP + unencrypted HTTP sample locally with High risk
   ---
-  duration_ms: 1.911828
+  duration_ms: 1.951804
   type: 'test'
   ...
 # Subtest: UI language catalog supports 57 languages across all 7 world regions with complete UI copy
-ok 35 - UI language catalog supports 57 languages across all 7 world regions with complete UI copy
+ok 43 - UI language catalog supports 57 languages across all 7 world regions with complete UI copy
   ---
-  duration_ms: 1.925834
+  duration_ms: 2.777798
   type: 'test'
   ...
 # Subtest: translation language catalog supports 115 languages across 7 world regions with RTL metadata
-ok 36 - translation language catalog supports 115 languages across 7 world regions with RTL metadata
+ok 44 - translation language catalog supports 115 languages across 7 world regions with RTL metadata
   ---
-  duration_ms: 0.673815
+  duration_ms: 1.067143
   type: 'test'
   ...
 # Subtest: validateTranslationText rejects empty, too short, and overly long inputs
-ok 37 - validateTranslationText rejects empty, too short, and overly long inputs
+ok 45 - validateTranslationText rejects empty, too short, and overly long inputs
   ---
-  duration_ms: 0.575079
+  duration_ms: 0.497448
   type: 'test'
   ...
 # Subtest: mergeTranslatedReportFields updates copy while keeping deterministic risk scores immutable
-ok 38 - mergeTranslatedReportFields updates copy while keeping deterministic risk scores immutable
+ok 46 - mergeTranslatedReportFields updates copy while keeping deterministic risk scores immutable
   ---
-  duration_ms: 0.371458
+  duration_ms: 0.730445
   type: 'test'
   ...
-1..38
-# tests 38
+1..46
+# tests 46
 # suites 0
-# pass 38
+# pass 46
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 5096.274835
+# duration_ms 2061.590393

@@ -123,9 +123,12 @@ export function LanguagePicker<T extends LanguagePickerItem>({
     if (open) {
       const currentIdx = flatOptionCodes.indexOf(value);
       setHighlightedIndex(currentIdx >= 0 ? currentIdx : 0);
-      window.setTimeout(() => {
+      const focusTimer = window.setTimeout(() => {
         searchInputRef.current?.focus();
       }, 20);
+      return () => {
+        window.clearTimeout(focusTimer);
+      };
     } else {
       setSearchQuery('');
       setActiveRegion('all');
@@ -220,7 +223,7 @@ export function LanguagePicker<T extends LanguagePickerItem>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ? `${ariaLabel}: ${displayTitle}` : displayTitle}
         onClick={() => setOpen((prev) => !prev)}
         className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#131917] text-start font-medium text-[#111815] dark:text-[#eef4f1] hover:border-stone-400 dark:hover:border-[#394d46] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed transition-colors ${sizeClasses} ${triggerClassName}`}
       >
