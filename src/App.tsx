@@ -1,41 +1,23 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen,
+  AlertTriangle,
   Contrast,
   Download,
   Globe,
+  HelpCircle,
   Languages,
   LayoutDashboard,
-  Menu,
   MessageSquareWarning,
   Moon,
   QrCode,
+  ShieldCheck,
   Sun,
   Type as TypeIcon,
   Users,
   WifiOff,
-  X,
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import {
-  SEEDED_COMMUNITY_REPORTS,
-  UI_REGION_GROUPS,
-  UI_TRANSLATIONS,
-} from './data/translations';
-import type {
-  ActiveModule,
-  AnalysisReport,
-  CommunityScamReport,
-  ScanHistoryItem,
-  ScanType,
-  SupportedLanguage,
-  TextTranslationResult,
-  TranslationHistoryItem,
-} from './types/cyberkavach';
-import {
-  isSupportedUiLanguage,
-  type TranslationLanguageCode,
-} from './utils/translationHelpers';
+import { testFirestoreConnection } from './lib/firebase';
 import {
   clearLocalScanHistory,
   clearLocalTranslationHistory,
@@ -53,10 +35,46 @@ import {
   syncUserProfile,
   updateCloudUserPreferences,
 } from './services/cyberkavachService';
+import type {
+  ActiveModule,
+  AnalysisReport,
+  CommunityScamReport,
+  ScanHistoryItem,
+  ScanType,
+  SupportedLanguage,
+  TextTranslationResult,
+  TranslationHistoryItem,
+  UserPreferences,
+} from './types/cyberkavach';
+import {
+  SEEDED_COMMUNITY_REPORTS,
+  UI_REGION_GROUPS,
+  UI_TRANSLATIONS,
+} from './data/translations';
+import {
+  detectPreferredDarkMode,
+  detectPreferredHighContrast,
+  getDocumentDirection,
+  safeReadBooleanStorage,
+  safeStorageGet,
+  safeStorageSet,
+} from './utils/browserCompat';
+import {
+  isSupportedTranslationLanguage,
+  isSupportedUiLanguage,
+  type TranslationLanguageCode,
+} from './utils/translationHelpers';
+import {
+  optimisticallyRemoveById,
+  restoreRemovedItem,
+} from './utils/optimisticHelpers';
+import { downloadPortableOfflineDemo } from './utils/offlineDemo';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AccountMenu } from './components/AccountMenu';
 import { CyberkavachLogo } from './components/CyberkavachLogo';
+import { LanguagePicker } from './components/LanguagePicker';
+import { AccountMenu } from './components/AccountMenu';
 import { SignInModal } from './components/SignInModal';
+import { ToastBanner, type ToastNotice } from './components/ToastBanner';
 import { OverviewView } from './components/OverviewView';
 import { MessageScannerView } from './components/MessageScannerView';
 import { UrlScannerView } from './components/UrlScannerView';
@@ -67,70 +85,68 @@ import {
   type CommunityReportPrefill,
 } from './components/CommunityWatchView';
 import { HowToUseView } from './components/HowToUseView';
-import { LanguagePicker } from './components/LanguagePicker';
-import { ToastBanner, type ToastNotice } from './components/ToastBanner';
-import { detectQuickCheckTarget } from './utils/quickCheckHelpers';
-import {
-  optimisticallyRemoveById,
-  restoreRemovedItem,
-} from './utils/optimisticHelpers';
-import {
-  copyTextWithFallback,
-  detectPreferredDarkMode,
-  detectPreferredHighContrast,
-  getDocumentDirection,
-  safeReadBooleanStorage,
-  safeStorageGet,
-  safeStorageSet,
-} from './utils/browserCompat';
-import {
-  downloadPortableOfflineDemo,
-  OFFLINE_DEMO_FILENAME,
-} from './utils/offlineDemo';
-import { redactSensitiveInfo } from './utils/privacy';
 
-const THEME_STORAGE_KEY = 'cyberkavach_theme_v1';
-const LOCAL_ONLY_STORAGE_KEY = 'cyberkavach_local_only_v1';
-const LANGUAGE_STORAGE_KEY = 'cyberkavach_language_v1';
+const PREFERENCES_STORAGE_KEY = 'cyberkavach_preferences_v1';
 const HIGH_CONTRAST_STORAGE_KEY = 'cyberkavach_high_contrast_v1';
-const LARGE_TEXT_STORAGE_KEY = 'cyberkavach_large_text_v1';
 
-function readLanguageStorage(): SupportedLanguage {
-  const val = safeStorageGet(LANGUAGE_STORAGE_KEY);
-  if (val && isSupportedUiLanguage(val)) return val;
-  return 'en';
+const DEFAULT_PREFERENCES: UserPreferences = {
+  preferredLanguage: 'en',
+  defaultTranslationTarget: 'en',
+  largeTextMode: false,
+  darkMode: false,
+  localOnlyMode: import.meta.env.MODE === 'pages',
+};
+
+function loadInitialPreferences(): UserPreferences {
+  try {
+    const raw = safeStorageGet(PREFERENCES_STORAGE_KEY);
+    if (!raw) {
+      return {
+        ...DEFAULT_PREFERENCES,
+        darkMode: detectPreferredDarkMode(),
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    return {
+      preferredLanguage:
+        typeof parsed.preferredLanguage === 'string' &&
+        isSupportedUiLanguage(parsed.preferredLanguage)
+          ? parsed.preferredLanguage
+          : DEFAULT_PREFERENCES.preferredLanguage,
+      defaultTranslationTarget:
+        typeof parsed.defaultTranslationTarget === 'string' &&
+        isSupportedTranslationLanguage(parsed.defaultTranslationTarget)
+          ? parsed.defaultTranslationTarget
+          : DEFAULT_PREFERENCES.defaultTranslationTarget,
+      largeTextMode:
+        typeof parsed.largeTextMode === 'boolean'
+          ? parsed.largeTextMode
+          : DEFAULT_PREFERENCES.largeTextMode,
+      darkMode:
+        typeof parsed.darkMode === 'boolean'
+          ? parsed.darkMode
+          : detectPreferredDarkMode(),
+      localOnlyMode:
+        typeof parsed.localOnlyMode === 'boolean'
+          ? parsed.localOnlyMode
+          : DEFAULT_PREFERENCES.localOnlyMode,
+    };
+  } catch {
+    return DEFAULT_PREFERENCES;
+  }
 }
 
-function CyberkavachApp() {
-  const [activeModule, setActiveModule] = useState<ActiveModule>('overview');
-  const [language, setLanguage] = useState<SupportedLanguage>(() => readLanguageStorage());
-  const [defaultTranslationTarget, setDefaultTranslationTarget] =
-    useState<TranslationLanguageCode>('hi');
-  const [largeTextMode, setLargeTextMode] = useState<boolean>(() =>
-    safeReadBooleanStorage(LARGE_TEXT_STORAGE_KEY, false)
-  );
-  const [highContrastMode, setHighContrastMode] = useState<boolean>(() =>
-    safeReadBooleanStorage(HIGH_CONTRAST_STORAGE_KEY, detectPreferredHighContrast())
-  );
-  const [darkMode, setDarkMode] = useState<boolean>(() =>
-    safeReadBooleanStorage(THEME_STORAGE_KEY, detectPreferredDarkMode())
-  );
-  const [localOnlyMode, setLocalOnlyMode] = useState<boolean>(() =>
-    safeReadBooleanStorage(LOCAL_ONLY_STORAGE_KEY, false)
-  );
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+function makeUiId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
 
+function CyberkavachWorkspace() {
   const {
     user,
     sessionRevision,
     authReady,
     isAuthenticating,
-    authError,
     authNotice,
-    isSignInModalOpen,
-    clearAuthError,
     clearAuthNotice,
     openSignInModal,
     resendVerification,
@@ -139,179 +155,102 @@ function CyberkavachApp() {
     signOut,
   } = useAuth();
 
+  const [activeModule, setActiveModule] = useState<ActiveModule>('overview');
+  const [preferences, setPreferences] = useState<UserPreferences>(loadInitialPreferences);
+  const [highContrastMode, setHighContrastMode] = useState<boolean>(() =>
+    safeReadBooleanStorage(HIGH_CONTRAST_STORAGE_KEY, detectPreferredHighContrast())
+  );
+
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>(() =>
     loadLocalScanHistory()
   );
   const [translationHistory, setTranslationHistory] = useState<TranslationHistoryItem[]>(() =>
     loadLocalTranslationHistory()
   );
-  const [totalRedactions, setTotalRedactions] = useState(0);
   const [communityReports, setCommunityReports] = useState<CommunityScamReport[]>(
     SEEDED_COMMUNITY_REPORTS
   );
-  const [isLoadingReports, setIsLoadingReports] = useState(true);
-  const [reportPrefill, setReportPrefill] = useState<CommunityReportPrefill | null>(null);
-  const [messagePrefill, setMessagePrefill] = useState<string | null>(null);
-  const [urlPrefill, setUrlPrefill] = useState<string | null>(null);
-  const [qrPrefill, setQrPrefill] = useState<string | null>(null);
+  const [isLoadingReports, setIsLoadingReports] = useState<boolean>(true);
+  const [totalRedactions, setTotalRedactions] = useState<number>(0);
+
+  const [quickMessagePrefill, setQuickMessagePrefill] = useState<string | null>(null);
+  const [quickUrlPrefill, setQuickUrlPrefill] = useState<string | null>(null);
+  const [quickQrPrefill, setQuickQrPrefill] = useState<string | null>(null);
+  const [communityPrefill, setCommunityPrefill] =
+    useState<CommunityReportPrefill | null>(null);
+
   const [toast, setToast] = useState<ToastNotice | null>(null);
-
-  const hydratedUidRef = useRef<string | null>(null);
-  const lastSavedPrefsRef = useRef<string>('');
   const toastTimerRef = useRef<number | null>(null);
-  const pendingCloudDeletesRef = useRef<Map<string, number>>(new Map());
 
-  const dismissToast = useCallback(() => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = null;
-    }
-    setToast(null);
-  }, []);
+  const copy = UI_TRANSLATIONS[preferences.preferredLanguage] ?? UI_TRANSLATIONS.en;
 
   const showToast = useCallback(
-    (notice: Omit<ToastNotice, 'id'>, durationMs = 4500) => {
+    (
+      message: string,
+      tone: 'success' | 'info' | 'error' = 'success',
+      action?: { label: string; onAction: () => void }
+    ) => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
-      const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      setToast({ ...notice, id });
+      setToast({
+        id: makeUiId('toast'),
+        message,
+        tone,
+        actionLabel: action?.label,
+        onAction: action?.onAction,
+      });
       toastTimerRef.current = window.setTimeout(() => {
-        setToast((current) => (current?.id === id ? null : current));
+        setToast(null);
         toastTimerRef.current = null;
-      }, durationMs);
+      }, 4600);
     },
     []
   );
-
-  const handleDownloadOfflineDemo = useCallback(() => {
-    try {
-      const { filename, html } = downloadPortableOfflineDemo(OFFLINE_DEMO_FILENAME);
-      showToast(
-        {
-          message: `Downloaded ${filename} — open it anytime in any browser without internet.`,
-          tone: 'success',
-          actionLabel: 'Copy HTML',
-          onAction: () => {
-            void copyTextWithFallback(html).then((copied) => {
-              showToast(
-                {
-                  message: copied
-                    ? 'Copied full standalone offline demo HTML to clipboard.'
-                    : 'Could not access clipboard. Use the downloaded .html file directly.',
-                  tone: copied ? 'success' : 'error',
-                },
-                3500
-              );
-            });
-          },
-        },
-        6000
-      );
-    } catch {
-      showToast(
-        {
-          message: 'Unable to start automatic download. Please try again.',
-          tone: 'error',
-        },
-        4500
-      );
-    }
-  }, [showToast]);
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
-      pendingCloudDeletesRef.current.forEach((timerId) => window.clearTimeout(timerId));
-      pendingCloudDeletesRef.current.clear();
     };
   }, []);
 
-  const copy = UI_TRANSLATIONS[language] ?? UI_TRANSLATIONS.en;
-
-  // Toggle accessible large-text mode on <html>
+  // Apply theme, typography, high-contrast, and RTL document direction
   useEffect(() => {
     const root = document.documentElement;
-    if (largeTextMode) {
-      root.classList.add('large-text-mode');
-    } else {
-      root.classList.remove('large-text-mode');
-    }
-    safeStorageSet(LARGE_TEXT_STORAGE_KEY, String(largeTextMode));
-  }, [largeTextMode]);
+    root.classList.toggle('dark', preferences.darkMode);
+    root.classList.toggle('cyberkavach-large-text', preferences.largeTextMode);
+    root.classList.toggle('cyberkavach-high-contrast', highContrastMode);
+    root.lang = preferences.preferredLanguage;
+    root.dir = getDocumentDirection(preferences.preferredLanguage);
+    safeStorageSet(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences));
+  }, [preferences, highContrastMode]);
 
-  // Toggle WCAG AAA High-Contrast mode on <html>
   useEffect(() => {
-    const root = document.documentElement;
-    if (highContrastMode) {
-      root.classList.add('high-contrast');
-    } else {
-      root.classList.remove('high-contrast');
-    }
-    safeStorageSet(HIGH_CONTRAST_STORAGE_KEY, String(highContrastMode));
+    safeStorageSet(HIGH_CONTRAST_STORAGE_KEY, highContrastMode ? 'true' : 'false');
   }, [highContrastMode]);
 
-  // Toggle CYBERKAVACH Dark Navy & Teal theme on <html>
-  useEffect(() => {
-    const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    safeStorageSet(THEME_STORAGE_KEY, String(darkMode));
-  }, [darkMode]);
-
-  useEffect(() => {
-    safeStorageSet(LOCAL_ONLY_STORAGE_KEY, String(localOnlyMode));
-  }, [localOnlyMode]);
-
-  // Sync document language and writing direction (LTR / RTL) globally
-  useEffect(() => {
-    document.documentElement.lang = language;
-    document.documentElement.dir = getDocumentDirection(language);
-    safeStorageSet(LANGUAGE_STORAGE_KEY, language);
-  }, [language]);
-
-  // Accessible mobile drawer Escape handling and focus management
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    window.setTimeout(() => {
-      mobileCloseBtnRef.current?.focus();
-    }, 20);
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMobileMenuOpen(false);
-        window.setTimeout(() => mobileMenuTriggerRef.current?.focus(), 10);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [mobileMenuOpen]);
-
-  // Load public community reports from Firestore merged with baseline advisories
+  // Initial Firestore connectivity & public Community Watch reports load
   useEffect(() => {
     let active = true;
     const loadReports = async () => {
       setIsLoadingReports(true);
       try {
-        const cloudReports = await fetchCommunityScamReports();
-        if (!active) return;
-        const seen = new Set<string>();
-        const merged = [...cloudReports, ...SEEDED_COMMUNITY_REPORTS].filter((r) => {
-          if (seen.has(r.id)) return false;
-          seen.add(r.id);
-          return true;
-        });
-        setCommunityReports(merged);
-      } catch (err) {
-        console.error('Community feed load fallback:', err);
-        if (active) {
-          setCommunityReports(SEEDED_COMMUNITY_REPORTS);
+        const online = await testFirestoreConnection();
+        if (!online || !active) {
+          return;
         }
+        const live = await fetchCommunityScamReports();
+        if (!active) return;
+        const liveIds = new Set(live.map((r) => r.id));
+        const merged = [
+          ...live,
+          ...SEEDED_COMMUNITY_REPORTS.filter((seed) => !liveIds.has(seed.id)),
+        ];
+        setCommunityReports(merged);
+      } catch {
+        // Keep seeded advisories gracefully when Firestore is unavailable
       } finally {
         if (active) setIsLoadingReports(false);
       }
@@ -322,364 +261,308 @@ function CyberkavachApp() {
     };
   }, []);
 
-  // Sync profile preferences and load cloud scan + translation history when verified user authenticates
+  // Hydrate cloud preferences & private scan/translation histories for verified accounts
   useEffect(() => {
-    if (!authReady) return;
+    let active = true;
     if (!user || !user.emailVerified) {
-      hydratedUidRef.current = null;
-      lastSavedPrefsRef.current = '';
       setScanHistory(loadLocalScanHistory());
       setTranslationHistory(loadLocalTranslationHistory());
       return;
     }
 
-    let cancelled = false;
-    const loadUserWorkspace = async () => {
+    const hydrateCloud = async () => {
       try {
-        const hydratedPrefs = await syncUserProfile(user, {
-          preferredLanguage: language,
-          defaultTranslationTarget,
-          largeTextMode,
-          darkMode,
-          localOnlyMode,
-        });
-        if (!cancelled) {
-          setLanguage(hydratedPrefs.preferredLanguage);
-          setDefaultTranslationTarget(hydratedPrefs.defaultTranslationTarget);
-          setLargeTextMode(hydratedPrefs.largeTextMode);
-          setDarkMode(hydratedPrefs.darkMode);
-          setLocalOnlyMode(hydratedPrefs.localOnlyMode);
-          lastSavedPrefsRef.current = JSON.stringify(hydratedPrefs);
-          hydratedUidRef.current = user.uid;
-        }
-
-        const [cloudScans, cloudTranslations] = await Promise.all([
+        const [cloudPrefs, cloudScans, cloudTranslations] = await Promise.all([
+          syncUserProfile(user, preferences),
           fetchCloudScanHistory(user.uid),
           fetchCloudTranslationHistory(user.uid),
         ]);
-        if (!cancelled) {
-          const localScans = loadLocalScanHistory();
-          const scanMap = new Map<string, ScanHistoryItem>();
-          for (const item of [...cloudScans, ...localScans]) {
-            if (!scanMap.has(item.id)) scanMap.set(item.id, item);
-          }
-          setScanHistory(
-            Array.from(scanMap.values())
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-              .slice(0, 25)
-          );
+        if (!active) return;
+        setPreferences((prev) => ({
+          ...cloudPrefs,
+          // Preserve explicit Local-Only choice during GitHub Pages static build unless synced
+          localOnlyMode:
+            typeof cloudPrefs.localOnlyMode === 'boolean'
+              ? cloudPrefs.localOnlyMode
+              : prev.localOnlyMode,
+        }));
+        const localScans = loadLocalScanHistory();
+        const cloudScanIds = new Set(cloudScans.map((s) => s.id));
+        setScanHistory([
+          ...cloudScans,
+          ...localScans.filter((s) => !cloudScanIds.has(s.id)),
+        ]);
 
-          const localTranslations = loadLocalTranslationHistory();
-          const trnMap = new Map<string, TranslationHistoryItem>();
-          for (const item of [...cloudTranslations, ...localTranslations]) {
-            if (!trnMap.has(item.id)) trnMap.set(item.id, item);
-          }
-          setTranslationHistory(
-            Array.from(trnMap.values())
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-              .slice(0, 25)
-          );
-        }
-      } catch (err) {
-        console.error('Failed to sync user workspace:', err);
+        const localTrn = loadLocalTranslationHistory();
+        const cloudTrnIds = new Set(cloudTranslations.map((t) => t.id));
+        setTranslationHistory([
+          ...cloudTranslations,
+          ...localTrn.filter((t) => !cloudTrnIds.has(t.id)),
+        ]);
+      } catch {
+        // Fall back seamlessly to local history if Firestore read fails
       }
     };
-    void loadUserWorkspace();
+
+    void hydrateCloud();
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [authReady, user, sessionRevision]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, user?.emailVerified, sessionRevision]);
 
-  // Debounced cloud sync whenever a verified signed-in user updates preferences (quota-efficient)
-  useEffect(() => {
-    if (!user || !user.emailVerified || hydratedUidRef.current !== user.uid) return;
-    const currentPrefs = {
-      preferredLanguage: language,
-      defaultTranslationTarget,
-      largeTextMode,
-      darkMode,
-      localOnlyMode,
-    };
-    const serialized = JSON.stringify(currentPrefs);
-    if (serialized === lastSavedPrefsRef.current) return;
-
-    const timer = window.setTimeout(() => {
-      lastSavedPrefsRef.current = serialized;
-      void updateCloudUserPreferences(user, currentPrefs).catch((err) => {
-        console.error('Failed to persist user preferences:', err);
+  const updatePreferences = useCallback(
+    (updater: (prev: UserPreferences) => UserPreferences) => {
+      setPreferences((prev) => {
+        const next = updater(prev);
+        if (user && user.emailVerified) {
+          void updateCloudUserPreferences(user, next).catch(() => {
+            // Silently keep local preference if cloud sync is offline
+          });
+        }
+        return next;
       });
-    }, 1000);
+    },
+    [user]
+  );
 
-    return () => window.clearTimeout(timer);
-  }, [user, language, defaultTranslationTarget, largeTextMode, darkMode, localOnlyMode]);
+  const handleNavigate = useCallback((next: ActiveModule) => {
+    setActiveModule(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleQuickCheck = useCallback((channel: ScanType, input: string) => {
+    const clean = input.trim();
+    if (!clean) return;
+    if (channel === 'url') {
+      setQuickUrlPrefill(clean);
+      setActiveModule('url');
+    } else if (channel === 'qr') {
+      setQuickQrPrefill(clean);
+      setActiveModule('qr');
+    } else {
+      setQuickMessagePrefill(clean);
+      setActiveModule('message');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const handleScanCompleted = useCallback(
-    async (report: AnalysisReport, rawInput: string) => {
+    (report: AnalysisReport, rawInput: string) => {
       if (report.redaction.redactionCount > 0) {
         setTotalRedactions((prev) => prev + report.redaction.redactionCount);
       }
 
-      const scrubbedSnippet = redactSensitiveInfo(rawInput.trim()).redactedText.slice(0, 235);
+      const snippet = (report.redaction.redactedText || rawInput).trim().slice(0, 220);
+
+      if (user && user.emailVerified && !preferences.localOnlyMode) {
+        void saveCloudScanRecord(user.uid, report, rawInput)
+          .then((saved) => {
+            setScanHistory((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)].slice(0, 25));
+          })
+          .catch(() => {
+            const localItem: ScanHistoryItem = {
+              id: makeUiId('local_scan'),
+              scanType: report.scanType,
+              previewSnippet: snippet,
+              riskScore: report.riskScore,
+              riskLevel: report.riskLevel,
+              scamType: report.scamType,
+              language: report.language,
+              createdAt: new Date().toISOString(),
+              source: 'local',
+            };
+            saveLocalScanHistory(localItem);
+            setScanHistory((prev) => [localItem, ...prev].slice(0, 25));
+          });
+        return;
+      }
+
       const localItem: ScanHistoryItem = {
-        id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: makeUiId('local_scan'),
         scanType: report.scanType,
-        previewSnippet: scrubbedSnippet || 'Scanned item',
+        previewSnippet: snippet,
         riskScore: report.riskScore,
         riskLevel: report.riskLevel,
         scamType: report.scamType,
         language: report.language,
-        createdAt: report.analyzedAt,
+        createdAt: new Date().toISOString(),
         source: 'local',
       };
-
-      // In Local-Only mode or with unverified email, never transmit scan records to cloud storage
-      if (user && user.emailVerified && !localOnlyMode) {
-        try {
-          const savedCloud = await saveCloudScanRecord(user.uid, report, rawInput);
-          setScanHistory((prev) => [savedCloud, ...prev].slice(0, 25));
-          return;
-        } catch (err) {
-          console.error('Falling back to local scan history:', err);
-        }
-      }
-
-      const updatedLocal = saveLocalScanHistory(localItem);
-      setScanHistory((prev) => {
-        const cloudOnly = prev.filter((item) => item.source === 'cloud');
-        return [...updatedLocal, ...cloudOnly].slice(0, 25);
-      });
+      saveLocalScanHistory(localItem);
+      setScanHistory((prev) => [localItem, ...prev.filter((x) => x.id !== localItem.id)].slice(0, 25));
     },
-    [user, localOnlyMode]
+    [user, preferences.localOnlyMode]
   );
 
-  const persistLocalScans = (items: ScanHistoryItem[]) => {
-    safeStorageSet(
-      'cyberkavach_local_scan_history_v1',
-      JSON.stringify(items.filter((x) => x.source === 'local'))
-    );
-  };
+  const handleDeleteHistoryItem = useCallback(
+    (item: ScanHistoryItem) => {
+      const result = optimisticallyRemoveById(scanHistory, item.id);
+      if (!result.removed) return;
+      const removedItem = result.removed;
+      const removedIndex = result.index;
+      setScanHistory(result.next);
 
-  const handleDeleteHistoryItem = (item: ScanHistoryItem) => {
-    const { next: initialNext, index } = optimisticallyRemoveById(scanHistory, item.id);
-    const removedIndex = index === -1 ? 0 : index;
-    setScanHistory((prev) => optimisticallyRemoveById(prev, item.id).next);
-    if (item.source === 'local') {
-      persistLocalScans(initialNext);
-    }
+      if (removedItem.source === 'local') {
+        const remainingLocal = result.next.filter((x) => x.source === 'local');
+        clearLocalScanHistory();
+        remainingLocal.slice().reverse().forEach((entry) => saveLocalScanHistory(entry));
+      }
 
-    const deleteKey = `scan:${item.id}`;
-    const existingTimer = pendingCloudDeletesRef.current.get(deleteKey);
-    if (existingTimer !== undefined) {
-      window.clearTimeout(existingTimer);
-      pendingCloudDeletesRef.current.delete(deleteKey);
-    }
+      let undone = false;
+      showToast(`Removed "${removedItem.scamType}" from history.`, 'info', {
+        label: 'Undo',
+        onAction: () => {
+          undone = true;
+          setScanHistory((curr) => restoreRemovedItem(curr, removedItem, removedIndex));
+          if (removedItem.source === 'local') {
+            saveLocalScanHistory(removedItem);
+          }
+          setToast(null);
+        },
+      });
 
-    if (item.source === 'cloud' && user) {
-      const uid = user.uid;
-      const timerId = window.setTimeout(() => {
-        pendingCloudDeletesRef.current.delete(deleteKey);
-        void deleteCloudScanRecord(uid, item.id).catch((err) => {
-          console.error('Failed to delete cloud scan record:', err);
-          setScanHistory((prev) => restoreRemovedItem(prev, item, removedIndex));
-          showToast({
-            message: 'Could not delete cloud scan entry — restored automatically.',
-            tone: 'error',
+      if (removedItem.source === 'cloud' && user && user.emailVerified) {
+        window.setTimeout(() => {
+          if (undone) return;
+          void deleteCloudScanRecord(user.uid, removedItem.id).catch(() => {
+            setScanHistory((curr) => restoreRemovedItem(curr, removedItem, removedIndex));
+            showToast('Could not delete cloud record. Item restored.', 'error');
           });
-        });
-      }, 4500);
-      pendingCloudDeletesRef.current.set(deleteKey, timerId);
-    }
+        }, 400);
+      }
+    },
+    [scanHistory, user, showToast]
+  );
 
-    showToast({
-      message: `Removed "${item.scamType}" from scan history.`,
-      tone: 'info',
-      actionLabel: 'Undo',
-      onAction: () => {
-        const pending = pendingCloudDeletesRef.current.get(deleteKey);
-        if (pending !== undefined) {
-          window.clearTimeout(pending);
-          pendingCloudDeletesRef.current.delete(deleteKey);
-        }
-        setScanHistory((prev) => restoreRemovedItem(prev, item, removedIndex));
-        if (item.source === 'local') {
-          persistLocalScans(restoreRemovedItem(initialNext, item, removedIndex));
-        }
-        showToast({ message: 'Scan entry restored.', tone: 'success' }, 2600);
-      },
-    });
-  };
-
-  const handleClearLocalHistory = () => {
-    const previousLocal = scanHistory.filter((item) => item.source === 'local');
-    if (previousLocal.length === 0) return;
+  const handleClearLocalHistory = useCallback(() => {
     clearLocalScanHistory();
-    setScanHistory((prev) => prev.filter((x) => x.source !== 'local'));
-    showToast({
-      message: `Cleared ${previousLocal.length} local scan ${previousLocal.length === 1 ? 'entry' : 'entries'}.`,
-      tone: 'info',
-      actionLabel: 'Undo',
-      onAction: () => {
-        setScanHistory((prev) => {
-          const merged = [...previousLocal, ...prev.filter((x) => x.source === 'cloud')].slice(0, 25);
-          persistLocalScans(merged);
-          return merged;
-        });
-        showToast({ message: 'Local scan history restored.', tone: 'success' }, 2600);
-      },
-    });
-  };
+    setScanHistory((prev) => prev.filter((item) => item.source !== 'local'));
+    showToast('Cleared local browser scan history.', 'info');
+  }, [showToast]);
 
   const handleTranslationCompleted = useCallback(
-    async (rawSourceText: string, result: TextTranslationResult) => {
+    (rawSourceText: string, result: TextTranslationResult) => {
       if (result.redaction.redactionCount > 0) {
         setTotalRedactions((prev) => prev + result.redaction.redactionCount);
       }
 
-      const sourceSnippet = (
-        redactSensitiveInfo(rawSourceText.trim()).redactedText || 'Translated text'
-      ).slice(0, 235);
-      const translatedSnippet = (
-        redactSensitiveInfo(result.translatedText.trim()).redactedText || 'Translated output'
-      ).slice(0, 395);
+      const sourceSnippet = (result.redaction.redactedText || rawSourceText).trim().slice(0, 220);
+      const translatedSnippet = result.translatedText.trim().slice(0, 380);
+
+      if (user && user.emailVerified) {
+        void saveCloudTranslationRecord(user.uid, rawSourceText, result)
+          .then((saved) => {
+            setTranslationHistory((prev) =>
+              [saved, ...prev.filter((x) => x.id !== saved.id)].slice(0, 25)
+            );
+          })
+          .catch(() => {
+            const localItem: TranslationHistoryItem = {
+              id: makeUiId('local_trn'),
+              detectedLanguage: result.detectedLanguage,
+              targetLanguage: result.targetLanguage,
+              sourceSnippet,
+              translatedSnippet,
+              safetyToneNote: result.safetyToneNote,
+              createdAt: new Date().toISOString(),
+              source: 'local',
+            };
+            saveLocalTranslationHistory(localItem);
+            setTranslationHistory((prev) => [localItem, ...prev].slice(0, 25));
+          });
+        return;
+      }
 
       const localItem: TranslationHistoryItem = {
-        id: `local_trn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        detectedLanguage: result.detectedLanguage || 'Detected',
+        id: makeUiId('local_trn'),
+        detectedLanguage: result.detectedLanguage,
         targetLanguage: result.targetLanguage,
         sourceSnippet,
         translatedSnippet,
-        safetyToneNote: (result.safetyToneNote || '').slice(0, 235),
-        createdAt: result.translatedAt,
+        safetyToneNote: result.safetyToneNote,
+        createdAt: new Date().toISOString(),
         source: 'local',
       };
-
-      if (user && user.emailVerified && !localOnlyMode) {
-        try {
-          const savedCloud = await saveCloudTranslationRecord(user.uid, rawSourceText, result);
-          setTranslationHistory((prev) => [savedCloud, ...prev].slice(0, 25));
-          return;
-        } catch (err) {
-          console.error('Falling back to local translation history:', err);
-        }
-      }
-
-      const updatedLocal = saveLocalTranslationHistory(localItem);
-      setTranslationHistory((prev) => {
-        const cloudOnly = prev.filter((item) => item.source === 'cloud');
-        return [...updatedLocal, ...cloudOnly].slice(0, 25);
-      });
+      saveLocalTranslationHistory(localItem);
+      setTranslationHistory((prev) =>
+        [localItem, ...prev.filter((x) => x.id !== localItem.id)].slice(0, 25)
+      );
     },
-    [user, localOnlyMode]
+    [user]
   );
 
-  const persistLocalTranslations = (items: TranslationHistoryItem[]) => {
-    safeStorageSet(
-      'cyberkavach_local_translation_history_v1',
-      JSON.stringify(items.filter((x) => x.source === 'local'))
-    );
-  };
+  const handleDeleteTranslationItem = useCallback(
+    (item: TranslationHistoryItem) => {
+      const result = optimisticallyRemoveById(translationHistory, item.id);
+      if (!result.removed) return;
+      const removedItem = result.removed;
+      const removedIndex = result.index;
+      setTranslationHistory(result.next);
 
-  const handleDeleteTranslationItem = (item: TranslationHistoryItem) => {
-    const { next: initialNext, index } = optimisticallyRemoveById(translationHistory, item.id);
-    const removedIndex = index === -1 ? 0 : index;
-    setTranslationHistory((prev) => optimisticallyRemoveById(prev, item.id).next);
-    if (item.source === 'local') {
-      persistLocalTranslations(initialNext);
-    }
+      if (removedItem.source === 'local') {
+        const remainingLocal = result.next.filter((x) => x.source === 'local');
+        clearLocalTranslationHistory();
+        remainingLocal
+          .slice()
+          .reverse()
+          .forEach((entry) => saveLocalTranslationHistory(entry));
+      }
 
-    const deleteKey = `trn:${item.id}`;
-    const existingTimer = pendingCloudDeletesRef.current.get(deleteKey);
-    if (existingTimer !== undefined) {
-      window.clearTimeout(existingTimer);
-      pendingCloudDeletesRef.current.delete(deleteKey);
-    }
+      let undone = false;
+      showToast('Removed translation from history.', 'info', {
+        label: 'Undo',
+        onAction: () => {
+          undone = true;
+          setTranslationHistory((curr) => restoreRemovedItem(curr, removedItem, removedIndex));
+          if (removedItem.source === 'local') {
+            saveLocalTranslationHistory(removedItem);
+          }
+          setToast(null);
+        },
+      });
 
-    if (item.source === 'cloud' && user) {
-      const uid = user.uid;
-      const timerId = window.setTimeout(() => {
-        pendingCloudDeletesRef.current.delete(deleteKey);
-        void deleteCloudTranslationRecord(uid, item.id).catch((err) => {
-          console.error('Failed to delete cloud translation record:', err);
-          setTranslationHistory((prev) => restoreRemovedItem(prev, item, removedIndex));
-          showToast({
-            message: 'Could not delete cloud translation — restored automatically.',
-            tone: 'error',
+      if (removedItem.source === 'cloud' && user && user.emailVerified) {
+        window.setTimeout(() => {
+          if (undone) return;
+          void deleteCloudTranslationRecord(user.uid, removedItem.id).catch(() => {
+            setTranslationHistory((curr) =>
+              restoreRemovedItem(curr, removedItem, removedIndex)
+            );
+            showToast('Could not remove cloud translation. Restored.', 'error');
           });
-        });
-      }, 4500);
-      pendingCloudDeletesRef.current.set(deleteKey, timerId);
-    }
+        }, 400);
+      }
+    },
+    [translationHistory, user, showToast]
+  );
 
-    showToast({
-      message: 'Translation entry removed.',
-      tone: 'info',
-      actionLabel: 'Undo',
-      onAction: () => {
-        const pending = pendingCloudDeletesRef.current.get(deleteKey);
-        if (pending !== undefined) {
-          window.clearTimeout(pending);
-          pendingCloudDeletesRef.current.delete(deleteKey);
-        }
-        setTranslationHistory((prev) => restoreRemovedItem(prev, item, removedIndex));
-        if (item.source === 'local') {
-          persistLocalTranslations(restoreRemovedItem(initialNext, item, removedIndex));
-        }
-        showToast({ message: 'Translation restored.', tone: 'success' }, 2600);
-      },
-    });
-  };
-
-  const handleClearLocalTranslations = () => {
-    const previousLocal = translationHistory.filter((item) => item.source === 'local');
-    if (previousLocal.length === 0) return;
+  const handleClearLocalTranslations = useCallback(() => {
     clearLocalTranslationHistory();
-    setTranslationHistory((prev) => prev.filter((x) => x.source !== 'local'));
-    showToast({
-      message: `Cleared ${previousLocal.length} local translation ${previousLocal.length === 1 ? 'entry' : 'entries'}.`,
-      tone: 'info',
-      actionLabel: 'Undo',
-      onAction: () => {
-        setTranslationHistory((prev) => {
-          const merged = [...previousLocal, ...prev.filter((x) => x.source === 'cloud')].slice(0, 25);
-          persistLocalTranslations(merged);
-          return merged;
-        });
-        showToast({ message: 'Local translation history restored.', tone: 'success' }, 2600);
-      },
-    });
-  };
+    setTranslationHistory((prev) => prev.filter((item) => item.source !== 'local'));
+    showToast('Cleared local translation history.', 'info');
+  }, [showToast]);
 
-  const handlePrefillCommunityReport = useCallback((prefill: CommunityReportPrefill) => {
-    setReportPrefill(prefill);
-    setActiveModule('community');
-  }, []);
-
-  const handleSendToMessageScanner = useCallback((translatedText: string) => {
-    setMessagePrefill(translatedText);
-    setActiveModule('message');
-  }, []);
-
-  const handleClearMessagePrefill = useCallback(() => setMessagePrefill(null), []);
-  const handleClearUrlPrefill = useCallback(() => setUrlPrefill(null), []);
-  const handleClearQrPrefill = useCallback(() => setQrPrefill(null), []);
-  const handleClearReportPrefill = useCallback(() => setReportPrefill(null), []);
-
-  const handleQuickCheck = useCallback((channel: ScanType, input: string) => {
-    if (channel === 'url') {
-      setUrlPrefill(input);
-      setActiveModule('url');
-      return;
+  const handleDownloadOfflineDemo = useCallback(() => {
+    try {
+      const { filename } = downloadPortableOfflineDemo();
+      showToast(`Downloaded ${filename} for offline use.`, 'success');
+    } catch {
+      showToast('Unable to generate offline demo file in this browser.', 'error');
     }
-    if (channel === 'qr') {
-      setQrPrefill(input);
-      setActiveModule('qr');
-      return;
-    }
-    setMessagePrefill(input);
-    setActiveModule('message');
-  }, []);
+  }, [showToast]);
 
-  const navItems: Array<{ id: ActiveModule; label: string; Icon: React.ElementType }> = [
+  const accountLabel = useMemo(() => {
+    if (!user) return 'Guest (Local Browser)';
+    if (user.isAnonymous) return 'Anonymous Guest';
+    return user.displayName || user.email || 'Signed-in User';
+  }, [user]);
+
+  const navItems: Array<{
+    id: ActiveModule;
+    label: string;
+    Icon: React.ElementType;
+  }> = [
     { id: 'overview', label: copy.navOverview, Icon: LayoutDashboard },
     { id: 'message', label: copy.navMessage, Icon: MessageSquareWarning },
     { id: 'url', label: copy.navUrl, Icon: Globe },
@@ -688,486 +571,204 @@ function CyberkavachApp() {
     { id: 'community', label: copy.navCommunity, Icon: Users },
   ];
 
-  const activeNavLabel =
-    activeModule === 'guide'
-      ? 'How to Use'
-      : navItems.find((n) => n.id === activeModule)?.label ?? copy.navOverview;
-
-  const navigateTo = (module: ActiveModule) => {
-    setActiveModule(module);
-    setMobileMenuOpen(false);
-  };
-
   return (
-    <div className="min-h-screen bg-[#f4f5f3] dark:bg-[#0b0f0e] text-[#111815] dark:text-[#eef4f1] flex flex-col">
-      {/* Skip-to-Main-Content Link for Keyboard & Screen Reader Users */}
-      <a
-        href="#main-content"
-        data-testid="skip-to-content-link"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-lg focus:bg-emerald-700 focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg dark:focus:bg-emerald-400 dark:focus:text-[#061a14] no-print"
-      >
-        Skip to main content
-      </a>
-
-      {/* Screen-Reader Live Route Announcement */}
-      <div role="status" aria-live="polite" className="sr-only">
-        Viewing {activeNavLabel}
-      </div>
-
-      {/* Top Navigation Bar (Strict 3-Zone Contract: Brand — Clean Nav Links — Primary Account Action) */}
-      <header className="no-print sticky top-0 z-40 h-14 lg:h-16 bg-white/95 dark:bg-[#101614]/95 backdrop-blur-sm border-b border-stone-200 dark:border-[#24302c]">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6 lg:gap-8">
-          {/* Zone 1: Single-line Brand Wordmark + Mobile Menu Trigger */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              ref={mobileMenuTriggerRef}
-              type="button"
-              aria-label="Open navigation menu"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ms-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] rounded-lg transition-colors"
-            >
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            </button>
+    <div className="min-h-screen flex flex-col bg-[#f4f5f3] dark:bg-[#0b0f0e] text-[#111815] dark:text-[#eef4f1] transition-colors">
+      {/* Top Workspace Header */}
+      <header className="no-print sticky top-0 z-40 bg-white/95 dark:bg-[#131917]/95 backdrop-blur border-b border-stone-200 dark:border-[#24302c]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          {/* Top Utility Row */}
+          <div className="min-h-16 py-2 flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => navigateTo('overview')}
-              className="inline-flex items-center gap-2.5 text-start group rounded-lg py-1 whitespace-nowrap shrink-0"
+              onClick={() => handleNavigate('overview')}
+              className="flex items-center gap-2 sm:gap-2.5 text-start shrink-0 rounded-lg focus:outline-none"
             >
               <CyberkavachLogo size={26} />
-              <span className="font-display text-[16px] font-bold tracking-tight text-[#111815] dark:text-[#eef4f1] group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors whitespace-nowrap">
-                CYBER<span className="text-emerald-700 dark:text-emerald-400">KAVACH</span>
-              </span>
+              <div>
+                <div className="font-display text-sm sm:text-lg font-bold tracking-tight text-[#111815] dark:text-[#eef4f1] leading-none">
+                  CYBERKAVACH
+                </div>
+                <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hidden sm:block mt-0.5">
+                  {copy.tagline}
+                </div>
+              </div>
             </button>
-          </div>
 
-          {/* Zone 2: Clean Single-Line Text Navigation Links */}
-          <nav
-            aria-label="Primary modules"
-            className="hidden lg:flex items-center gap-1 xl:gap-2 min-w-0"
-          >
-            {navItems.map(({ id, label }) => {
-              const active = activeModule === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => navigateTo(id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`relative px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 rounded-md ${
-                    active
-                      ? 'text-emerald-800 dark:text-emerald-300 font-semibold'
-                      : 'text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:bg-stone-100/80 dark:hover:bg-[#18211e]'
-                  }`}
-                >
-                  <span>{label}</span>
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-3 -bottom-[15px] h-[2px] bg-emerald-700 dark:bg-emerald-400 rounded-full"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Single Primary Account / Sign-in Action */}
-          <div className="flex items-center gap-2 shrink-0">
-            <AccountMenu
-              user={user}
-              authReady={authReady}
-              isAuthenticating={isAuthenticating}
-              localOnlyMode={localOnlyMode}
-              copy={copy}
-              onOpenSignIn={() => openSignInModal('signin')}
-              onSwitchGoogleAccount={() => void switchAccount()}
-              onResendVerification={() => void resendVerification()}
-              onRefreshSession={() => void refreshSession()}
-              onSignOut={() => void signOut()}
-            />
-          </div>
-        </div>
-      </header>
-
-      {/* Non-Sticky Workspace Controls & Accessibility Ribbon */}
-      <div className="no-print border-b border-stone-200/80 dark:border-[#1e2925] bg-[#fafaf8] dark:bg-[#0e1412]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs text-stone-500 dark:text-[#8fa59c] min-w-0">
-            {activeModule === 'guide' ? (
-              <span
-                data-testid="open-how-to-use-btn"
-                aria-current="page"
-                className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap shrink-0"
-              >
-                <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>How to Use</span>
-              </span>
-            ) : (
-              <>
-                <span className="font-medium text-stone-700 dark:text-[#c7d6d0] truncate">
-                  {activeNavLabel}
-                </span>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  data-testid="open-how-to-use-btn"
-                  onClick={() => navigateTo('guide')}
-                  className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400 hover:underline transition-colors whitespace-nowrap shrink-0"
-                >
-                  <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>How to Use</span>
-                </button>
-              </>
-            )}
-            {localOnlyMode && (
-              <>
-                <span aria-hidden="true" className="hidden sm:inline">·</span>
-                <span className="hidden sm:inline font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                  Local-Only Offline Mode
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="hidden md:flex items-center gap-2 shrink-0">
-            <div className="w-52">
-              <label htmlFor="workspace-language-select" className="sr-only">
-                {copy.languageLabel}
-              </label>
-              <LanguagePicker
-                id="workspace-language-select"
-                ariaLabel={copy.languageLabel}
-                testId="sidebar-language-picker"
-                value={language}
-                onChange={(code) => setLanguage(code as SupportedLanguage)}
-                groups={UI_REGION_GROUPS}
-                placement="bottom"
-                align="right"
-                size="sm"
-                popoverWidthClassName="w-72 sm:w-80"
-              />
-            </div>
-
-            <div
-              role="group"
-              aria-label="Quick workspace and accessibility preferences"
-              className="inline-flex items-center gap-1.5"
-            >
-              <button
-                type="button"
-                onClick={() => setLocalOnlyMode((prev) => !prev)}
-                aria-pressed={localOnlyMode}
-                aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
-                title={copy.localOnlyLabel}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                  localOnlyMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:border-stone-300 dark:hover:border-[#32433d]'
-                }`}
-              >
-                <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Offline</span>
-              </button>
+            {/* Right Controls */}
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <div className="w-[104px] sm:w-44 min-w-0">
+                <LanguagePicker
+                  id="header-ui-language"
+                  ariaLabel={copy.languageLabel}
+                  testId="ui-language-picker"
+                  value={preferences.preferredLanguage}
+                  onChange={(code) => {
+                    if (isSupportedUiLanguage(code)) {
+                      updatePreferences((prev) => ({
+                        ...prev,
+                        preferredLanguage: code,
+                      }));
+                    }
+                  }}
+                  groups={UI_REGION_GROUPS}
+                  size="sm"
+                  align="right"
+                  placement="bottom"
+                />
+              </div>
 
               <button
                 type="button"
-                onClick={() => setDarkMode((prev) => !prev)}
-                aria-pressed={darkMode}
-                aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Dark' : 'Light'}`}
-                title={copy.darkThemeLabel}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                  darkMode
-                    ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
-                    : 'bg-white border-stone-200 text-stone-600 hover:text-[#111815] hover:border-stone-300'
-                }`}
+                onClick={() =>
+                  updatePreferences((prev) => ({ ...prev, darkMode: !prev.darkMode }))
+                }
+                aria-pressed={preferences.darkMode}
+                aria-label={copy.darkThemeLabel}
+                title={preferences.darkMode ? 'Switch to Light theme' : 'Switch to Obsidian Dark theme'}
+                data-testid="theme-toggle-btn"
+                className="p-2 rounded-lg border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#1b2421] text-stone-700 dark:text-[#eef4f1] hover:bg-stone-50 dark:hover:bg-[#232f2b] transition-colors shrink-0"
               >
-                {darkMode ? (
-                  <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                {preferences.darkMode ? (
+                  <Sun className="w-4 h-4 text-emerald-400" aria-hidden="true" />
                 ) : (
-                  <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <Moon className="w-4 h-4 text-stone-700" aria-hidden="true" />
                 )}
-                <span>{darkMode ? 'Obsidian' : 'Light'}</span>
               </button>
 
               <button
                 type="button"
-                data-testid="toggle-large-text-btn"
-                onClick={() => setLargeTextMode((prev) => !prev)}
-                aria-pressed={largeTextMode}
-                aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
+                onClick={() =>
+                  updatePreferences((prev) => ({
+                    ...prev,
+                    largeTextMode: !prev.largeTextMode,
+                  }))
+                }
+                aria-pressed={preferences.largeTextMode}
                 title={copy.largeTextLabel}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                  largeTextMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:border-stone-300 dark:hover:border-[#32433d]'
+                data-testid="large-text-toggle-btn"
+                className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  preferences.largeTextMode
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-white dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-50 dark:hover:bg-[#232f2b]'
                 }`}
               >
-                <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span dir="ltr">Text+</span>
+                <TypeIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Text+</span>
               </button>
 
               <button
                 type="button"
-                data-testid="toggle-high-contrast-btn"
                 onClick={() => setHighContrastMode((prev) => !prev)}
                 aria-pressed={highContrastMode}
-                aria-label={`High-Contrast Mode: ${highContrastMode ? 'On' : 'Off'}`}
-                title="High-Contrast Accessibility Mode"
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                title="High Contrast Mode"
+                data-testid="contrast-toggle-btn"
+                className={`hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   highContrastMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:border-stone-300 dark:hover:border-[#32433d]'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-white dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-50 dark:hover:bg-[#232f2b]'
                 }`}
               >
-                <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Contrast</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updatePreferences((prev) => ({
+                    ...prev,
+                    localOnlyMode: !prev.localOnlyMode,
+                  }))
+                }
+                aria-pressed={preferences.localOnlyMode}
+                title={copy.localOnlyLabel}
+                data-testid="local-only-toggle-btn"
+                className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  preferences.localOnlyMode
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-white dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-50 dark:hover:bg-[#232f2b]'
+                }`}
+              >
+                <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Local-Only</span>
+              </button>
+
+              <AccountMenu
+                user={user}
+                authReady={authReady}
+                isAuthenticating={isAuthenticating}
+                localOnlyMode={preferences.localOnlyMode}
+                copy={copy}
+                onOpenSignIn={() => openSignInModal('signin')}
+                onSwitchGoogleAccount={() => void switchAccount()}
+                onResendVerification={() => void resendVerification()}
+                onRefreshSession={() => void refreshSession()}
+                onSignOut={() => void signOut()}
+              />
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className="md:hidden inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
+          {/* Primary Navigation Strip */}
+          <nav
+            aria-label="Primary security modules"
+            className="flex items-center justify-between gap-2 pb-2.5 overflow-x-auto no-scrollbar"
           >
-            <Languages className="w-3.5 h-3.5" aria-hidden="true" />
-            Language &amp; Display
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Navigation & Preferences Drawer */}
-      {mobileMenuOpen && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-[#0b0f0e]/60 backdrop-blur-[2px]"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              window.setTimeout(() => mobileMenuTriggerRef.current?.focus(), 10);
-            }}
-            aria-hidden="true"
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigation menu"
-            className="relative w-80 max-w-[88vw] bg-white dark:bg-[#101614] h-full flex flex-col shadow-2xl border-e border-stone-200 dark:border-[#24302c]"
-          >
-            <div className="h-14 px-5 flex items-center justify-between border-b border-stone-200 dark:border-[#24302c]">
-              <div className="flex items-center gap-2.5">
-                <CyberkavachLogo size={24} />
-                <span className="font-display text-[15px] font-bold tracking-tight text-[#111815] dark:text-[#eef4f1] whitespace-nowrap">
-                  CYBER<span className="text-emerald-700 dark:text-emerald-400">KAVACH</span>
-                </span>
-              </div>
-              <button
-                ref={mobileCloseBtnRef}
-                type="button"
-                aria-label="Close navigation menu"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  window.setTimeout(() => mobileMenuTriggerRef.current?.focus(), 10);
-                }}
-                className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-stone-500 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] rounded-lg"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <nav aria-label="Mobile navigation" className="flex-1 p-4 space-y-1 overflow-y-auto">
+            <div className="flex items-center gap-1">
               {navItems.map(({ id, label, Icon }) => {
                 const active = activeModule === id;
                 return (
                   <button
                     key={id}
                     type="button"
+                    data-testid={`nav-tab-${id}`}
                     aria-current={active ? 'page' : undefined}
-                    onClick={() => navigateTo(id)}
-                    className={`w-full flex items-center gap-3 px-3.5 py-3 min-h-[44px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                    onClick={() => handleNavigate(id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold'
-                        : 'text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-100 dark:hover:bg-[#18211e]'
+                        ? 'bg-emerald-700 dark:bg-emerald-400 text-white dark:text-[#061a14] font-semibold'
+                        : 'text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#1b2421]'
                     }`}
                   >
-                    <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        active ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400 dark:text-[#7f948c]'
-                      }`}
-                      aria-hidden="true"
-                    />
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{label}</span>
                   </button>
                 );
               })}
-              <div className="pt-2 mt-2 border-t border-stone-200 dark:border-[#24302c]">
-                <button
-                  type="button"
-                  aria-current={activeModule === 'guide' ? 'page' : undefined}
-                  onClick={() => navigateTo('guide')}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 min-h-[44px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                    activeModule === 'guide'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold'
-                      : 'text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-100 dark:hover:bg-[#18211e]'
-                  }`}
-                >
-                  <BookOpen
-                    className={`w-4 h-4 shrink-0 ${
-                      activeModule === 'guide'
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-stone-400 dark:text-[#7f948c]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>How to Use</span>
-                </button>
-              </div>
-            </nav>
-
-            <div className="p-4 border-t border-stone-200 dark:border-[#24302c] space-y-3 bg-[#fafaf8] dark:bg-[#0e1412]">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="mobile-language-select"
-                  className="text-xs font-medium text-stone-600 dark:text-[#a6bab2] block"
-                >
-                  {copy.languageLabel}
-                </label>
-                <LanguagePicker
-                  id="mobile-language-select"
-                  ariaLabel={copy.languageLabel}
-                  testId="mobile-language-picker"
-                  value={language}
-                  onChange={(code) => setLanguage(code as SupportedLanguage)}
-                  groups={UI_REGION_GROUPS}
-                  placement="top"
-                  align="left"
-                  size="sm"
-                  popoverWidthClassName="w-64"
-                />
-              </div>
-
-              <div
-                role="group"
-                aria-label="Mobile workspace and accessibility preferences"
-                className="grid grid-cols-2 gap-1.5"
-              >
-                <button
-                  type="button"
-                  onClick={() => setLocalOnlyMode((prev) => !prev)}
-                  aria-pressed={localOnlyMode}
-                  aria-label={`${copy.localOnlyLabel}: ${localOnlyMode ? 'On' : 'Off'}`}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[44px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                    localOnlyMode
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                      : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-700 dark:text-[#eef4f1]'
-                  }`}
-                >
-                  <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Offline</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDarkMode((prev) => !prev)}
-                  aria-pressed={darkMode}
-                  aria-label={`${copy.darkThemeLabel}: ${darkMode ? 'Dark' : 'Light'}`}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[44px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                    darkMode
-                      ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
-                      : 'bg-white border-stone-200 text-stone-700'
-                  }`}
-                >
-                  {darkMode ? (
-                    <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{darkMode ? 'Obsidian' : 'Light'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setLargeTextMode((prev) => !prev)}
-                  aria-pressed={largeTextMode}
-                  aria-label={`${copy.largeTextLabel}: ${largeTextMode ? 'On' : 'Off'}`}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[44px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                    largeTextMode
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                      : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-700 dark:text-[#eef4f1]'
-                  }`}
-                >
-                  <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span dir="ltr">Text+</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setHighContrastMode((prev) => !prev)}
-                  aria-pressed={highContrastMode}
-                  aria-label={`High-Contrast Mode: ${highContrastMode ? 'On' : 'Off'}`}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 min-h-[44px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                    highContrastMode
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                      : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-stone-700 dark:text-[#eef4f1]'
-                  }`}
-                >
-                  <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Contrast</span>
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* Auth / Session Status Banners */}
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
-        {authError && !isSignInModalOpen && (
-          <div
-            role="alert"
-            className="mt-4 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-lg text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2"
-          >
-            <span>{authError}</span>
             <button
               type="button"
-              onClick={clearAuthError}
-              className="text-amber-800 dark:text-amber-200 font-medium hover:underline whitespace-nowrap"
+              data-testid="nav-tab-guide"
+              aria-current={activeModule === 'guide' ? 'page' : undefined}
+              onClick={() => handleNavigate('guide')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                activeModule === 'guide'
+                  ? 'bg-emerald-700 dark:bg-emerald-400 text-white dark:text-[#061a14] font-semibold'
+                  : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+              }`}
             >
-              Dismiss
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>How to Use</span>
             </button>
-          </div>
-        )}
+          </nav>
+        </div>
+      </header>
 
-        {authNotice && !isSignInModalOpen && (
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+        {/* Email verification or auth status banner */}
+        {authNotice && (
           <div
             role="status"
-            className="mt-4 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-lg text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2"
+            className="no-print p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950 dark:text-emerald-100"
           >
             <span>{authNotice}</span>
             <button
               type="button"
               onClick={clearAuthNotice}
-              className="text-emerald-800 dark:text-emerald-200 font-medium hover:underline whitespace-nowrap"
+              className="font-semibold text-emerald-800 dark:text-emerald-300 hover:underline whitespace-nowrap"
             >
               Dismiss
-            </button>
-          </div>
-        )}
-
-        {user && user.isAnonymous && (
-          <div
-            role="status"
-            className="mt-4 p-3 bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-lg text-xs text-stone-700 dark:text-[#c7d6d0] flex flex-wrap items-center justify-between gap-2"
-          >
-            <span>
-              You are browsing as an Anonymous Guest. Sign in with Google or a verified email to enable Private Cloud Sync and Community Watch publishing.
-            </span>
-            <button
-              type="button"
-              onClick={() => openSignInModal('signin')}
-              className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
-            >
-              Change Sign-in Method
             </button>
           </div>
         )}
@@ -1175,198 +776,235 @@ function CyberkavachApp() {
         {user && !user.isAnonymous && !user.emailVerified && (
           <div
             role="status"
-            className="mt-4 p-3 bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-lg text-xs text-stone-700 dark:text-[#c7d6d0] flex flex-wrap items-center justify-between gap-2"
+            className="no-print p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950 dark:text-amber-100"
           >
-            <span>
-              Your email address is not verified yet. Verify your inbox link to enable Cloud Sync and Community Watch reporting.
-            </span>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden="true" />
+              <span>
+                Verify your email address to enable Private Cloud Sync and Community Watch reporting.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void resendVerification()}
-                className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-60 whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#1b2421] border border-amber-300 dark:border-amber-700/70 font-semibold hover:bg-amber-100/60 transition-colors whitespace-nowrap"
               >
-                Resend Verification Email
+                Resend Email
               </button>
               <button
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void refreshSession()}
-                className="font-semibold text-stone-700 dark:text-[#eef4f1] hover:underline disabled:opacity-60 whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition-colors whitespace-nowrap"
               >
                 Refresh Status
-              </button>
-              <button
-                type="button"
-                onClick={() => openSignInModal('signin')}
-                className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
-              >
-                Switch Method
               </button>
             </div>
           </div>
         )}
-      </div>
 
-      {/* Main Content Workspace */}
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 focus:outline-none"
-      >
-        <div key={activeModule} className="animate-fade-in">
-          {activeModule === 'overview' && (
-            <OverviewView
-              copy={copy}
-              scanHistory={scanHistory}
-              communityReports={communityReports}
-              totalRedactions={totalRedactions}
-              accountLabel={user ? user.displayName || 'Signed-in Member' : 'Local Session'}
-              localOnlyMode={localOnlyMode}
-              onToggleLocalOnly={() => setLocalOnlyMode((prev) => !prev)}
-              onNavigate={navigateTo}
-              onQuickCheck={handleQuickCheck}
-              onDeleteHistoryItem={(item) => void handleDeleteHistoryItem(item)}
-              onClearLocalHistory={handleClearLocalHistory}
-            />
-          )}
+        {activeModule === 'overview' && (
+          <OverviewView
+            copy={copy}
+            scanHistory={scanHistory}
+            communityReports={communityReports}
+            totalRedactions={totalRedactions}
+            accountLabel={accountLabel}
+            localOnlyMode={preferences.localOnlyMode}
+            onToggleLocalOnly={() =>
+              updatePreferences((prev) => ({
+                ...prev,
+                localOnlyMode: !prev.localOnlyMode,
+              }))
+            }
+            onNavigate={handleNavigate}
+            onQuickCheck={handleQuickCheck}
+            onDeleteHistoryItem={handleDeleteHistoryItem}
+            onClearLocalHistory={handleClearLocalHistory}
+          />
+        )}
 
-          {activeModule === 'message' && (
-            <MessageScannerView
-              language={language}
-              copy={copy}
-              localOnlyMode={localOnlyMode}
-              prefillText={messagePrefill}
-              onClearPrefill={handleClearMessagePrefill}
-              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-              onSummaryCopied={() =>
-                showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
+        {activeModule === 'message' && (
+          <MessageScannerView
+            language={preferences.preferredLanguage}
+            copy={copy}
+            localOnlyMode={preferences.localOnlyMode}
+            prefillText={quickMessagePrefill}
+            onClearPrefill={() => setQuickMessagePrefill(null)}
+            onScanCompleted={handleScanCompleted}
+            onSummaryCopied={() =>
+              showToast('Safe threat summary copied to clipboard.', 'success')
+            }
+            onPrefillCommunityReport={(prefill) => {
+              setCommunityPrefill(prefill);
+              handleNavigate('community');
+            }}
+          />
+        )}
+
+        {activeModule === 'url' && (
+          <UrlScannerView
+            language={preferences.preferredLanguage}
+            copy={copy}
+            localOnlyMode={preferences.localOnlyMode}
+            prefillUrl={quickUrlPrefill}
+            onClearPrefill={() => setQuickUrlPrefill(null)}
+            onScanCompleted={handleScanCompleted}
+            onSummaryCopied={() =>
+              showToast('Safe link report summary copied to clipboard.', 'success')
+            }
+            onPrefillCommunityReport={(prefill) => {
+              setCommunityPrefill(prefill);
+              handleNavigate('community');
+            }}
+          />
+        )}
+
+        {activeModule === 'qr' && (
+          <QrScannerView
+            language={preferences.preferredLanguage}
+            copy={copy}
+            localOnlyMode={preferences.localOnlyMode}
+            prefillPayload={quickQrPrefill}
+            onClearPrefill={() => setQuickQrPrefill(null)}
+            onScanCompleted={handleScanCompleted}
+            onSummaryCopied={() =>
+              showToast('Safe QR inspection summary copied to clipboard.', 'success')
+            }
+            onPrefillCommunityReport={(prefill) => {
+              setCommunityPrefill(prefill);
+              handleNavigate('community');
+            }}
+          />
+        )}
+
+        {activeModule === 'translate' && (
+          <TranslatorView
+            language={preferences.preferredLanguage}
+            copy={copy}
+            localOnlyMode={preferences.localOnlyMode}
+            defaultTargetLanguage={preferences.defaultTranslationTarget}
+            onDefaultTargetLanguageChange={(lang: TranslationLanguageCode) =>
+              updatePreferences((prev) => ({
+                ...prev,
+                defaultTranslationTarget: lang,
+              }))
+            }
+            translationHistory={translationHistory}
+            onTranslationCompleted={handleTranslationCompleted}
+            onDeleteTranslationItem={handleDeleteTranslationItem}
+            onClearLocalTranslations={handleClearLocalTranslations}
+            onDisableLocalOnly={() =>
+              updatePreferences((prev) => ({ ...prev, localOnlyMode: false }))
+            }
+            onSendToMessageScanner={(text) => handleQuickCheck('message', text)}
+          />
+        )}
+
+        {activeModule === 'community' && (
+          <CommunityWatchView
+            user={user}
+            copy={copy}
+            reports={communityReports}
+            isLoadingReports={isLoadingReports}
+            prefill={communityPrefill}
+            onClearPrefill={() => setCommunityPrefill(null)}
+            onReportSubmitted={(created) =>
+              setCommunityReports((prev) => [created, ...prev])
+            }
+            onReportUpdated={(reportId, patch) =>
+              setCommunityReports((prev) =>
+                prev.map((item) => (item.id === reportId ? { ...item, ...patch } : item))
+              )
+            }
+            onInspectIndicator={(indicator) => {
+              if (/^(upi|paytmmp|phonepe|gpay):\/\//i.test(indicator)) {
+                handleQuickCheck('qr', indicator);
+              } else if (/^https?:\/\//i.test(indicator)) {
+                handleQuickCheck('url', indicator);
+              } else {
+                handleQuickCheck('message', indicator);
               }
-              onPrefillCommunityReport={handlePrefillCommunityReport}
-            />
-          )}
+            }}
+            onNotify={(message, tone) => showToast(message, tone)}
+            onSignIn={() => openSignInModal('signin')}
+            isAuthenticating={isAuthenticating}
+          />
+        )}
 
-          {activeModule === 'url' && (
-            <UrlScannerView
-              language={language}
-              copy={copy}
-              localOnlyMode={localOnlyMode}
-              prefillUrl={urlPrefill}
-              onClearPrefill={handleClearUrlPrefill}
-              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-              onSummaryCopied={() =>
-                showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
-              }
-              onPrefillCommunityReport={handlePrefillCommunityReport}
-            />
-          )}
-
-          {activeModule === 'qr' && (
-            <QrScannerView
-              language={language}
-              copy={copy}
-              localOnlyMode={localOnlyMode}
-              prefillPayload={qrPrefill}
-              onClearPrefill={handleClearQrPrefill}
-              onScanCompleted={(rep, raw) => void handleScanCompleted(rep, raw)}
-              onSummaryCopied={() =>
-                showToast({ message: 'Safe warning summary copied to clipboard.', tone: 'success' }, 2600)
-              }
-              onPrefillCommunityReport={handlePrefillCommunityReport}
-            />
-          )}
-
-          {activeModule === 'translate' && (
-            <TranslatorView
-              language={language}
-              copy={copy}
-              localOnlyMode={localOnlyMode}
-              defaultTargetLanguage={defaultTranslationTarget}
-              onDefaultTargetLanguageChange={setDefaultTranslationTarget}
-              translationHistory={translationHistory}
-              onTranslationCompleted={(raw, res) => void handleTranslationCompleted(raw, res)}
-              onDeleteTranslationItem={(item) => handleDeleteTranslationItem(item)}
-              onClearLocalTranslations={handleClearLocalTranslations}
-              onDisableLocalOnly={() => setLocalOnlyMode(false)}
-              onSendToMessageScanner={handleSendToMessageScanner}
-            />
-          )}
-
-          {activeModule === 'community' && (
-            <CommunityWatchView
-              user={user}
-              copy={copy}
-              reports={communityReports}
-              isLoadingReports={isLoadingReports}
-              prefill={reportPrefill}
-              onClearPrefill={handleClearReportPrefill}
-              onReportSubmitted={(created) =>
-                setCommunityReports((prev) => [created, ...prev])
-              }
-              onReportUpdated={(reportId, patch) =>
-                setCommunityReports((prev) =>
-                  prev.map((r) => (r.id === reportId ? { ...r, ...patch } : r))
-                )
-              }
-              onInspectIndicator={(rawIndicator) => {
-                const detected = detectQuickCheckTarget(rawIndicator);
-                handleQuickCheck(detected.channel, detected.normalized);
-              }}
-              onNotify={(message, tone) => showToast({ message, tone: tone ?? 'success' }, 3200)}
-              onSignIn={() => openSignInModal('signin')}
-              isAuthenticating={isAuthenticating}
-            />
-          )}
-          {activeModule === 'guide' && (
-            <HowToUseView
-              localOnlyMode={localOnlyMode}
-              darkMode={darkMode}
-              largeTextMode={largeTextMode}
-              highContrastMode={highContrastMode}
-              onToggleLocalOnly={() => setLocalOnlyMode((prev) => !prev)}
-              onToggleDarkMode={() => setDarkMode((prev) => !prev)}
-              onToggleLargeText={() => setLargeTextMode((prev) => !prev)}
-              onToggleHighContrast={() => setHighContrastMode((prev) => !prev)}
-              onNavigate={navigateTo}
-              onQuickCheck={handleQuickCheck}
-              onDownloadOfflineDemo={handleDownloadOfflineDemo}
-            />
-          )}
-        </div>
+        {activeModule === 'guide' && (
+          <HowToUseView
+            localOnlyMode={preferences.localOnlyMode}
+            darkMode={preferences.darkMode}
+            largeTextMode={preferences.largeTextMode}
+            highContrastMode={highContrastMode}
+            onToggleLocalOnly={() =>
+              updatePreferences((prev) => ({
+                ...prev,
+                localOnlyMode: !prev.localOnlyMode,
+              }))
+            }
+            onToggleDarkMode={() =>
+              updatePreferences((prev) => ({
+                ...prev,
+                darkMode: !prev.darkMode,
+              }))
+            }
+            onToggleLargeText={() =>
+              updatePreferences((prev) => ({
+                ...prev,
+                largeTextMode: !prev.largeTextMode,
+              }))
+            }
+            onToggleHighContrast={() => setHighContrastMode((prev) => !prev)}
+            onNavigate={handleNavigate}
+            onQuickCheck={handleQuickCheck}
+            onDownloadOfflineDemo={handleDownloadOfflineDemo}
+          />
+        )}
       </main>
 
-      <footer className="no-print border-t border-stone-200 dark:border-[#24302c] bg-white dark:bg-[#101614] px-4 sm:px-6 lg:px-8 py-4">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-stone-500 dark:text-[#8fa59c]">
-          <span>CYBERKAVACH — {copy.tagline}</span>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{copy.privacyBadgeText}</span>
-            <span aria-hidden="true" className="hidden sm:inline">·</span>
+      {/* Workspace Footer */}
+      <footer className="no-print border-t border-stone-200 dark:border-[#24302c] bg-white dark:bg-[#131917] mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-stone-500 dark:text-[#96aaa2]">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-[#111815] dark:text-[#eef4f1] font-semibold">
+              <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>CYBERKAVACH · Privacy-First Fraud Prevention</span>
+            </div>
+            <p>
+              Risk scores provide guidance, not a guarantee. Report cyber fraud in India at{' '}
+              <strong className="text-stone-700 dark:text-[#c7d6d0]">cybercrime.gov.in</strong> or dial{' '}
+              <strong className="text-stone-700 dark:text-[#c7d6d0]">1930</strong>.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => navigateTo('guide')}
-              className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
+              onClick={() => handleNavigate('guide')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#111815] dark:text-[#eef4f1] bg-[#f4f5f3] dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-200/70 dark:hover:bg-[#232f2b] rounded-lg transition-colors whitespace-nowrap"
             >
+              <HelpCircle className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
               How to Use
             </button>
-            <span aria-hidden="true" className="hidden sm:inline">·</span>
             <button
               type="button"
-              data-testid="download-offline-demo-btn"
+              data-testid="footer-download-offline-demo-btn"
               onClick={handleDownloadOfflineDemo}
-              className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-lg transition-colors whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
               Download Portable Offline Demo (.html)
             </button>
           </div>
         </div>
       </footer>
 
-      <div className="no-print">
-        <ToastBanner toast={toast} onDismiss={dismissToast} />
-      </div>
       <SignInModal />
+      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }
@@ -1375,7 +1013,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <CyberkavachApp />
+        <CyberkavachWorkspace />
       </AuthProvider>
     </ErrorBoundary>
   );

@@ -1,8 +1,8 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
-import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
+import { createServer as createViteServer } from 'vite';
 import {
   analyzeMessageHeuristics,
   analyzeQrPayload,
@@ -16,32 +16,22 @@ import {
   getLanguagePromptName,
   getTranslationLanguageOption,
   isSupportedTranslationLanguage,
-  isSupportedUiLanguage,
   validateTranslationText,
 } from './src/utils/translationHelpers.ts';
-import {
-  classifyGeminiError,
-  extractJsonFromModelText,
-} from './src/utils/geminiHelpers.ts';
+import { classifyGeminiError, extractJsonFromModelText } from './src/utils/geminiHelpers.ts';
 import {
   buildPortableOfflineDemoHtml,
   OFFLINE_DEMO_FILENAME,
 } from './src/utils/offlineDemo.ts';
 
-dotenv.config();
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const PORT = Number(process.env.PORT) || 3000;
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-4-hydrogen';
 
-// Short cooldown so repeated requests skip a quota-exhausted primary model immediately
-let primaryModelCooldownUntil = 0;
-
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY_MISSING');
   }
   return new GoogleGenAI({
     apiKey,
@@ -53,648 +43,482 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
-async function generateGeminiJson(params: {
+async function runSingleInteraction(params: {
   ai: GoogleGenAI;
-  prompt: string;
+  model: string;
   systemInstruction: string;
-  responseSchema: Record<string, unknown>;
-}): Promise<string> {
-  const { ai, prompt, systemInstruction, responseSchema } = params;
+  prompt: string;
+  schema: Record<string, unknown>;
+  timeoutMs: number;
+}): Promise<Record<string, unknown>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs);
 
-  const callModelWithTimeout = async (
-    model: 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite',
-    timeoutMs: number
-  ) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      return await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          abortSignal: controller.signal,
-          systemInstruction,
-          thinkingConfig: {
-            thinkingLevel:
-              model === 'gemini-4-hydrogen' ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL,
-          },
-          responseMimeType: 'application/json',
-          responseSchema,
+  try {
+    const interaction = await params.ai.interactions.create(
+      {
+        model: params.model,
+        system_instruction: params.systemInstruction,
+        input: params.prompt,
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: params.schema,
         },
-      });
-    } finally {
-      clearTimeout(timer);
+      },
+      {
+        signal: controller.signal,
+        maxRetries: 0,
+      }
+    );
+
+    const rawText = interaction.output_text?.trim() ?? '';
+    if (!rawText) {
+      throw new Error('Empty response returned by AI model');
     }
+
+    const extracted = extractJsonFromModelText(rawText);
+    const parsed = JSON.parse(extracted) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid JSON returned by AI model');
+    }
+    return parsed as Record<string, unknown>;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runGeminiJsonInteraction(params: {
+  systemInstruction: string;
+  prompt: string;
+  schema: Record<string, unknown>;
+}): Promise<Record<string, unknown>> {
+  const ai = getGeminiClient();
+
+  try {
+    return await runSingleInteraction({
+      ai,
+      model: PRIMARY_MODEL,
+      systemInstruction: params.systemInstruction,
+      prompt: params.prompt,
+      schema: params.schema,
+      timeoutMs: 9000,
+    });
+  } catch (primaryErr) {
+    const classified = classifyGeminiError(primaryErr);
+    if (!classified.shouldFailover) {
+      throw primaryErr;
+    }
+
+    return await runSingleInteraction({
+      ai,
+      model: FALLBACK_MODEL,
+      systemInstruction: params.systemInstruction,
+      prompt: params.prompt,
+      schema: params.schema,
+      timeoutMs: 5000,
+    });
+  }
+}
+
+function mapGeminiHttpError(error: unknown): { status: number; message: string } {
+  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+  if (rawMessage === 'GEMINI_API_KEY_MISSING') {
+    return {
+      status: 503,
+      message: 'AI explanation service is not configured yet (missing GEMINI_API_KEY). Local rule-based protection remains active.',
+    };
+  }
+  const classified = classifyGeminiError(error);
+  if (classified.isQuotaExhausted || classified.isRateLimited) {
+    return {
+      status: 429,
+      message: 'AI analysis is temporarily rate-limited due to high demand. Showing rule-based structural protection.',
+    };
+  }
+  if (classified.isTransient) {
+    return {
+      status: 503,
+      message: 'AI explanation service timed out or is temporarily unavailable. Local rule-based protection remains active.',
+    };
+  }
+  return {
+    status: 502,
+    message: 'Unable to complete AI explanation right now. Showing local rule-based structural analysis.',
   };
-
-  const now = Date.now();
-  const attemptOrder: Array<'gemini-4-hydrogen' | 'gemini-3.5-flash-lite'> =
-    now < primaryModelCooldownUntil
-      ? ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite']
-      : ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite'];
-
-  let lastError: unknown = null;
-
-  for (let i = 0; i < attemptOrder.length; i += 1) {
-    const model = attemptOrder[i];
-    try {
-      const aiResponse = await callModelWithTimeout(model, 15000);
-      const cleaned = extractJsonFromModelText(aiResponse.text ?? '');
-      if (!cleaned) {
-        throw new Error('Empty response returned by AI model');
-      }
-      // Validate JSON before returning so malformed output triggers failover/retry
-      try {
-        const parsed = JSON.parse(cleaned);
-        if (!parsed || typeof parsed !== 'object') {
-          throw new Error('Invalid JSON structure returned by AI model');
-        }
-      } catch {
-        throw new Error('Invalid JSON returned by AI model');
-      }
-      return cleaned;
-    } catch (err: unknown) {
-      lastError = err;
-      const classification = classifyGeminiError(err);
-
-      if (model === 'gemini-4-hydrogen' && classification.isQuotaExhausted) {
-        // Avoid hitting an exhausted free-tier daily quota repeatedly for 15 minutes
-        primaryModelCooldownUntil = Date.now() + 15 * 60 * 1000;
-      }
-
-      const hasNextAttempt = i < attemptOrder.length - 1;
-      if (!classification.shouldFailover || !hasNextAttempt) {
-        throw err;
-      }
-
-      const backoffMs = i === 0 ? 500 : 1000;
-      await new Promise((resolve) => setTimeout(resolve, backoffMs));
-    }
-  }
-
-  throw lastError ?? new Error('AI service unavailable');
 }
 
-function mapGeminiErrorMessage(error: unknown, fallbackLabel: string): string {
-  const rawMessage = error instanceof Error ? error.message : '';
-  if (rawMessage.includes('503') || rawMessage.includes('UNAVAILABLE') || rawMessage.includes('high demand')) {
-    return `${fallbackLabel} is experiencing temporary high demand. Please retry in a moment.`;
-  }
-  if (rawMessage.includes('429') || rawMessage.includes('RESOURCE_EXHAUSTED')) {
-    return `${fallbackLabel} quota limit was reached. Please retry shortly or select a billing-enabled key in Settings > Secrets.`;
-  }
-  if (rawMessage.includes('API_KEY_INVALID') || rawMessage.includes('PERMISSION_DENIED')) {
-    return 'AI service authorization failed. Please verify the API key configuration in Settings > Secrets.';
-  }
-  return `${fallbackLabel} is temporarily unavailable. Please try again.`;
-}
+const ANALYSIS_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    scamType: { type: 'string' },
+    riskScore: { type: 'integer' },
+    verdictHeadline: { type: 'string' },
+    summary: { type: 'string' },
+    confidence: { type: 'string', enum: ['High', 'Medium', 'Low'] },
+    redFlags: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          explanation: { type: 'string' },
+          severity: { type: 'string', enum: ['info', 'low', 'medium', 'high', 'critical'] },
+        },
+        required: ['title', 'explanation', 'severity'],
+      },
+    },
+    recommendedActions: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+  },
+  required: [
+    'scamType',
+    'riskScore',
+    'verdictHeadline',
+    'summary',
+    'confidence',
+    'redFlags',
+    'recommendedActions',
+  ],
+};
 
-async function createServer() {
+const TEXT_TRANSLATION_SCHEMA = {
+  type: 'object',
+  properties: {
+    detectedLanguage: { type: 'string' },
+    translatedText: { type: 'string' },
+    safetyToneNote: { type: 'string' },
+  },
+  required: ['detectedLanguage', 'translatedText', 'safetyToneNote'],
+};
+
+const REPORT_TRANSLATION_SCHEMA = {
+  type: 'object',
+  properties: {
+    scamType: { type: 'string' },
+    verdictHeadline: { type: 'string' },
+    summary: { type: 'string' },
+    redFlags: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          explanation: { type: 'string' },
+          severity: { type: 'string' },
+        },
+        required: ['title', 'explanation', 'severity'],
+      },
+    },
+    recommendedActions: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+  },
+  required: ['scamType', 'verdictHeadline', 'summary', 'redFlags', 'recommendedActions'],
+};
+
+async function startServer() {
   const app = express();
-  app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
 
-  // Return clean JSON errors instead of Express HTML stack traces on malformed JSON bodies
-  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (err && typeof err === 'object' && 'type' in err) {
-      const errType = (err as { type?: string }).type;
-      if (errType === 'entity.parse.failed') {
-        res.status(400).json({ error: 'Invalid JSON payload in request body.' });
-        return;
-      }
-      if (errType === 'entity.too.large') {
-        res.status(413).json({ error: 'Request payload is too large (maximum 1 MB).' });
-        return;
-      }
-    }
-    if (err instanceof SyntaxError && req.path.startsWith('/api')) {
-      res.status(400).json({ error: 'Invalid JSON payload in request body.' });
-      return;
-    }
-    next(err);
-  });
-
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', service: 'CYBERKAVACH' });
   });
 
   app.get('/api/offline-demo', (_req, res) => {
     const html = buildPortableOfflineDemoHtml();
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${OFFLINE_DEMO_FILENAME}"`
-    );
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${OFFLINE_DEMO_FILENAME}"`);
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).send(html);
-  });
-
-  app.get('/assets/aistudio/CYBERKAVACH_Demo_d369f9f6.html', (req, res) => {
-    const html = buildPortableOfflineDemoHtml();
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    if (req.query.download === '1') {
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${OFFLINE_DEMO_FILENAME}"`
-      );
-    }
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.status(200).send(html);
+    res.send(html);
   });
 
   app.post('/api/analyze', async (req, res) => {
+    const body = (req.body ?? {}) as {
+      scanType?: unknown;
+      content?: unknown;
+      language?: unknown;
+      redactPii?: unknown;
+    };
+
+    const scanType = body.scanType;
+    if (scanType !== 'message' && scanType !== 'url' && scanType !== 'qr') {
+      res.status(400).json({ error: 'Invalid scanType. Expected message, url, or qr.' });
+      return;
+    }
+
+    if (typeof body.content !== 'string' || body.content.trim().length < 3) {
+      res.status(400).json({ error: 'Please provide at least 3 characters of content to analyze.' });
+      return;
+    }
+
+    const trimmed = body.content.trim().slice(0, 6000);
+    const language = typeof body.language === 'string' && body.language.trim() ? body.language.trim() : 'en';
+    const redactPii = body.redactPii !== false;
+
+    const redaction = redactPii
+      ? redactSensitiveInfo(trimmed)
+      : { redactedText: trimmed, redactionCount: 0, detectedTypes: [] };
+
+    const urlHeuristic = scanType === 'url' ? analyzeUrlHeuristics(trimmed) : undefined;
+    const msgHeuristic = scanType === 'message' ? analyzeMessageHeuristics(trimmed) : undefined;
+    const qrHeuristic = scanType === 'qr' ? analyzeQrPayload(trimmed) : undefined;
+
+    const heuristicScore =
+      urlHeuristic?.riskScore ?? msgHeuristic?.riskScore ?? qrHeuristic?.riskScore ?? 0;
+    const heuristicSignals =
+      urlHeuristic?.signals ?? msgHeuristic?.signals ?? qrHeuristic?.signals ?? [];
+
+    const languageName = getLanguagePromptName(language);
+
+    const systemInstruction = `You are CYBERKAVACH, a calm, trustworthy, privacy-first digital security analyst.
+Analyze the submitted ${scanType} text or payload strictly from its text and structural signals (never assume you visited any URL).
+Respond ONLY in valid JSON matching the schema.
+Write all human-readable strings (scamType, verdictHeadline, summary, redFlags[].title, redFlags[].explanation, recommendedActions[]) in clear, plain-language ${languageName} suitable for everyday users and seniors.
+Never guarantee absolute safety even for low-risk items; frame scores as risk indicators and remind users to verify independently when financial or sensitive actions are requested.
+Preserve any [REDACTED_*] tokens verbatim if referenced.`;
+
+    const prompt = JSON.stringify({
+      scanType,
+      targetLanguage: languageName,
+      redactedContent: redaction.redactedText,
+      heuristicScore,
+      heuristicSignals: heuristicSignals.map((s) => ({
+        title: s.title,
+        detail: s.detail,
+        severity: s.severity,
+        weight: s.weight,
+      })),
+      urlStructure: urlHeuristic
+        ? {
+            protocol: urlHeuristic.protocol,
+            hostname: urlHeuristic.hostname,
+            tld: urlHeuristic.tld,
+            isTrustedDomain: urlHeuristic.isTrustedDomain,
+          }
+        : undefined,
+      upiStructure: qrHeuristic?.upiDetails,
+    });
+
     try {
-      const { scanType, content, language = 'en', redactPii = true } = req.body as {
-        scanType?: ScanType;
-        content?: string;
-        language?: string;
-        redactPii?: boolean;
-      };
-
-      if (!scanType || !['message', 'url', 'qr'].includes(scanType)) {
-        res.status(400).json({ error: 'Invalid scanType. Must be message, url, or qr.' });
-        return;
-      }
-
-      if (typeof content !== 'string' || content.trim().length < 3) {
-        res.status(400).json({ error: 'Please provide content to inspect (at least 3 characters).' });
-        return;
-      }
-
-      const trimmedContent = content.trim().slice(0, 4000);
-      const redaction = redactPii
-        ? redactSensitiveInfo(trimmedContent)
-        : { redactedText: trimmedContent, redactionCount: 0, detectedTypes: [] as string[] };
-      const sanitizedContent = redaction.redactedText;
-
-      // 1. Run deterministic heuristic & structural inspection first
-      const urlHeuristic = scanType === 'url' ? analyzeUrlHeuristics(trimmedContent) : undefined;
-      const msgHeuristic = scanType === 'message' ? analyzeMessageHeuristics(trimmedContent) : undefined;
-      const qrHeuristic = scanType === 'qr' ? analyzeQrPayload(trimmedContent) : undefined;
-
-      const heuristicScore =
-        urlHeuristic?.riskScore ?? msgHeuristic?.riskScore ?? qrHeuristic?.riskScore ?? 0;
-      const heuristicSignals =
-        urlHeuristic?.signals ?? msgHeuristic?.signals ?? qrHeuristic?.signals ?? [];
-
-      const safeUiLanguage =
-        typeof language === 'string' && isSupportedUiLanguage(language) ? language : 'en';
-      const targetLanguage = getLanguagePromptName(safeUiLanguage);
-
-      // 2. Call Gemini 4 Hydrogen for Explainable AI & Multilingual Safety Guidance
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error:
-            'AI explanation service is unavailable because GEMINI_API_KEY is not configured. Showing local rule-based structural analysis only.',
-          heuristicFallback: {
-            scanType,
-            riskScore: heuristicScore,
-            riskLevel: classifyRiskLevel(heuristicScore),
-            heuristicSignals,
-            urlHeuristic,
-            msgHeuristic,
-            qrHeuristic,
-            redaction,
-          },
-        });
-        return;
-      }
-
-      const systemInstruction = `You are CYBERKAVACH, a calm, trustworthy, privacy-first cybersecurity analyst built to protect everyday people, students, and elderly citizens from digital financial fraud, phishing links, fake SMS/WhatsApp/email scams, and fraudulent UPI/QR codes.
-Write ALL user-facing text fields strictly in ${targetLanguage}.
-Use clear, plain, jargon-free language that a non-technical or elderly person can understand immediately.
-Never exaggerate safe content as dangerous, and never downplay phishing, fake KYC, fake refund QR codes (upi://pay), or OTP requests.
-Remember: scanning a UPI payment QR code (upi://pay) ALWAYS sends money out of the user's account; it can NEVER be used to receive a refund or prize.`;
-
-      const prompt = `Analyze the following ${scanType.toUpperCase()} submission for fraud, phishing, or social engineering risk.
-
-Submitted content (PII redacted where applicable):
-"""
-${sanitizedContent}
-"""
-
-Local rule-based inspection signals already detected (heuristic risk score: ${heuristicScore}/100):
-${JSON.stringify(heuristicSignals.map((s) => ({ title: s.title, detail: s.detail, severity: s.severity })), null, 2)}
-
-${qrHeuristic?.upiDetails ? `Parsed UPI QR fields: ${JSON.stringify(qrHeuristic.upiDetails)}` : ''}
-${urlHeuristic ? `Parsed URL metadata: hostname=${urlHeuristic.hostname}, protocol=${urlHeuristic.protocol}, trusted=${urlHeuristic.isTrustedDomain}` : ''}
-
-Respond in valid JSON strictly matching the schema. All explanations, redFlags, scamType, verdictHeadline, summary, and recommendedActions MUST be written in ${targetLanguage}.`;
-
-      const responseSchema = {
-        type: Type.OBJECT,
-        properties: {
-          aiRiskScore: {
-            type: Type.INTEGER,
-            description: 'Fraud/phishing risk score from 0 (completely safe) to 100 (confirmed scam/critical threat).',
-          },
-          scamType: {
-            type: Type.STRING,
-            description: 'Short category label in the target language (e.g. "Phishing Link", "Fake KYC Scam", "UPI Refund Fraud", "Safe Official Link").',
-          },
-          verdictHeadline: {
-            type: Type.STRING,
-            description: 'Clear, direct 4-10 word warning or reassurance headline in the target language.',
-          },
-          summary: {
-            type: Type.STRING,
-            description: '2-3 plain-language sentences in the target language explaining why this was flagged or cleared.',
-          },
-          confidence: {
-            type: Type.STRING,
-            description: 'Must be one of: High, Medium, Low',
-          },
-          redFlags: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                explanation: { type: Type.STRING },
-                severity: {
-                  type: Type.STRING,
-                  description: 'One of: info, low, medium, high, critical',
-                },
-              },
-              required: ['title', 'explanation', 'severity'],
-            },
-            description: '2 to 4 specific explainable AI reasons supporting the verdict in the target language.',
-          },
-          recommendedActions: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: '3 to 4 concrete, actionable steps the user should take next, in the target language.',
-          },
-        },
-        required: [
-          'aiRiskScore',
-          'scamType',
-          'verdictHeadline',
-          'summary',
-          'confidence',
-          'redFlags',
-          'recommendedActions',
-        ],
-      };
-
-      const rawText = await generateGeminiJson({
-        ai,
-        prompt,
+      const aiData = await runGeminiJsonInteraction({
         systemInstruction,
-        responseSchema,
+        prompt,
+        schema: ANALYSIS_RESPONSE_SCHEMA,
       });
 
-      const parsedAi = JSON.parse(rawText) as {
-        aiRiskScore?: unknown;
-        scamType?: unknown;
-        verdictHeadline?: unknown;
-        summary?: unknown;
-        confidence?: unknown;
-        redFlags?: unknown;
-        recommendedActions?: unknown;
-      };
+      const rawAiScore =
+        typeof aiData.riskScore === 'number' && Number.isFinite(aiData.riskScore)
+          ? Math.max(0, Math.min(100, Math.round(aiData.riskScore)))
+          : heuristicScore;
 
-      const rawAiScore = Number(parsedAi.aiRiskScore);
-      const safeAiScore = Number.isFinite(rawAiScore)
-        ? Math.max(0, Math.min(100, Math.round(rawAiScore)))
-        : heuristicScore;
-      const finalScore = mergeAiAndHeuristicScores(heuristicScore, safeAiScore);
-      const riskLevel = classifyRiskLevel(finalScore);
+      const combinedScore = mergeAiAndHeuristicScores(heuristicScore, rawAiScore);
+      const confidence =
+        aiData.confidence === 'High' || aiData.confidence === 'Medium' || aiData.confidence === 'Low'
+          ? aiData.confidence
+          : heuristicSignals.length >= 2
+            ? 'High'
+            : 'Medium';
 
-      const allowedSeverities = new Set(['info', 'low', 'medium', 'high', 'critical']);
-      const safeRedFlags = Array.isArray(parsedAi.redFlags)
-        ? parsedAi.redFlags
-            .filter(
-              (f): f is { title: string; explanation?: unknown; severity?: unknown } =>
-                Boolean(f && typeof f === 'object' && typeof (f as { title?: unknown }).title === 'string')
-            )
-            .map((f) => {
-              const rawSeverity = typeof f.severity === 'string' ? f.severity.trim().toLowerCase() : 'medium';
-              return {
-                title: f.title.trim(),
-                explanation: typeof f.explanation === 'string' ? f.explanation.trim() : '',
-                severity: allowedSeverities.has(rawSeverity) ? rawSeverity : 'medium',
-              };
-            })
-            .filter((f) => f.title.length > 0)
-            .slice(0, 5)
-        : [];
+      const redFlags = Array.isArray(aiData.redFlags)
+        ? aiData.redFlags
+            .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+            .map((item) => ({
+              title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'Risk Signal',
+              explanation:
+                typeof item.explanation === 'string' && item.explanation.trim()
+                  ? item.explanation.trim()
+                  : '',
+              severity: typeof item.severity === 'string' ? item.severity : 'medium',
+            }))
+        : heuristicSignals.map((s) => ({
+            title: s.title,
+            explanation: s.detail,
+            severity: s.severity,
+          }));
 
-      const safeActions = Array.isArray(parsedAi.recommendedActions)
-        ? parsedAi.recommendedActions
-            .filter((step): step is string => typeof step === 'string' && step.trim().length > 0)
-            .map((step) => step.trim())
-            .slice(0, 5)
-        : [];
+      const recommendedActions = Array.isArray(aiData.recommendedActions)
+        ? aiData.recommendedActions.filter(
+            (s): s is string => typeof s === 'string' && s.trim().length > 0
+          )
+        : [
+            'Do not click unverified links or enter OTP/UPI PIN codes.',
+            'Verify through the official app or helpline number printed on your card.',
+          ];
 
       res.json({
-        scanType,
-        language: safeUiLanguage,
-        riskScore: finalScore,
+        scanType: scanType as ScanType,
+        language,
+        riskScore: combinedScore,
         heuristicScore,
-        aiRiskScore: safeAiScore,
-        riskLevel,
+        aiRiskScore: rawAiScore,
+        riskLevel: classifyRiskLevel(combinedScore),
         scamType:
-          typeof parsedAi.scamType === 'string' && parsedAi.scamType.trim()
-            ? parsedAi.scamType.trim()
-            : 'Threat Inspection',
+          typeof aiData.scamType === 'string' && aiData.scamType.trim()
+            ? aiData.scamType.trim()
+            : msgHeuristic?.detectedCategory ?? 'Security Inspection',
         verdictHeadline:
-          typeof parsedAi.verdictHeadline === 'string' && parsedAi.verdictHeadline.trim()
-            ? parsedAi.verdictHeadline.trim()
-            : 'Inspection Completed',
+          typeof aiData.verdictHeadline === 'string' && aiData.verdictHeadline.trim()
+            ? aiData.verdictHeadline.trim()
+            : 'Security Assessment Complete',
         summary:
-          typeof parsedAi.summary === 'string' && parsedAi.summary.trim()
-            ? parsedAi.summary.trim()
-            : 'Review the detected signals and recommended steps below before taking action.',
-        confidence:
-          typeof parsedAi.confidence === 'string' && ['High', 'Medium', 'Low'].includes(parsedAi.confidence)
-            ? parsedAi.confidence
-            : 'High',
-        redFlags: safeRedFlags,
-        recommendedActions: safeActions,
+          typeof aiData.summary === 'string' && aiData.summary.trim()
+            ? aiData.summary.trim()
+            : 'Review the flagged indicators and recommended actions below before proceeding.',
+        confidence,
+        redFlags,
+        recommendedActions,
         heuristicSignals,
         urlHeuristic,
         msgHeuristic,
         qrHeuristic,
         redaction,
         analyzedAt: new Date().toISOString(),
+        analysisMode: 'ai_hybrid',
       });
-    } catch (error: unknown) {
-      console.error('AI analysis request failed');
-      res.status(502).json({
-        error: mapGeminiErrorMessage(error, 'AI threat explanation'),
-      });
+    } catch (err) {
+      const mapped = mapGeminiHttpError(err);
+      res.status(mapped.status).json({ error: mapped.message });
     }
   });
 
   app.post('/api/translate', async (req, res) => {
-    try {
-      const {
-        mode = 'text',
-        targetLanguage,
-        sourceLanguage = 'auto',
-        content,
-        redactPii = true,
-        report,
-      } = req.body as {
-        mode?: 'text' | 'report';
-        targetLanguage?: string;
-        sourceLanguage?: string;
-        content?: string;
-        redactPii?: boolean;
-        report?: {
-          scamType: string;
-          verdictHeadline: string;
-          summary: string;
-          redFlags: Array<{ title: string; explanation: string; severity: string }>;
-          recommendedActions: string[];
-        };
-      };
+    const body = (req.body ?? {}) as {
+      mode?: unknown;
+      content?: unknown;
+      targetLanguage?: unknown;
+      sourceLanguage?: unknown;
+      redactPii?: unknown;
+      report?: unknown;
+    };
 
-      if (!targetLanguage || !isSupportedTranslationLanguage(targetLanguage)) {
-        res.status(400).json({ error: 'Please select a supported target language.' });
+    const targetLanguageRaw = typeof body.targetLanguage === 'string' ? body.targetLanguage.trim() : 'en';
+    if (!isSupportedTranslationLanguage(targetLanguageRaw)) {
+      res.status(400).json({ error: 'Unsupported target translation language.' });
+      return;
+    }
+
+    const targetOption = getTranslationLanguageOption(targetLanguageRaw);
+    const targetLanguagePrompt = getLanguagePromptName(targetLanguageRaw);
+    const targetLanguageLabel = `${targetOption.nativeLabel} (${targetOption.label})`;
+
+    if (body.mode === 'report') {
+      const report = body.report as Record<string, unknown> | undefined;
+      if (!report || typeof report !== 'object') {
+        res.status(400).json({ error: 'Missing report payload to translate.' });
         return;
       }
 
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error:
-            'Language translation service is unavailable because GEMINI_API_KEY is not configured.',
-        });
-        return;
-      }
+      const systemInstruction = `You are CYBERKAVACH's multilingual security translator.
+Translate all fields of this security analysis report accurately into ${targetLanguagePrompt} while keeping technical terms clear for everyday users.
+Preserve any URLs, UPI IDs, and [REDACTED_*] tokens untouched.
+Return ONLY valid JSON matching the schema.`;
 
-      const targetLangOption = getTranslationLanguageOption(targetLanguage);
-      const targetLangPrompt = getLanguagePromptName(targetLanguage);
-
-      if (mode === 'report') {
-        if (!report || typeof report.verdictHeadline !== 'string' || typeof report.summary !== 'string') {
-          res.status(400).json({ error: 'A valid threat report payload is required for report translation.' });
-          return;
-        }
-
-        const systemInstruction = `You are a precise cybersecurity safety translator for CYBERKAVACH.
-Translate EVERY user-facing string (scamType, verdictHeadline, summary, every redFlags title and explanation, and every recommendedActions step) strictly into ${targetLangPrompt} using ONLY standard ${targetLangOption.label} script.
-Never mix characters or words from other regional languages or scripts.
-Keep warnings calm, accurate, and easy to understand for students, elderly citizens, and non-technical users.
-Preserve the exact number of redFlags and recommendedActions, keep severity values unchanged in English (info, low, medium, high, critical), and do not alter URLs or [REDACTED_*] tokens.`;
-
-        const prompt = `Translate every field of this CYBERKAVACH threat report strictly into ${targetLangPrompt} (using only ${targetLangOption.label} script):
-${JSON.stringify(
-  {
-    scamType: report.scamType,
-    verdictHeadline: report.verdictHeadline,
-    summary: report.summary,
-    redFlags: (report.redFlags ?? []).slice(0, 6),
-    recommendedActions: (report.recommendedActions ?? []).slice(0, 6),
-  },
-  null,
-  2
-)}`;
-
-        const responseSchema = {
-          type: Type.OBJECT,
-          properties: {
-            scamType: {
-              type: Type.STRING,
-              description: `Short scam category label written strictly in ${targetLangPrompt}.`,
-            },
-            verdictHeadline: {
-              type: Type.STRING,
-              description: `Direct warning or reassurance headline written strictly in ${targetLangPrompt}.`,
-            },
-            summary: {
-              type: Type.STRING,
-              description: `Plain-language summary written strictly in ${targetLangPrompt}.`,
-            },
-            redFlags: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  title: {
-                    type: Type.STRING,
-                    description: `Red flag title written strictly in ${targetLangPrompt}.`,
-                  },
-                  explanation: {
-                    type: Type.STRING,
-                    description: `Red flag explanation written strictly in ${targetLangPrompt}.`,
-                  },
-                  severity: { type: Type.STRING },
-                },
-                required: ['title', 'explanation', 'severity'],
-              },
-            },
-            recommendedActions: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description: `Action steps written strictly in ${targetLangPrompt}.`,
-            },
-          },
-          required: ['scamType', 'verdictHeadline', 'summary', 'redFlags', 'recommendedActions'],
-        };
-
-        const rawText = await generateGeminiJson({
-          ai,
-          prompt,
+      try {
+        const translatedReport = await runGeminiJsonInteraction({
           systemInstruction,
-          responseSchema,
+          prompt: JSON.stringify({
+            targetLanguage: targetLanguagePrompt,
+            report: {
+              scamType: report.scamType ?? '',
+              verdictHeadline: report.verdictHeadline ?? '',
+              summary: report.summary ?? '',
+              redFlags: Array.isArray(report.redFlags) ? report.redFlags : [],
+              recommendedActions: Array.isArray(report.recommendedActions)
+                ? report.recommendedActions
+                : [],
+            },
+          }),
+          schema: REPORT_TRANSLATION_SCHEMA,
         });
 
-        const rawTranslated = JSON.parse(rawText) as Record<string, unknown>;
-        const sanitizedTranslatedFlags = Array.isArray(rawTranslated.redFlags)
-          ? rawTranslated.redFlags
-              .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-              .map((item, idx) => ({
-                title:
-                  typeof item.title === 'string' && item.title.trim()
-                    ? item.title.trim()
-                    : report.redFlags?.[idx]?.title ?? 'Signal',
-                explanation:
-                  typeof item.explanation === 'string' && item.explanation.trim()
-                    ? item.explanation.trim()
-                    : report.redFlags?.[idx]?.explanation ?? '',
-                severity: report.redFlags?.[idx]?.severity ?? 'medium',
-              }))
-          : report.redFlags;
-        const sanitizedTranslatedActions = Array.isArray(rawTranslated.recommendedActions)
-          ? rawTranslated.recommendedActions
-              .filter((step): step is string => typeof step === 'string' && step.trim().length > 0)
-              .map((step) => step.trim())
-          : report.recommendedActions;
-        const translatedReport = {
-          scamType:
-            typeof rawTranslated.scamType === 'string' && rawTranslated.scamType.trim()
-              ? rawTranslated.scamType.trim()
-              : report.scamType,
-          verdictHeadline:
-            typeof rawTranslated.verdictHeadline === 'string' && rawTranslated.verdictHeadline.trim()
-              ? rawTranslated.verdictHeadline.trim()
-              : report.verdictHeadline,
-          summary:
-            typeof rawTranslated.summary === 'string' && rawTranslated.summary.trim()
-              ? rawTranslated.summary.trim()
-              : report.summary,
-          redFlags: sanitizedTranslatedFlags.length > 0 ? sanitizedTranslatedFlags : report.redFlags,
-          recommendedActions:
-            sanitizedTranslatedActions.length > 0
-              ? sanitizedTranslatedActions
-              : report.recommendedActions,
-        };
         res.json({
-          mode: 'report',
-          targetLanguage,
-          targetLanguageLabel: `${targetLangOption.nativeLabel} (${targetLangOption.label})`,
           translatedReport,
-          translatedAt: new Date().toISOString(),
+          targetLanguageLabel,
         });
-        return;
+      } catch (err) {
+        const mapped = mapGeminiHttpError(err);
+        res.status(mapped.status).json({ error: mapped.message });
       }
+      return;
+    }
 
-      // Default mode: 'text' (message / suspicious content translator)
-      const validation = validateTranslationText(content);
-      if (!validation.valid) {
-        res.status(400).json({ error: validation.error });
-        return;
-      }
+    // Default: text translation mode
+    const validation = validateTranslationText(body.content);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error ?? 'Invalid text to translate.' });
+      return;
+    }
 
-      const redaction = redactPii
-        ? redactSensitiveInfo(validation.normalizedText)
-        : { redactedText: validation.normalizedText, redactionCount: 0, detectedTypes: [] as string[] };
+    const redactPii = body.redactPii !== false;
+    const redaction = redactPii
+      ? redactSensitiveInfo(validation.normalizedText)
+      : { redactedText: validation.normalizedText, redactionCount: 0, detectedTypes: [] };
 
-      const sourceHint =
-        sourceLanguage && sourceLanguage !== 'auto' && isSupportedTranslationLanguage(sourceLanguage)
-          ? `The source language is ${getLanguagePromptName(sourceLanguage)}.`
-          : 'Auto-detect the source language of the input text.';
+    const sourceHint =
+      typeof body.sourceLanguage === 'string' && body.sourceLanguage !== 'auto'
+        ? getLanguagePromptName(body.sourceLanguage)
+        : 'Auto-detect';
 
-      const systemInstruction = `You are a privacy-first multilingual translator inside CYBERKAVACH, a digital fraud prevention platform.
-Translate the user's message faithfully and clearly into ${targetLangPrompt}.
-${sourceHint}
-Preserve any [REDACTED_*] privacy tokens (such as [REDACTED_OTP], [REDACTED_PHONE], [REDACTED_CARD], [REDACTED_PAN], [REDACTED_AADHAAR]) and URLs exactly as written so they are not corrupted.
-Also provide a brief 1-sentence safetyToneNote in ${targetLangPrompt} noting whether the message uses urgency, impersonation, or payment pressure (or state that the tone appears routine).`;
+    const systemInstruction = `You are CYBERKAVACH's multilingual safety translator.
+Translate the provided message accurately into ${targetLanguagePrompt}.
+Preserve URLs, domain names, UPI IDs, and any [REDACTED_OTP], [REDACTED_PHONE], [REDACTED_EMAIL], [REDACTED_CARD], [REDACTED_PAN], or [REDACTED_ID] placeholders verbatim without translating or altering them.
+In "safetyToneNote", write one concise sentence in ${targetLanguagePrompt} noting whether the message uses urgency, reward lures, payment pressure, or neutral informational tone.
+Respond ONLY in valid JSON matching the schema.`;
 
-      const prompt = `Translate the following text into ${targetLangPrompt}:
-"""
-${redaction.redactedText}
-"""`;
-
-      const responseSchema = {
-        type: Type.OBJECT,
-        properties: {
-          detectedLanguage: {
-            type: Type.STRING,
-            description: 'Name of the detected source language in English (e.g. "Hindi", "Tamil", "English", "Spanish").',
-          },
-          translatedText: {
-            type: Type.STRING,
-            description: 'Faithful, natural translation strictly in the target language.',
-          },
-          safetyToneNote: {
-            type: Type.STRING,
-            description: 'One concise plain-language sentence in the target language summarizing whether the tone looks urgent, deceptive, or routine.',
-          },
-        },
-        required: ['detectedLanguage', 'translatedText', 'safetyToneNote'],
-      };
-
-      const rawText = await generateGeminiJson({
-        ai,
-        prompt,
+    try {
+      const aiTranslation = await runGeminiJsonInteraction({
         systemInstruction,
-        responseSchema,
+        prompt: JSON.stringify({
+          sourceLanguageHint: sourceHint,
+          targetLanguage: targetLanguagePrompt,
+          text: redaction.redactedText,
+        }),
+        schema: TEXT_TRANSLATION_SCHEMA,
       });
 
-      const parsed = JSON.parse(rawText) as {
-        detectedLanguage?: unknown;
-        translatedText?: unknown;
-        safetyToneNote?: unknown;
-      };
-
       const translatedText =
-        typeof parsed.translatedText === 'string' ? parsed.translatedText.trim() : '';
+        typeof aiTranslation.translatedText === 'string' ? aiTranslation.translatedText.trim() : '';
       if (!translatedText) {
-        res.status(502).json({ error: 'Translation service returned an empty result. Please try again.' });
+        res.status(502).json({ error: 'Translation service returned an empty translation.' });
         return;
       }
 
       res.json({
-        mode: 'text',
         detectedLanguage:
-          typeof parsed.detectedLanguage === 'string' && parsed.detectedLanguage.trim()
-            ? parsed.detectedLanguage.trim()
-            : 'Detected',
-        targetLanguage,
-        targetLanguageLabel: `${targetLangOption.nativeLabel} (${targetLangOption.label})`,
+          typeof aiTranslation.detectedLanguage === 'string' && aiTranslation.detectedLanguage.trim()
+            ? aiTranslation.detectedLanguage.trim()
+            : sourceHint === 'Auto-detect'
+              ? 'Detected'
+              : sourceHint,
+        targetLanguage: targetOption.code,
+        targetLanguageLabel,
         translatedText,
         safetyToneNote:
-          typeof parsed.safetyToneNote === 'string' ? parsed.safetyToneNote.trim() : '',
+          typeof aiTranslation.safetyToneNote === 'string'
+            ? aiTranslation.safetyToneNote.trim()
+            : '',
         redaction,
         translatedAt: new Date().toISOString(),
       });
-    } catch (error: unknown) {
-      console.error('AI translation request failed');
-      res.status(502).json({
-        error: mapGeminiErrorMessage(error, 'Language translation'),
-      });
+    } catch (err) {
+      const mapped = mapGeminiHttpError(err);
+      res.status(mapped.status).json({ error: mapped.message });
     }
   });
 
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'API endpoint not found.' });
-  });
-
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
+    const distPath = path.resolve(import.meta.dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
@@ -706,4 +530,7 @@ ${redaction.redactedText}
   });
 }
 
-createServer();
+startServer().catch((err) => {
+  console.error('Failed to start CYBERKAVACH server:', err);
+  process.exit(1);
+});
