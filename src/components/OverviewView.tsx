@@ -30,7 +30,7 @@ import {
   detectQuickCheckTarget,
   filterScanHistory,
 } from '../utils/quickCheckHelpers';
-import heroMonolithImg from '../assets/images/cyberkavach_emerald_monolith_1797169247867.jpg';
+import heroMonolithImg from '../assets/images/cyberkavach_emerald_monolith_1797442314634.jpg';
 
 interface OverviewViewProps {
   copy: UiCopy;

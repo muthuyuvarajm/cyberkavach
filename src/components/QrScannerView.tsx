@@ -7,7 +7,7 @@ import { SAMPLE_QR_PAYLOADS, type UiCopy } from '../data/translations';
 import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
-import qrDeskVerifyImg from '../assets/images/cyberkavach_qr_desk_verify_1797169248439.jpg';
+import qrDeskVerifyImg from '../assets/images/cyberkavach_qr_desk_verify_1797442314984.jpg';
 
 interface QrScannerViewProps {
   language: SupportedLanguage;
