@@ -39,7 +39,6 @@
 
 - **Node.js** (v20+ recommended; tested on Node v22)
 - **npm** or **bun**
-- Optional: A **Gemini API key** (`GEMINI_API_KEY`) for AI-powered explanations and message translation (local heuristic scanning works even without an API key)
 
 ### Installation
 
