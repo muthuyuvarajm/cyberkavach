@@ -1,24 +1,24 @@
-# CYBERKAVACH
+# CyberKavach
 
-**Detect. Defend. Stay Secure.** — A privacy-first AI digital fraud detection and prevention platform protecting individuals from phishing URLs, scam messages, fraudulent QR codes, and digital payment scams with plain-language multilingual safety warnings.
+**Your shield against online scams.** — A privacy-first AI digital fraud detection and prevention platform protecting students, senior citizens, and everyday internet users from phishing links, scam SMS/WhatsApp messages, and fraudulent UPI/QR codes with plain-language multilingual safety warnings.
 
 ---
 
 ## Key Capabilities
 
 - **Instant Smart Check (`Overview`)**: Automatically detects whether pasted input is a website URL, UPI/QR payment payload, or SMS/WhatsApp text and routes it directly to the right inspector with a 0 ms deterministic local verdict before AI enrichment completes.
-- **Scam Messages Analyzer**: Inspects SMS, WhatsApp, and email text for fake KYC urgency, impersonation, OTP traps, and social engineering while automatically masking sensitive personal information (OTPs, phone numbers, emails, Aadhaar, PAN, and payment card numbers).
-- **Phishing URL Scanner**: Flags lookalike domains, punycode/IDN tricks, suspicious TLDs, raw IP hosts, and unencrypted credential links without ever visiting the target website.
-- **Safe QR Code & UPI Inspector**: Decodes uploaded QR images or live camera frames inside the browser via `jsQR` without opening destinations, detecting malicious links and fraudulent `upi://pay` refund/collect requests.
-- **Multilingual Safety & Translator**:
-  - **57 UI languages** across 6 regional groups (including RTL layout support).
-  - **115 translation languages** across 7 world regions to translate suspicious messages or full threat reports with automatic PII preservation.
-- **Community Watch**: Search regional scam advisories, report newly spotted fraud indicators (automatically PII-masked before saving), and confirm sightings backed by Firebase Authentication and Cloud Firestore.
-- **Built-in Accessibility & Offline Support**:
-  - Light & Dark themes, Larger Text (`Text+`) toggle, High-Contrast mode, keyboard navigation, and screen-reader announcements.
-  - **Local-Only Mode** for 100% on-device heuristic scanning with zero external AI calls.
-  - **How to Use** interactive onboarding guide and architecture diagram.
-  - **Portable Offline Demo (`.html`)** downloadable directly from the footer or How to Use guide for offline demos and workshops.
+- **Link Checker**: Flags lookalike bank/brand domains, punycode/IDN homographs, risky TLDs, shortened links, raw IP hosts, and unencrypted HTTP login links without ever visiting or fetching the target URL.
+- **Message Checker**: Inspects SMS, WhatsApp, and email text across common Indian scam patterns (KYC urgency, UPI collect fraud, fake job offers, parcel scams, lottery lures) while automatically masking personal details (OTPs, phone numbers, emails, Aadhaar, PAN, and payment card numbers).
+- **QR Code Safety**: Decodes uploaded QR images or live camera frames directly in the browser via `jsQR` without opening destinations, inspecting both embedded URLs and fraudulent `upi://pay` refund/collect requests.
+- **Full Multilingual Experience**:
+  - **57 UI languages across 6 regional groups** (India & South Asia, Europe, Middle East, East Asia, Southeast Asia, Africa) with native-script labels, search & region filtering, automatic browser-language detection, `localStorage` persistence, and RTL (`dir="rtl"`) support for Arabic, Urdu, Hebrew, and Persian.
+  - **Instant static catalogs** (`src/data/en.ts`, `src/data/ta.ts`) for English and Tamil that work offline, plus on-demand `/api/translate` (`mode: "ui"`) catalog translation in 60-key batched JSON requests cached by catalog hash.
+  - **115 translation languages across 7 world regions** in **Language Translate** for suspicious messages, full threat reports (`mode: "report"`), dynamic Community Watch advisories (`mode: "advisories"`), and interactive guide walkthroughs (`mode: "guide"`), preserving `[REDACTED_*]` tokens, `{placeholders}`, `OTP`, `PIN`, `UPI`, `KYC`, `QR`, `URL`, `1930`, and `cybercrime.gov.in`.
+- **Awareness & Recent Reports (`Community Watch`)**: Interactive *"Spot the Scam"* examples and searchable regional scam advisories where verified users can report new scam indicators (PII-masked before saving) and confirm sightings backed by Firebase Authentication and Cloud Firestore.
+- **Accessibility & Offline Protection**:
+  - Light & Dark themes, Larger Text (`Text+`) toggle, High-Contrast mode, keyboard navigation, text-to-speech report playback, and screen-reader announcements.
+  - **Local-Only Mode** for 100% on-device heuristic scanning with localized verdicts, red flags, and next steps when offline or unauthenticated.
+  - **How to Use** interactive architecture diagram, FAQ, and **Portable Offline Demo (`.html`)** downloadable for offline workshops and demos.
 
 ---
 
@@ -26,10 +26,11 @@
 
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
-| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons | Multi-module workbench, client-side QR decoding (`jsQR`), optimistic 0 ms heuristic previews, accessible controls |
-| **Privacy & Heuristics** | Shared TypeScript rules (`src/utils/threatEngine.ts`, `src/utils/privacy.ts`) | Deterministic risk scoring (0–100) and automatic PII redaction across both browser and server |
-| **Backend API** | Express (`server.ts`, port `3000`) + `@google/genai` | Server-side AI proxy (`/api/analyze`, `/api/translate`), `/api/offline-demo` generator, and `/api/health` |
-| **Auth & Database** | Firebase Authentication & Cloud Firestore (`firestore.rules`) | Google, Email/Password, and Anonymous Guest sessions; redacted scan history & Community Watch advisories |
+| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons | Multi-module workbench, client-side QR decoding (`jsQR`), optimistic 0 ms heuristic previews, multilingual UI (`57` UI languages / `115` translator targets) |
+| **Privacy & Heuristics** | Shared TypeScript engine (`src/utils/threatEngine.ts`, `src/utils/privacy.ts`) | Deterministic risk scoring (`0–100`) and automatic PII redaction across both browser and server |
+| **Localization** | `src/data/en.ts`, `src/data/ta.ts`, `src/data/uiBundle.ts`, `src/data/guideBundle.ts` | Static English/Tamil catalogs, hash-versioned UI caching, localized offline verdicts, error notices, and RTL direction handling |
+| **Backend API** | Express (`server.ts`, port `3000`) + `@google/genai` Interactions API | Server-side Gemini proxy (`gemini-3.5-flash-lite` primary with secondary failover) for `/api/analyze`, `/api/translate`, `/api/offline-demo`, and `/api/health` |
+| **Auth & Database** | Firebase Authentication & Cloud Firestore (`firestore.rules`) | Google, Email/Password, and Anonymous Guest sessions; redacted personal scan/translation history & Community Watch advisories |
 
 ---
 
@@ -55,7 +56,7 @@ cp .env.example .env
 ```
 
 - `GEMINI_API_KEY`: Server-side Gemini API key used exclusively by `server.ts` (`/api/analyze` and `/api/translate`). Never expose this in `VITE_*` variables.
-- `APP_URL`: Public URL where the app is hosted (used by Express for self-referential metadata).
+- `PORT`: Server port (defaults to `3000`).
 
 ### Run Locally
 
@@ -76,17 +77,17 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 | `npm run build:pages` | Builds the static GitHub Pages bundle (defaults to Local-Only scanning mode) |
 | `npm start` | Serves the production build via `node server.ts` |
 | `npm run lint` | Runs strict TypeScript type checking (`tsc --noEmit`) |
-| `npm run test` | Runs the unit test suite (`tsx --test src/utils/*.test.ts`) |
+| `npm run test` | Runs the 61-test unit suite (`tsx --test src/utils/*.test.ts`) |
 | `npx eslint firestore.rules` | Lints Cloud Firestore security rules |
 
 ---
 
 ## API Endpoints (`server.ts`)
 
-- `GET /api/health` — Returns `{ "status": "ok" }` for liveness checks.
+- `GET /api/health` — Returns `{ "status": "ok", "service": "CyberKavach" }` for liveness checks.
 - `GET /api/offline-demo` — Serves a self-contained downloadable HTML demo (`CYBERKAVACH_Offline_Demo.html`).
-- `POST /api/analyze` — Redacts PII, runs deterministic heuristics, and requests structured multilingual AI explanations. Falls back to heuristic metadata if `GEMINI_API_KEY` is unconfigured.
-- `POST /api/translate` — Translates suspicious messages (`mode: "text"`), threat reports (`mode: "report"`), dynamic Community Watch advisories (`mode: "advisories"`), How to Use walkthroughs (`mode: "guide"`), or the full UI catalog (`mode: "ui"`, chunked into 60-key batches and cached by catalog hash) while preserving `[REDACTED_*]` tokens and `{placeholders}`.
+- `POST /api/analyze` — Redacts PII, runs deterministic heuristics, and requests structured multilingual AI explanations in the selected UI language. Frontend falls back smoothly to localized heuristic verdicts if offline or `GEMINI_API_KEY` is unconfigured.
+- `POST /api/translate` — Translates suspicious messages (`mode: "text"`), threat reports (`mode: "report"`), dynamic Community Watch advisories (`mode: "advisories"`), How to Use walkthroughs (`mode: "guide"`), or the full UI catalog (`mode: "ui"`, chunked into 60-key batches and cached by catalog hash) while preserving `[REDACTED_*]` tokens, protected security acronyms, and `{placeholders}`.
 
 ---
 
@@ -95,20 +96,20 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 ```text
 .
 ├── server.ts                  # Express server, Vite middleware, and Gemini API proxy routes
-├── firestore.rules            # Cloud Firestore security rules
+├── firestore.rules            # Hardened Cloud Firestore security rules
 ├── firebase-blueprint.json    # Firestore collection schema blueprint
 ├── firebase-applet-config.json
-├── public/                    # Static icons and prebuilt offline demo HTML asset
+├── public/                    # App SVG icon and prebuilt static assets
 ├── src/
-│   ├── App.tsx                # Main shell, navigation, preferences, and module routing
-│   ├── components/            # Scanner views, Community Watch, Translator, How to Use, Auth UI
-│   ├── context/               # Firebase Auth state & sign-in modal lifecycle
-│   ├── data/                  # Translated UI catalogs and curated demo samples
+│   ├── App.tsx                # Main workspace shell, navigation, preferences, and module routing
+│   ├── components/            # Scanner views, RiskReportPanel, LanguagePicker, Community Watch, Translator, How to Use, Auth UI
+│   ├── context/               # Firebase Auth state, validation, & sign-in modal lifecycle
+│   ├── data/                  # Static en/ta catalogs, uiBundle/guideBundle mergers, language metadata, & demo samples
 │   ├── lib/                   # Firebase client SDK initialization
-│   ├── services/              # API & Firestore service wrappers
+│   ├── services/              # API, localStorage cache, & Firestore service wrappers
 │   ├── types/                 # Shared TypeScript interfaces
-│   └── utils/                 # Threat engine, PII masking, offline demo builder, helpers & tests
-├── DEPLOYMENT.md              # GitHub Pages static deployment & security checklist
+│   └── utils/                 # Threat engine, PII masking, offline demo builder, i18n/auth helpers & unit tests
+├── DEPLOYMENT.md              # Static deployment & Firebase authorized-domain checklist
 └── package.json
 ```
 
@@ -116,5 +117,5 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 
 ## Deployment Notes
 
-- **Full-Stack Hosting**: Build the client (`npm run build`) and run `npm start` (`node server.ts`) with `NODE_ENV=production` and `GEMINI_API_KEY` set in the server environment.
-- **Static Hosting (GitHub Pages)**: See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for instructions on building with `npm run build:pages`, configuring Firebase authorized domains, and security considerations.
+- **Full-Stack Hosting**: Build the client (`npm run build`) and run `npm start` (`node server.ts`) with `NODE_ENV=production` and `GEMINI_API_KEY` configured in the server environment.
+- **Static Hosting (GitHub Pages)**: See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for instructions on building with `npm run build:pages` and configuring Firebase authorized domains.
