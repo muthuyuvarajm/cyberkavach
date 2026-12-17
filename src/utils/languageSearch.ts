@@ -16,6 +16,14 @@ export interface LanguagePickerGroup<T extends LanguagePickerItem = LanguagePick
 
 export function getShortRegionLabel(groupId: string, fallback: string): string {
   switch (groupId) {
+    case 'india':
+      return 'India';
+    case 'middle_east':
+      return 'Middle East';
+    case 'east_asia':
+      return 'East Asia';
+    case 'southeast_asia':
+      return 'Southeast Asia';
     case 'indian_official':
       return 'India Official';
     case 'indian_regional':

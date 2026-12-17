@@ -3,8 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Space Grotesk", "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Tamil", system-ui, -apple-system, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Tamil", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Noto Sans Sinhala", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Thai", "Noto Sans Myanmar", "Noto Sans Khmer", "Noto Sans Ethiopic", "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Noto Sans Sinhala", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Thai", "Noto Sans Myanmar", "Noto Sans Khmer", "Noto Sans Ethiopic", "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -23,16 +23,16 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #f4f5f3;
-    color: #111815;
+    background-color: #f8fafc;
+    color: #0F294A;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     line-height: 1.6;
   }
 
   html.dark body {
-    background-color: #0b0f0e;
-    color: #eef4f1;
+    background-color: #09111e;
+    color: #eef4fb;
   }
 
   h1, h2, h3, h4 {
@@ -51,7 +51,7 @@
   textarea:focus-visible,
   select:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #047857;
+    outline: 2px solid #0F294A;
     outline-offset: 2px;
   }
 
@@ -61,7 +61,7 @@
   html.dark textarea:focus-visible,
   html.dark select:focus-visible,
   html.dark [tabindex]:focus-visible {
-    outline: 2px solid #34d399;
+    outline: 2px solid #38BDF8;
   }
 }
 
@@ -72,7 +72,7 @@ html.cyberkavach-high-contrast body {
 }
 
 html.cyberkavach-high-contrast.dark body {
-  background-color: #030706;
+  background-color: #040914;
   color: #ffffff;
 }
 
@@ -83,7 +83,7 @@ html.cyberkavach-high-contrast footer,
 html.cyberkavach-high-contrast input,
 html.cyberkavach-high-contrast textarea,
 html.cyberkavach-high-contrast select {
-  border-color: #111815 !important;
+  border-color: #0F294A !important;
 }
 
 html.cyberkavach-high-contrast.dark section,
@@ -93,7 +93,7 @@ html.cyberkavach-high-contrast.dark footer,
 html.cyberkavach-high-contrast.dark input,
 html.cyberkavach-high-contrast.dark textarea,
 html.cyberkavach-high-contrast.dark select {
-  border-color: #6ee7b7 !important;
+  border-color: #F97316 !important;
 }
 
 .tabular-nums {

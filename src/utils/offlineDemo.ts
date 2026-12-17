@@ -14,37 +14,37 @@ export function buildPortableOfflineDemoHtml(): string {
   <title>CYBERKAVACH — Portable Offline Threat Inspector</title>
   <style>
     :root {
-      --bg: #f4f5f3;
+      --bg: #f8fafc;
       --surface: #ffffff;
-      --surface-alt: #fafaf8;
-      --border: #e5e5e0;
-      --border-strong: #d4d4cc;
-      --text: #111815;
-      --muted: #57534e;
-      --subtle: #78716c;
-      --accent: #047857;
-      --accent-hover: #065f46;
-      --accent-soft: #ecfdf5;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f294a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --accent: #0f294a;
+      --accent-hover: #091c34;
+      --accent-soft: #eff6ff;
       --accent-contrast: #ffffff;
       --danger: #dc2626;
-      --warn: #d97706;
+      --warn: #ea580c;
       --safe: #047857;
     }
     html[data-theme="dark"] {
-      --bg: #0b0f0e;
-      --surface: #131917;
-      --surface-alt: #0e1412;
-      --border: #24302c;
-      --border-strong: #2a3833;
-      --text: #eef4f1;
-      --muted: #a6bab2;
-      --subtle: #8fa59c;
-      --accent: #34d399;
-      --accent-hover: #6ee7b7;
-      --accent-soft: #064e3b;
-      --accent-contrast: #061a14;
+      --bg: #09111e;
+      --surface: #111b2b;
+      --surface-alt: #0b1320;
+      --border: #24344d;
+      --border-strong: #334866;
+      --text: #eef4fb;
+      --muted: #b2c4da;
+      --subtle: #8fa5c2;
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --accent-soft: #0f294a;
+      --accent-contrast: #071526;
       --danger: #f87171;
-      --warn: #fbbf24;
+      --warn: #fb923c;
       --safe: #34d399;
     }
     * { box-sizing: border-box; }
@@ -326,7 +326,7 @@ export function buildPortableOfflineDemoHtml(): string {
           <option value="bn">বাংলা (Bengali)</option>
           <option value="mr">मराठी (Marathi)</option>
         </select>
-        <button type="button" id="themeToggle" class="theme-btn" aria-pressed="false">Obsidian Dark</button>
+        <button type="button" id="themeToggle" class="theme-btn" aria-pressed="false">Dark Navy</button>
       </div>
     </header>
 
@@ -420,7 +420,7 @@ export function buildPortableOfflineDemoHtml(): string {
         }
       };
 
-      const HIGH_RISK_TLDS = new Set(['xyz', 'top', 'click', 'tk', 'ml', 'ga', 'cf', 'gq', 'buzz', 'loan', 'work', 'icu', 'vip', 'shop', 'online', 'site', 'cc', 'pw']);
+      const HIGH_RISK_TLDS = new Set(['xyz', 'top', 'click', 'live', 'tk', 'ml', 'ga', 'cf', 'gq', 'buzz', 'loan', 'work', 'icu', 'vip', 'shop', 'online', 'site', 'cc', 'pw']);
       const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'rb.gy', 'cutt.ly', 'is.gd', 'shorturl.at', 'ow.ly', 'rebrand.ly']);
       const UPI_HANDLES = new Set(['okaxis', 'okhdfcbank', 'okicici', 'oksbi', 'ybl', 'ibl', 'axl', 'paytm', 'upi', 'apl', 'fbl', 'sbi', 'hdfcbank', 'icici', 'barodampay']);
       const BRANDS = [
@@ -563,14 +563,14 @@ export function buildPortableOfflineDemoHtml(): string {
         }
 
         const finalScore = Math.min(100, Math.max(0, score));
-        const level = finalScore >= 60 ? 'High' : finalScore >= 25 ? 'Elevated' : 'Low';
+        const level = finalScore >= 65 ? 'Dangerous' : finalScore >= 30 ? 'Suspicious' : 'Safe';
         return { detectedMode, score: finalScore, level, signals };
       }
 
       $('themeToggle').addEventListener('click', () => {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
-        $('themeToggle').textContent = isDark ? 'Obsidian Dark' : 'Light Stone';
+        $('themeToggle').textContent = isDark ? 'Dark Navy' : 'Light Theme';
         $('themeToggle').setAttribute('aria-pressed', String(!isDark));
       });
 
@@ -621,8 +621,8 @@ export function buildPortableOfflineDemoHtml(): string {
         const lang = $('lang').value;
         const adviceSet = ADVICE_COPY[lang] || ADVICE_COPY.en;
 
-        const color = analysis.score >= 60 ? 'var(--danger)' : analysis.score >= 25 ? 'var(--warn)' : 'var(--safe)';
-        $('result').textContent = analysis.level + ' risk indicators (' + analysis.detectedMode.toUpperCase() + ')';
+        const color = analysis.score >= 65 ? 'var(--danger)' : analysis.score >= 30 ? 'var(--warn)' : 'var(--safe)';
+        $('result').textContent = analysis.level + ' (' + analysis.detectedMode.toUpperCase() + ')';
         $('scoreNum').textContent = analysis.score + '/100';
         $('scoreNum').style.color = color;
         $('barFill').style.width = Math.max(4, analysis.score) + '%';
@@ -662,7 +662,7 @@ export function buildPortableOfflineDemoHtml(): string {
           }
         }
 
-        const adviceText = analysis.score >= 60 ? adviceSet.high : analysis.score >= 25 ? adviceSet.med : adviceSet.low;
+        const adviceText = analysis.score >= 65 ? adviceSet.high : analysis.score >= 30 ? adviceSet.med : adviceSet.low;
         $('advice').textContent = adviceText;
         $('export').disabled = false;
         lastReport = { analysis, redaction, adviceText, analyzedAt: new Date().toISOString() };

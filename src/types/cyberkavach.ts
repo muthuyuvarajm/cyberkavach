@@ -13,7 +13,7 @@ import type { TranslationLanguageCode, UiLanguageCode } from '../utils/translati
 export type { ScanType };
 export type SupportedLanguage = UiLanguageCode;
 
-export type ActiveModule = 'overview' | 'message' | 'url' | 'qr' | 'translate' | 'community' | 'guide';
+export type ActiveModule = 'overview' | 'message' | 'url' | 'qr' | 'awareness' | 'translate' | 'community' | 'guide';
 
 export interface TextTranslationResult {
   detectedLanguage: string;

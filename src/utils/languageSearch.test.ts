@@ -35,7 +35,11 @@ test('filterLanguageGroups filters by English name, native script, ISO code, and
   assert.equal(noMatch.length, 0);
 });
 
-test('getShortRegionLabel returns concise labels for all 7 world regions', () => {
+test('getShortRegionLabel returns concise labels for UI and translation world regions', () => {
+  assert.equal(getShortRegionLabel('india', 'x'), 'India');
+  assert.equal(getShortRegionLabel('middle_east', 'x'), 'Middle East');
+  assert.equal(getShortRegionLabel('east_asia', 'x'), 'East Asia');
+  assert.equal(getShortRegionLabel('southeast_asia', 'x'), 'Southeast Asia');
   assert.equal(getShortRegionLabel('indian_official', 'x'), 'India Official');
   assert.equal(getShortRegionLabel('east_se_asia', 'x'), 'East & SE Asia');
   assert.equal(getShortRegionLabel('mena_central_asia', 'x'), 'MENA & Central Asia');

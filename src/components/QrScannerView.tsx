@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { Camera, CameraOff, QrCode, ShieldCheck, Upload, WifiOff } from 'lucide-react';
 import type { AnalysisReport, SupportedLanguage } from '../types/cyberkavach';
 import { SAMPLE_QR_PAYLOADS, type UiCopy } from '../data/translations';
+import { localizeQrSampleText, type ExtendedUiBundle } from '../data/uiBundle';
 import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
@@ -12,12 +13,13 @@ import qrDeskVerifyImg from '../assets/images/cyberkavach_qr_desk_verify_1797442
 interface QrScannerViewProps {
   language: SupportedLanguage;
   copy: UiCopy;
+  bundle: ExtendedUiBundle;
   localOnlyMode: boolean;
   prefillPayload?: string | null;
   onClearPrefill?: () => void;
   onScanCompleted: (report: AnalysisReport, rawInput: string) => void;
   onSummaryCopied?: () => void;
-  onPrefillCommunityReport: (prefill: {
+  onQuickReportScam: (input: {
     title: string;
     category: 'QR / UPI Fraud';
     indicator: string;
@@ -29,12 +31,13 @@ interface QrScannerViewProps {
 export const QrScannerView: React.FC<QrScannerViewProps> = ({
   language,
   copy,
+  bundle,
   localOnlyMode,
   prefillPayload,
   onClearPrefill,
   onScanCompleted,
   onSummaryCopied,
-  onPrefillCommunityReport,
+  onQuickReportScam,
 }) => {
   const [decodedPayload, setDecodedPayload] = useState(prefillPayload ?? '');
   const [manualPayload, setManualPayload] = useState(prefillPayload ?? '');
@@ -45,6 +48,8 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const [report, setReport] = useState<AnalysisReport | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [guideImgFailed, setGuideImgFailed] = useState(false);
+  const [scanRunId, setScanRunId] = useState(0);
+  const [reportedRunId, setReportedRunId] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -89,7 +94,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       setManualPayload(prefillPayload);
       setDecodedPayload(prefillPayload);
       setDecodeError(null);
-      setDecodeStatus('Loaded from Instant Smart Check — inspecting destination without opening.');
+      setDecodeStatus(bundle.qrLoadedFromSmartCheck);
       onClearPrefill?.();
       void inspectDecodedPayload(prefillPayload);
     }
@@ -98,10 +103,11 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const inspectDecodedPayload = async (payload: string) => {
     const trimmed = payload.trim();
     if (trimmed.length < 3) {
-      setDecodeError('Enter or scan a valid QR destination before analyzing.');
+      setDecodeError(bundle.validQrError);
       return;
     }
     const reqId = ++requestIdRef.current;
+    setScanRunId(reqId);
     setDecodeError(null);
     setDecodedPayload(trimmed);
     setManualPayload(trimmed);
@@ -170,11 +176,11 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const qrResult = jsQR(imageData.data, imageData.width, imageData.height);
         if (!qrResult || !qrResult.data) {
-          setDecodeError('No readable QR code was detected in that image. Try a clearer photo or paste the payload below.');
+          setDecodeError(bundle.qrNoCodeFoundError);
           setDecodeStatus(null);
           return;
         }
-        setDecodeStatus(`Decoded from ${sourceLabel} without opening destination.`);
+        setDecodeStatus(`${bundle.qrDecodedSafeStatus} (${sourceLabel})`);
         void inspectDecodedPayload(qrResult.data);
       } catch {
         setDecodeError('Could not decode pixels from that image. Please try a standard PNG or JPG screenshot.');
@@ -225,7 +231,8 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         color: { dark: '#111815', light: '#ffffff' },
       });
       if (!mountedRef.current) return;
-      decodeImageDataUrl(dataUrl, sample.label);
+      const localized = localizeQrSampleText(sample.id, sample.label, sample.caption, bundle);
+      decodeImageDataUrl(dataUrl, localized.label);
     } catch {
       if (!mountedRef.current) return;
       setDecodeError('Could not render sample QR code.');
@@ -235,7 +242,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const startCamera = async () => {
     setDecodeError(null);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setDecodeError('Camera access is not available in this browser. Upload a QR image or try a sample QR instead.');
+      setDecodeError(bundle.qrCameraUnavailableError);
       return;
     }
     const sessionId = ++cameraSessionRef.current;
@@ -280,7 +287,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
           const found = jsQR(frame.data, frame.width, frame.height);
           if (found?.data) {
             setQrPreviewDataUrl(scanCanvas.toDataURL('image/png'));
-            setDecodeStatus('Decoded live from camera without opening destination.');
+            setDecodeStatus(bundle.qrDecodedCameraStatus);
             stopCamera();
             void inspectDecodedPayload(found.data);
           }
@@ -290,32 +297,32 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       }, 350);
     } catch {
       if (mountedRef.current) {
-        setDecodeError('Camera permission was denied or no camera was found. You can upload a QR screenshot or test a sample QR code.');
+        setDecodeError(bundle.qrCameraDeniedError);
       }
       stopCamera();
     }
   };
 
+  const isCurrentQrReported = Boolean(report && scanRunId > 0 && reportedRunId === scanRunId);
+
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="font-display text-2xl font-bold text-[#111815] dark:text-[#eef4f1] tracking-tight">
+      <header className="space-y-1.5">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F294A] dark:text-[#eef4fb] tracking-tight">
           {copy.navQr}
         </h1>
-        <p className="text-sm text-stone-600 dark:text-[#a6bab2]">
-          Decode QR codes safely inside CYBERKAVACH before opening any link or payment app. Catch fake UPI refund traps and tampered stickers.
+        <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#b2c4da]">
+          {bundle.qrSubtitle}
         </p>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: QR Input, Upload, Camera & Sample Generator */}
-        <section className="lg:col-span-8 bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-6 space-y-6 shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
+        <section className="lg:col-span-8 bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-6 space-y-6 shadow-[0_1px_2px_rgba(15,41,74,0.04)]">
           {localOnlyMode && (
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
-              <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                Local-Only Mode is active — QR decoding and UPI/link checks run strictly on your device.
-              </span>
+            <div className="flex items-center gap-2 text-xs font-medium text-[#0F294A] dark:text-[#38BDF8]">
+              <WifiOff className="w-3.5 h-3.5 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+              <span>{bundle.qrLocalNotice}</span>
             </div>
           )}
 
@@ -327,30 +334,30 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
               accept="image/*"
               onChange={handleFileUpload}
               className="hidden"
-              aria-label="Upload QR code image"
+              aria-label={bundle.qrUploadBtn}
             />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               <Upload className="w-4 h-4" aria-hidden="true" />
-              Upload QR Image
+              {bundle.qrUploadBtn}
             </button>
             <button
               type="button"
               onClick={() => (cameraActive ? stopCamera() : void startCamera())}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#111815] dark:text-[#eef4f1] bg-white dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-50 dark:hover:bg-[#232f2b] rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               {cameraActive ? (
                 <>
                   <CameraOff className="w-4 h-4 text-red-600 dark:text-red-400" aria-hidden="true" />
-                  Stop Camera
+                  {bundle.qrCameraStopBtn}
                 </>
               ) : (
                 <>
-                  <Camera className="w-4 h-4 text-stone-600 dark:text-emerald-400" aria-hidden="true" />
-                  Scan with Camera
+                  <Camera className="w-4 h-4 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+                  {bundle.qrCameraStartBtn}
                 </>
               )}
             </button>
@@ -358,35 +365,43 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
 
           {/* Live Camera Viewport */}
           {cameraActive && (
-            <div className="rounded-xl overflow-hidden border border-stone-200 dark:border-[#24302c] bg-[#0b0f0e] relative max-w-md">
+            <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-[#24344d] bg-[#09111e] relative max-w-md">
               <video ref={videoRef} playsInline muted className="w-full h-64 object-cover" />
-              <div className="p-2.5 bg-[#0b0f0e] text-xs text-[#c7d6d0] text-center">
-                Point your camera at a QR code — destination will be inspected without opening
+              <div className="p-2.5 bg-[#09111e] text-xs text-[#c7d6e8] text-center">
+                {bundle.qrCameraHint}
               </div>
             </div>
           )}
 
           {/* Realistic Scannable Sample QR Codes */}
-          <div className="space-y-2.5 pt-2 border-t border-stone-100 dark:border-[#1e2925]">
-            <span className="text-xs font-medium text-stone-500 dark:text-[#96aaa2] block">
-              Or generate &amp; decode a realistic test QR code:
+          <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-[#1e2c42]">
+            <span className="text-xs font-medium text-slate-500 dark:text-[#96abc6] block">
+              {bundle.qrSamplePrompt}
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {SAMPLE_QR_PAYLOADS.map((sample) => (
-                <button
-                  key={sample.id}
-                  type="button"
-                  onClick={() => void handleLoadSampleQr(sample)}
-                  className="text-start p-3.5 bg-[#fafaf8] dark:bg-[#0e1412] hover:bg-stone-100 dark:hover:bg-[#1b2421] border border-stone-200 dark:border-[#24302c] hover:border-emerald-600/60 dark:hover:border-emerald-400/70 rounded-xl transition-colors space-y-1"
-                >
-                  <div className="text-xs font-semibold text-[#111815] dark:text-[#eef4f1]">
-                    {sample.label}
-                  </div>
-                  <div className="text-xs text-stone-600 dark:text-[#a6bab2] leading-snug">
-                    {sample.caption}
-                  </div>
-                </button>
-              ))}
+              {SAMPLE_QR_PAYLOADS.map((sample) => {
+                const localized = localizeQrSampleText(
+                  sample.id,
+                  sample.label,
+                  sample.caption,
+                  bundle
+                );
+                return (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    onClick={() => void handleLoadSampleQr(sample)}
+                    className="text-start p-3.5 bg-[#f8fafc] dark:bg-[#0b1320] hover:bg-slate-100 dark:hover:bg-[#1a2942] border border-slate-200 dark:border-[#24344d] hover:border-[#0F294A] dark:hover:border-[#38BDF8] rounded-xl transition-colors space-y-1"
+                  >
+                    <div className="text-xs font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                      {localized.label}
+                    </div>
+                    <div className="text-xs text-slate-600 dark:text-[#b2c4da] leading-snug">
+                      {localized.caption}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -394,24 +409,24 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
           {(qrPreviewDataUrl || decodedPayload) && (
             <div
               data-testid="qr-decoded-preview"
-              className="flex flex-col sm:flex-row items-start gap-4 p-4 bg-[#fafaf8] dark:bg-[#0e1412] border border-stone-200 dark:border-[#24302c] rounded-xl"
+              className="flex flex-col sm:flex-row items-start gap-4 p-4 bg-[#f8fafc] dark:bg-[#0b1320] border border-slate-200 dark:border-[#24344d] rounded-xl"
             >
               {qrPreviewDataUrl && (
                 <img
                   src={qrPreviewDataUrl}
                   alt="Scanned QR code bitmap preview"
                   referrerPolicy="no-referrer"
-                  className="w-28 h-28 object-contain bg-white border border-stone-200 dark:border-[#24302c] rounded-lg p-1.5 shrink-0"
+                  className="w-28 h-28 object-contain bg-white border border-slate-200 dark:border-[#24344d] rounded-lg p-1.5 shrink-0"
                 />
               )}
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="text-xs font-semibold text-[#111815] dark:text-[#eef4f1]">
-                  Safely Decoded QR Destination (Not Opened)
+                <div className="text-xs font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                  {bundle.qrDecodedTitle}
                 </div>
                 {decodeStatus && (
-                  <p className="text-xs text-emerald-700 dark:text-emerald-400">{decodeStatus}</p>
+                  <p className="text-xs text-orange-600 dark:text-orange-400">{decodeStatus}</p>
                 )}
-                <div className="p-2.5 bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-lg font-mono text-xs text-[#111815] dark:text-[#eef4f1] break-all">
+                <div className="p-2.5 bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-lg font-mono text-xs text-[#0F294A] dark:text-[#eef4fb] break-all">
                   {decodedPayload}
                 </div>
               </div>
@@ -424,13 +439,13 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
               e.preventDefault();
               void inspectDecodedPayload(manualPayload);
             }}
-            className="pt-2 border-t border-stone-100 dark:border-[#1e2925] space-y-2"
+            className="pt-2 border-t border-slate-100 dark:border-[#1e2c42] space-y-2"
           >
             <label
               htmlFor="manual-qr-payload"
-              className="text-xs font-medium text-stone-700 dark:text-[#c7d6d0] block"
+              className="text-xs font-medium text-slate-700 dark:text-[#c7d6e8] block"
             >
-              Or paste a raw decoded QR string (e.g., upi://pay?pa=... or URL):
+              {bundle.qrManualLabel}
             </label>
             <div className="flex flex-col sm:flex-row gap-2.5">
               <input
@@ -439,15 +454,15 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
                 value={manualPayload}
                 onChange={(e) => setManualPayload(e.target.value)}
                 placeholder="upi://pay?pa=merchant@bank&pn=Shop&am=500"
-                className="flex-1 rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] px-3.5 py-2 text-xs font-mono text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 dark:focus:ring-emerald-400/20"
+                className="flex-1 rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] px-3.5 py-2 text-xs font-mono text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/15 dark:focus:ring-[#38BDF8]/20"
               />
               <button
                 type="submit"
                 disabled={isAnalyzing}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#111815] dark:text-[#eef4f1] bg-[#f4f5f3] dark:bg-[#1b2421] hover:bg-stone-200/80 dark:hover:bg-[#232f2b] border border-stone-300 dark:border-[#2a3833] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] hover:bg-slate-100 dark:hover:bg-[#1d2d47] border border-slate-300 dark:border-[#2d405e] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                <QrCode className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                Inspect Payload
+                <QrCode className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+                {bundle.qrInspectBtn}
               </button>
             </div>
           </form>
@@ -460,32 +475,32 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         </section>
 
         {/* Right: Golden Rule of QR Safety Editorial Card */}
-        <aside className="lg:col-span-4 bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
-          <div className="aspect-[4/3] bg-stone-100 dark:bg-[#0e1412]">
+        <aside className="lg:col-span-4 bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,41,74,0.04)]">
+          <div className="aspect-[4/3] bg-slate-100 dark:bg-[#0b1320]">
             {!guideImgFailed ? (
               <img
                 src={qrDeskVerifyImg}
-                alt="Smartphone scanning a matte slate QR payment coaster on a sunlit stone cafe counter with deep emerald tiles"
+                alt="Smartphone inspecting a QR payment card safely on a desk"
                 referrerPolicy="no-referrer"
                 onError={() => setGuideImgFailed(true)}
                 className="w-full h-full object-cover object-center"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-stone-500 dark:text-[#7f948c]">
+              <div className="w-full h-full flex items-center justify-center text-slate-500 dark:text-[#7f94b0]">
                 <QrCode className="w-12 h-12" aria-hidden="true" />
               </div>
             )}
           </div>
           <div className="p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="flex items-center gap-2 text-xs font-semibold text-orange-600 dark:text-orange-400">
               <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Golden Rule of QR Payments</span>
+              <span>{bundle.qrGoldenRuleTag}</span>
             </div>
-            <h2 className="font-display text-base font-semibold text-[#111815] dark:text-[#eef4f1]">
-              Never scan a QR code to receive money
+            <h2 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb]">
+              {bundle.qrGoldenRuleTitle}
             </h2>
-            <p className="text-xs text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-              Scanning a payment QR code and entering your UPI PIN always sends money <strong>out</strong> of your bank account. Scammers posing as marketplace buyers or refund agents send debit QR codes disguised as cashback links.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+              {bundle.qrGoldenRuleDesc}
             </p>
           </div>
         </aside>
@@ -495,19 +510,23 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         <RiskReportPanel
           report={report}
           copy={copy}
+          uiLanguage={language}
+          bundle={bundle}
           localOnlyMode={localOnlyMode}
           isEnhancingWithAi={isAnalyzing && !localOnlyMode}
           onSummaryCopied={onSummaryCopied}
           onRetryAi={() => void inspectDecodedPayload(decodedPayload)}
-          onReportToCommunity={() =>
-            onPrefillCommunityReport({
+          isReported={isCurrentQrReported}
+          onQuickReport={() => {
+            setReportedRunId(scanRunId);
+            onQuickReportScam({
               title: `${report.scamType}: ${report.qrHeuristic?.upiDetails?.payeeVpa || 'Fraudulent QR'}`.slice(0, 115),
               category: 'QR / UPI Fraud',
               indicator: decodedPayload.slice(0, 260),
               description: report.summary.slice(0, 550),
               riskLevel: report.riskLevel,
-            })
-          }
+            });
+          }}
         />
       )}
     </div>

@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Flag,
-  LogIn,
   Search,
   ShieldAlert,
   ThumbsUp,
@@ -13,15 +12,25 @@ import {
 import type {
   CommunityScamReport,
   ScamReportCategory,
+  SupportedLanguage,
 } from '../types/cyberkavach';
 import type { RiskLevel } from '../utils/threatEngine';
-import type { UiCopy } from '../data/translations';
+import {
+  localizeRiskLevel,
+  type ExtendedUiBundle,
+  type LocalizedAdvisoryText,
+} from '../data/uiBundle';
+import { interpolateTemplate } from '../data/en';
 import {
   confirmCommunityScamSighting,
+  fetchTranslatedAdvisories,
+  incrementLocalCommunityReportCount,
   isAdminUser,
   moderateCommunityScamReport,
+  saveLocalCommunityReport,
   submitCommunityScamReport,
 } from '../services/cyberkavachService';
+import { normalizeIndicatorKey } from '../utils/dedupeHelpers';
 
 export interface CommunityReportPrefill {
   title: string;
@@ -33,17 +42,17 @@ export interface CommunityReportPrefill {
 
 interface CommunityWatchViewProps {
   user: User | null;
-  copy: UiCopy;
+  language: SupportedLanguage;
+  localOnlyMode: boolean;
+  bundle: ExtendedUiBundle;
   reports: CommunityScamReport[];
   isLoadingReports: boolean;
   prefill: CommunityReportPrefill | null;
   onClearPrefill: () => void;
-  onReportSubmitted: (created: CommunityScamReport) => void;
+  onReportSubmitted: (created: CommunityScamReport, wasIncremented?: boolean) => void;
   onReportUpdated: (reportId: string, patch: Partial<CommunityScamReport>) => void;
   onInspectIndicator?: (indicator: string) => void;
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void;
-  onSignIn: () => void;
-  isAuthenticating?: boolean;
 }
 
 const CATEGORIES: Array<'All' | ScamReportCategory> = [
@@ -57,24 +66,53 @@ const CATEGORIES: Array<'All' | ScamReportCategory> = [
 
 const RISK_OPTIONS: RiskLevel[] = ['Critical', 'High', 'Medium', 'Low'];
 
-function statusLabel(status: CommunityScamReport['status']): { text: string; color: string } {
+function categoryLabel(cat: 'All' | ScamReportCategory, bundle: ExtendedUiBundle): string {
+  switch (cat) {
+    case 'All':
+      return bundle.catAll;
+    case 'Phishing URL':
+      return bundle.catPhishing;
+    case 'Scam SMS / Email':
+      return bundle.catSms;
+    case 'QR / UPI Fraud':
+      return bundle.catQr;
+    case 'Impersonation Call':
+      return bundle.catCall;
+    case 'Fake Job / Investment':
+      return bundle.catJob;
+  }
+}
+
+function statusLabel(
+  status: CommunityScamReport['status'],
+  bundle: ExtendedUiBundle
+): { text: string; color: string } {
   if (status === 'verified_threat') {
-    return { text: 'Verified Threat', color: 'text-red-700 dark:text-red-300 font-semibold' };
+    return { text: bundle.verifiedScamBadge, color: 'text-red-700 dark:text-red-300 font-semibold' };
   }
   if (status === 'dismissed') {
-    return { text: 'Dismissed', color: 'text-stone-500 dark:text-[#7f948c] font-medium' };
+    return { text: bundle.dismissLabel, color: 'text-slate-500 dark:text-[#8fa5c2] font-medium' };
   }
-  return { text: 'Pending Verification', color: 'text-amber-700 dark:text-amber-300 font-semibold' };
+  return { text: bundle.communityReportBadge, color: 'text-orange-600 dark:text-orange-400 font-semibold' };
 }
 
 function formatSafeDate(value: string): string {
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? 'Recent' : parsed.toLocaleDateString();
+  return Number.isNaN(parsed.getTime())
+    ? 'Recent'
+    : parsed.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
 }
 
 export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
   user,
-  copy,
+  language,
+  localOnlyMode,
+  bundle,
   reports,
   isLoadingReports,
   prefill,
@@ -83,8 +121,6 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
   onReportUpdated,
   onInspectIndicator,
   onNotify,
-  onSignIn,
-  isAuthenticating = false,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<'All' | ScamReportCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -101,10 +137,12 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
 
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set());
+  const [translatedDynamicById, setTranslatedDynamicById] = useState<
+    Record<string, LocalizedAdvisoryText>
+  >({});
 
   const adminMode = isAdminUser(user);
 
-  // Sync prefill if passed from a scanner report
   React.useEffect(() => {
     if (prefill) {
       setTitle(prefill.title);
@@ -117,9 +155,78 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
     }
   }, [prefill, onClearPrefill]);
 
+  React.useEffect(() => {
+    if (language === 'en') {
+      setTranslatedDynamicById({});
+      return;
+    }
+    const dynamicItems = reports
+      .filter((r) => !r.isSeeded)
+      .slice(0, 20)
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        description: r.description,
+        indicator: r.indicator,
+      }));
+    if (dynamicItems.length === 0) {
+      setTranslatedDynamicById({});
+      return;
+    }
+
+    let active = true;
+    void fetchTranslatedAdvisories(language, dynamicItems, { localOnly: localOnlyMode })
+      .then((localized) => {
+        if (!active) return;
+        const map: Record<string, LocalizedAdvisoryText> = {};
+        localized.forEach((entry) => {
+          map[entry.id] = entry;
+        });
+        setTranslatedDynamicById(map);
+      })
+      .catch(() => {
+        // Keep original text gracefully
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [language, localOnlyMode, reports]);
+
+  const seededAdvisoryMap = useMemo(() => {
+    const map = new Map<string, LocalizedAdvisoryText>();
+    (bundle.seededAdvisories ?? []).forEach((adv) => {
+      map.set(adv.id, adv);
+    });
+    return map;
+  }, [bundle.seededAdvisories]);
+
+  const localizedReports = useMemo(() => {
+    return reports.map((r) => {
+      if (r.isSeeded) {
+        const localized = seededAdvisoryMap.get(r.id);
+        if (!localized) return r;
+        return {
+          ...r,
+          title: localized.title,
+          description: localized.description,
+          indicator: localized.indicator,
+        };
+      }
+      const dynamicLocalized = translatedDynamicById[r.id];
+      if (!dynamicLocalized) return r;
+      return {
+        ...r,
+        title: dynamicLocalized.title,
+        description: dynamicLocalized.description,
+        indicator: dynamicLocalized.indicator,
+      };
+    });
+  }, [reports, seededAdvisoryMap, translatedDynamicById]);
+
   const filteredReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return reports.filter((r) => {
+    return localizedReports.filter((r) => {
       if (r.status === 'dismissed' && !adminMode) return false;
       if (selectedCategory !== 'All' && r.category !== selectedCategory) return false;
       if (!q) return true;
@@ -130,7 +237,20 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
         r.category.toLowerCase().includes(q)
       );
     });
-  }, [reports, selectedCategory, searchQuery, adminMode]);
+  }, [localizedReports, selectedCategory, searchQuery, adminMode]);
+
+  const notifyOrSet = (
+    message: string,
+    tone: 'success' | 'info' | 'error',
+    inlineSetter: (msg: string | null) => void
+  ) => {
+    if (onNotify) {
+      inlineSetter(null);
+      onNotify(message, tone);
+    } else {
+      inlineSetter(message);
+    }
+  };
 
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,48 +258,56 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
     setFormSuccess(null);
 
     if (title.trim().length < 5) {
-      setFormError('Title must be at least 5 characters.');
+      setFormError(bundle.reportTitleError);
       return;
     }
     if (indicator.trim().length < 4) {
-      setFormError('Enter the suspicious link, UPI handle, or message snippet (at least 4 characters).');
+      setFormError(bundle.reportIndicatorError);
       return;
     }
     if (description.trim().length < 10) {
-      setFormError('Describe what happened in at least 10 characters so others recognize the scam.');
-      return;
-    }
-
-    if (!user || !user.emailVerified) {
-      setFormError('Please sign in with a verified Google or Email account to submit a community scam report.');
+      setFormError(bundle.reportDescriptionError);
       return;
     }
 
     setSubmitting(true);
     try {
-      const created = await submitCommunityScamReport(user, {
+      // Always save to in-memory state + localStorage immediately (no login wall, zero PII)
+      const localSave = saveLocalCommunityReport({
         title,
         category,
         indicator,
         description,
         riskLevel,
+        reporterAlias:
+          user?.displayName || user?.email?.split('@')[0] || 'Community Member',
       });
-      onReportSubmitted(created);
+
+      // Optionally sync to Firestore when signed in with a verified account
+      let finalReport = localSave.report;
+      if (user && user.emailVerified && !localSave.wasIncremented) {
+        try {
+          finalReport = await submitCommunityScamReport(user, {
+            title,
+            category,
+            indicator,
+            description,
+            riskLevel,
+          });
+        } catch {
+          // Local report already saved cleanly
+        }
+      }
+
+      onReportSubmitted(finalReport, localSave.wasIncremented);
       setTitle('');
       setIndicator('');
       setDescription('');
-      setFormSuccess('Thank you — your report has been submitted for community protection and verification.');
-      onNotify?.('Community scam alert submitted for verification.', 'success');
+      const msg = localSave.wasIncremented
+        ? bundle.reportMatchedIncremented
+        : bundle.reportSavedMasked;
+      notifyOrSet(msg, 'success', setFormSuccess);
       setShowForm(false);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message.toLowerCase() : '';
-      if (msg.includes('offline') || msg.includes('network') || msg.includes('unavailable')) {
-        setFormError('Unable to reach Community Watch right now. Check your internet connection and try again.');
-      } else {
-        setFormError(
-          'Could not save report. Please ensure you are signed in with a verified Google or Email account and that all fields meet the length requirements.'
-        );
-      }
     } finally {
       setSubmitting(false);
     }
@@ -187,44 +315,38 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
 
   const handleConfirmSighting = async (report: CommunityScamReport) => {
     setActionMessage(null);
-    if (confirmedIds.has(report.id)) return;
+    const key = normalizeIndicatorKey(report.indicator) || report.id;
+    if (confirmedIds.has(report.id) || confirmedIds.has(key)) return;
 
-    if (report.isSeeded) {
-      setConfirmedIds((prev) => new Set(prev).add(report.id));
-      onReportUpdated(report.id, { confirmCount: report.confirmCount + 1 });
-      setActionMessage(`Sighting recorded for "${report.title}".`);
-      onNotify?.(`Sighting recorded for "${report.title}".`, 'success');
-      return;
-    }
-
-    if (!user || !user.emailVerified) {
-      setActionMessage('Sign in with a verified Google or Email account to confirm community scam sightings.');
-      return;
-    }
-
-    // Optimistic UI update: reflect confirmation immediately at 0ms
     const previousCount = report.confirmCount;
-    setConfirmedIds((prev) => new Set(prev).add(report.id));
+    setConfirmedIds((prev) => {
+      const next = new Set(prev);
+      next.add(report.id);
+      next.add(key);
+      return next;
+    });
     onReportUpdated(report.id, { confirmCount: previousCount + 1 });
-    onNotify?.(`Sighting confirmed for "${report.title}".`, 'success');
+
+    if (report.id.startsWith('local_rpt_')) {
+      incrementLocalCommunityReportCount(report.id);
+      notifyOrSet(`${bundle.reportedPlusOne} — ${report.title}`, 'success', setActionMessage);
+      return;
+    }
+
+    if (report.isSeeded || !user || !user.emailVerified) {
+      notifyOrSet(`${bundle.reportedPlusOne} — ${report.title}`, 'success', setActionMessage);
+      return;
+    }
 
     try {
       await confirmCommunityScamSighting(user, report.id);
-      setActionMessage(`Sighting confirmed for "${report.title}".`);
+      notifyOrSet(`${bundle.reportedPlusOne} — ${report.title}`, 'success', setActionMessage);
     } catch (err: unknown) {
-      // Roll back optimistic state cleanly on network/rule error
-      setConfirmedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(report.id);
-        return next;
-      });
-      onReportUpdated(report.id, { confirmCount: previousCount });
       const errMsg =
         err instanceof Error && err.message.includes('already confirmed')
           ? err.message
-          : 'Unable to confirm sighting right now. Your count was restored.';
-      setActionMessage(errMsg);
-      onNotify?.(errMsg, 'error');
+          : 'Count updated locally on this device.';
+      notifyOrSet(errMsg, 'info', setActionMessage);
     }
   };
 
@@ -232,38 +354,47 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
     report: CommunityScamReport,
     nextStatus: CommunityScamReport['status']
   ) => {
-    if (!adminMode || report.isSeeded) return;
+    if (!adminMode || report.isSeeded || report.id.startsWith('local_rpt_')) return;
     try {
       await moderateCommunityScamReport(report.id, nextStatus, report.riskLevel);
       onReportUpdated(report.id, { status: nextStatus });
-      setActionMessage(`Updated status for "${report.title}" to ${statusLabel(nextStatus).text}.`);
+      notifyOrSet(
+        `Updated status for "${report.title}" to ${statusLabel(nextStatus, bundle).text}.`,
+        'info',
+        setActionMessage
+      );
     } catch {
-      setActionMessage('Moderation update failed.');
+      notifyOrSet('Moderation update failed.', 'error', setActionMessage);
     }
   };
 
+  const totalSightings = reports.reduce((sum, r) => sum + r.confirmCount, 0);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="recent-reports-view">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold text-[#111815] dark:text-[#eef4f1] tracking-tight">
-            {copy.navCommunity}
+        <div className="space-y-1.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F294A] dark:text-[#eef4fb] tracking-tight">
+            {bundle.recentReportsNav}
           </h1>
-          <p className="text-sm text-stone-600 dark:text-[#a6bab2]">
-            Browse verified scam campaigns reported by the public and submit suspected fraud indicators for verification.
+          <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#b2c4da]">
+            {bundle.recentReportsSubtitlePrefix} (
+            {interpolateTemplate(bundle.recentReportsCountTemplate, { count: totalSightings })}) —{' '}
+            {bundle.recentReportsSubtitleSuffix}
           </p>
         </div>
         <button
           type="button"
+          data-testid="toggle-report-form-btn"
           onClick={() => {
             setShowForm((prev) => !prev);
             setFormError(null);
             setFormSuccess(null);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-xl transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-slate-950 bg-orange-600 hover:bg-orange-700 dark:bg-orange-400 dark:hover:bg-orange-300 rounded-xl transition-colors text-center shrink-0"
         >
           <Flag className="w-4 h-4" aria-hidden="true" />
-          {showForm ? 'Close Report Form' : copy.reportScamCta}
+          {showForm ? bundle.closeFormBtn : bundle.addManualReportBtn}
         </button>
       </header>
 
@@ -277,39 +408,26 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
         </div>
       )}
 
-      {/* Report Submission Form */}
+      {/* Report Submission Form (Works with Zero Sign-In Required) */}
       {showForm && (
         <section
-          aria-label="Submit a suspected scam report"
-          className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(17,24,21,0.03)]"
+          aria-label={bundle.formHeading}
+          className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(15,41,74,0.04)]"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100 dark:border-[#1e2925]">
-            <div>
-              <h2 className="font-display text-base font-semibold text-[#111815] dark:text-[#eef4f1]">
-                Report a Suspected Scam
-              </h2>
-              <p className="text-xs text-stone-500 dark:text-[#96aaa2]">
-                Personal numbers, OTPs, and email addresses are automatically redacted before saving.
-              </p>
-            </div>
-            {(!user || !user.emailVerified) && (
-              <button
-                type="button"
-                disabled={isAuthenticating}
-                onClick={onSignIn}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 disabled:opacity-55 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                {isAuthenticating ? 'Signing in…' : 'Sign in to publish'}
-              </button>
-            )}
+          <div className="pb-4 border-b border-slate-100 dark:border-[#1e2c42]">
+            <h2 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb]">
+              {bundle.formHeading}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-[#96abc6] mt-0.5">
+              {bundle.formSubheading}
+            </p>
           </div>
 
           <form onSubmit={handleSubmitReport} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label htmlFor="report-title" className="text-xs font-medium text-stone-800 dark:text-[#c7d6d0]">
-                  Short Alert Title
+                <label htmlFor="report-title" className="text-xs font-semibold text-[#0F294A] dark:text-[#c7d6e8]">
+                  {bundle.formTitleLabel}
                 </label>
                 <input
                   id="report-title"
@@ -317,43 +435,43 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                   maxLength={120}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Fake courier customs fee SMS link"
-                  className="w-full rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] px-3.5 py-2 text-sm text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 dark:focus:ring-emerald-400/20"
+                  placeholder={bundle.formTitleLabel}
+                  className="w-full rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] px-3.5 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/15"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label htmlFor="report-category" className="text-xs font-medium text-stone-800 dark:text-[#c7d6d0]">
-                    Scam Category
+                  <label htmlFor="report-category" className="text-xs font-semibold text-[#0F294A] dark:text-[#c7d6e8]">
+                    {bundle.formCategoryLabel}
                   </label>
                   <select
                     id="report-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ScamReportCategory)}
-                    className="w-full rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] px-3 py-2 text-sm text-[#111815] dark:text-[#eef4f1] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] px-3 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none"
                   >
                     {CATEGORIES.filter((c) => c !== 'All').map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {categoryLabel(cat, bundle)}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="report-risk" className="text-xs font-medium text-stone-800 dark:text-[#c7d6d0]">
-                    Estimated Risk
+                  <label htmlFor="report-risk" className="text-xs font-semibold text-[#0F294A] dark:text-[#c7d6e8]">
+                    {bundle.formRiskLabel}
                   </label>
                   <select
                     id="report-risk"
                     value={riskLevel}
                     onChange={(e) => setRiskLevel(e.target.value as RiskLevel)}
-                    className="w-full rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] px-3 py-2 text-sm text-[#111815] dark:text-[#eef4f1] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] px-3 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none"
                   >
                     {RISK_OPTIONS.map((lvl) => (
                       <option key={lvl} value={lvl}>
-                        {lvl}
+                        {localizeRiskLevel(lvl, bundle)}
                       </option>
                     ))}
                   </select>
@@ -362,8 +480,8 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="report-indicator" className="text-xs font-medium text-stone-800 dark:text-[#c7d6d0]">
-                Suspicious URL, UPI ID, or Message Snippet
+              <label htmlFor="report-indicator" className="text-xs font-semibold text-[#0F294A] dark:text-[#c7d6e8]">
+                {bundle.formIndicatorLabel}
               </label>
               <input
                 id="report-indicator"
@@ -372,13 +490,13 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                 value={indicator}
                 onChange={(e) => setIndicator(e.target.value)}
                 placeholder="http://fake-bank-kyc.xyz or scammer.refund@okaxis"
-                className="w-full rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] px-3.5 py-2 text-sm font-mono text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 dark:focus:ring-emerald-400/20"
+                className="w-full rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] px-3.5 py-2 text-sm font-mono text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/15"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="report-description" className="text-xs font-medium text-stone-800 dark:text-[#c7d6d0]">
-                How the Scam Operates
+              <label htmlFor="report-description" className="text-xs font-semibold text-[#0F294A] dark:text-[#c7d6e8]">
+                {bundle.formDescLabel}
               </label>
               <textarea
                 id="report-description"
@@ -386,8 +504,8 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                 maxLength={600}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Explain what the sender asked you to do so others can avoid it."
-                className="w-full rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] px-3.5 py-2 text-sm text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 dark:focus:ring-emerald-400/20"
+                placeholder={bundle.formDescLabel}
+                className="w-full rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] px-3.5 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/15"
               />
             </div>
 
@@ -401,16 +519,16 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap"
+                className="px-5 py-2 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap"
               >
-                {submitting ? 'Submitting…' : 'Submit Report'}
+                {submitting ? bundle.savingLabel : bundle.saveReportBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="px-4 py-2 text-sm font-medium text-stone-700 dark:text-[#eef4f1] bg-white dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-50 dark:hover:bg-[#232f2b] rounded-xl transition-colors whitespace-nowrap"
+                className="px-4 py-2 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap"
               >
-                Cancel
+                {bundle.cancelBtn}
               </button>
             </div>
           </form>
@@ -418,27 +536,27 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       )}
 
       {/* Search & Category Filter Controls */}
-      <section className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-4 space-y-4 shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
+      <section className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-4 space-y-4 shadow-[0_1px_2px_rgba(15,41,74,0.04)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search
-              className="w-4 h-4 text-stone-400 dark:text-[#7f948c] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-slate-400 dark:text-[#7f94b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search community scam alerts"
-              placeholder="Search domains, UPI handles, or keywords…"
-              className="w-full rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] ps-9 pe-3 py-2 text-sm text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none"
+              aria-label={bundle.searchReportsPlaceholder}
+              placeholder={bundle.searchReportsPlaceholder}
+              className="w-full rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] ps-9 pe-3 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none"
             />
           </div>
 
           <div
             role="tablist"
-            aria-label="Filter reports by category"
-            className="flex flex-wrap items-center gap-1 p-1 bg-stone-100 dark:bg-[#0e1412] rounded-xl"
+            aria-label={bundle.formCategoryLabel}
+            className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-[#0b1320] rounded-xl"
           >
             {CATEGORIES.map((cat) => {
               const active = selectedCategory === cat;
@@ -451,11 +569,11 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                   onClick={() => setSelectedCategory(cat)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-white dark:bg-[#1b2421] text-[#111815] dark:text-emerald-300 shadow-xs'
-                      : 'text-stone-600 dark:text-[#96aaa2] hover:text-[#111815] dark:hover:text-[#eef4f1]'
+                      ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526] font-semibold'
+                      : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
                   }`}
                 >
-                  {cat}
+                  {categoryLabel(cat, bundle)}
                 </button>
               );
             })}
@@ -463,68 +581,77 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
         </div>
 
         {actionMessage && (
-          <p role="status" className="text-xs font-medium text-emerald-800 dark:text-emerald-300 px-1">
+          <p role="status" className="text-xs font-medium text-[#0F294A] dark:text-[#38BDF8] px-1">
             {actionMessage}
           </p>
         )}
       </section>
 
-      {/* Community Feed List */}
-      <section className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
+      {/* Reported Scams List with Counts */}
+      <section className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,41,74,0.04)]">
         {isLoadingReports ? (
           <div className="p-6 space-y-4 animate-pulse">
-            <div className="h-16 bg-stone-100 dark:bg-[#1b2421] rounded-xl" />
-            <div className="h-16 bg-stone-100 dark:bg-[#1b2421] rounded-xl" />
-            <div className="h-16 bg-stone-100 dark:bg-[#1b2421] rounded-xl" />
+            <div className="h-16 bg-slate-100 dark:bg-[#162236] rounded-xl" />
+            <div className="h-16 bg-slate-100 dark:bg-[#162236] rounded-xl" />
+            <div className="h-16 bg-slate-100 dark:bg-[#162236] rounded-xl" />
           </div>
         ) : filteredReports.length === 0 ? (
           <div className="p-10 text-center space-y-2">
-            <p className="text-sm font-semibold text-[#111815] dark:text-[#eef4f1]">
-              No matching community alerts
+            <p className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              {bundle.noMatchingReports}
             </p>
-            <p className="text-xs text-stone-500 dark:text-[#96aaa2]">
-              Try a different keyword or category, or submit a new suspected scam above.
+            <p className="text-xs text-slate-500 dark:text-[#96abc6]">
+              {bundle.noMatchingReportsHint}
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-stone-200 dark:divide-[#24302c]" data-testid="community-reports-list">
+          <ul className="divide-y divide-slate-200 dark:divide-[#24344d]" data-testid="community-reports-list">
             {filteredReports.map((item) => {
-              const st = statusLabel(item.status);
-              const alreadyConfirmed = confirmedIds.has(item.id);
+              const st = statusLabel(item.status, bundle);
+              const itemKey = normalizeIndicatorKey(item.indicator) || item.id;
+              const alreadyConfirmed = confirmedIds.has(item.id) || confirmedIds.has(itemKey);
 
               return (
-                <li key={item.id} className="p-5 sm:p-6 hover:bg-stone-50/50 dark:hover:bg-[#1b2421]/50 transition-colors">
+                <li key={item.id} className="p-5 sm:p-6 hover:bg-slate-50/60 dark:hover:bg-[#162236]/50 transition-colors">
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                     <div className="space-y-2 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 dark:text-[#96aaa2]">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-[#96abc6]">
                         <span className={`inline-flex items-center gap-1 ${st.color}`}>
                           <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           {st.text}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>{item.category}</span>
+                        <span>{categoryLabel(item.category, bundle)}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-medium text-stone-700 dark:text-[#eef4f1]">{item.riskLevel} Risk</span>
+                        <span className="font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                          {localizeRiskLevel(item.riskLevel, bundle)} {bundle.riskSuffix}
+                        </span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {item.confirmCount} sighting{item.confirmCount === 1 ? '' : 's'}
+                        <span
+                          data-testid={`report-count-${item.id}`}
+                          className="font-mono font-bold text-orange-600 dark:text-orange-400 tabular-nums"
+                        >
+                          {item.confirmCount}{' '}
+                          {item.confirmCount === 1
+                            ? bundle.reportUnitSingular
+                            : bundle.reportUnitPlural}
                         </span>
                       </div>
 
-                      <h3 className="font-display text-base font-semibold text-[#111815] dark:text-[#eef4f1]">
+                      <h3 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb]">
                         {item.title}
                       </h3>
 
-                      <div className="font-mono text-xs text-[#111815] dark:text-[#eef4f1] bg-[#fafaf8] dark:bg-[#0e1412] border border-stone-200 dark:border-[#24302c] rounded-lg px-3 py-1.5 break-all">
+                      <div className="font-mono text-xs text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#0b1320] border border-slate-200 dark:border-[#24344d] rounded-lg px-3 py-1.5 break-all">
                         {item.indicator}
                       </div>
 
-                      <p className="text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
+                      <p className="text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
                         {item.description}
                       </p>
 
-                      <div className="text-xs text-stone-500 dark:text-[#7f948c]">
-                        Reported by {item.reporterAlias} ·{' '}
+                      <div className="text-xs text-slate-500 dark:text-[#8fa5c2]">
+                        {bundle.reportedByLabel} {item.reporterAlias} ·{' '}
                         <span className="font-mono tabular-nums">
                           {formatSafeDate(item.createdAt)}
                         </span>
@@ -536,43 +663,43 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onInspectIndicator(item.indicator)}
-                          aria-label={`Inspect indicator for ${item.title}`}
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-xl transition-colors whitespace-nowrap"
+                          aria-label={`${bundle.inspectIndicatorBtn}: ${item.title}`}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-xl transition-colors text-center"
                         >
-                          Inspect Indicator
-                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          {bundle.inspectIndicatorBtn}
+                          <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         </button>
                       )}
                       <button
                         type="button"
                         disabled={alreadyConfirmed || item.status === 'dismissed'}
                         onClick={() => void handleConfirmSighting(item)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#111815] dark:text-[#eef4f1] bg-white dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-50 dark:hover:bg-[#232f2b] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] disabled:opacity-50 rounded-xl transition-colors text-center"
                       >
-                        <ThumbsUp className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                        {alreadyConfirmed ? 'Sighting Confirmed' : 'I Saw This Too'}
+                        <ThumbsUp className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+                        {alreadyConfirmed ? bundle.sightingRecordedBtn : bundle.sawThisTooBtn}
                       </button>
 
-                      {adminMode && !item.isSeeded && (
+                      {adminMode && !item.isSeeded && !item.id.startsWith('local_rpt_') && (
                         <div className="flex items-center gap-2">
                           {item.status !== 'verified_threat' && (
                             <button
                               type="button"
                               onClick={() => void handleModerate(item, 'verified_threat')}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:text-[#061a14] bg-emerald-50 dark:bg-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-300 rounded-lg whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:text-[#071526] bg-emerald-50 dark:bg-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-300 rounded-lg whitespace-nowrap"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              Verify
+                              {bundle.verifyModerationBtn}
                             </button>
                           )}
                           {item.status !== 'dismissed' && (
                             <button
                               type="button"
                               onClick={() => void handleModerate(item, 'dismissed')}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-stone-700 dark:text-[#c7d6d0] bg-stone-100 dark:bg-[#1b2421] hover:bg-stone-200 dark:hover:bg-[#232f2b] rounded-lg whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#c7d6e8] bg-slate-100 dark:bg-[#162236] hover:bg-slate-200 dark:hover:bg-[#1d2d47] rounded-lg whitespace-nowrap"
                             >
                               <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                              Dismiss
+                              {bundle.dismissLabel}
                             </button>
                           )}
                         </div>

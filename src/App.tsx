@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpenCheck,
   Contrast,
   Download,
   Globe,
@@ -26,14 +27,21 @@ import {
   fetchCloudScanHistory,
   fetchCloudTranslationHistory,
   fetchCommunityScamReports,
+  fetchTranslatedGuideBundle,
+  fetchTranslatedUiBundle,
+  getCachedTranslatedUiBundle,
+  loadLocalCommunityReports,
   loadLocalScanHistory,
   loadLocalTranslationHistory,
   saveCloudScanRecord,
   saveCloudTranslationRecord,
+  saveLocalCommunityReport,
   saveLocalScanHistory,
   saveLocalTranslationHistory,
+  submitCommunityScamReport,
   syncUserProfile,
   updateCloudUserPreferences,
+  type UiTranslationFallbackReason,
 } from './services/cyberkavachService';
 import type {
   ActiveModule,
@@ -52,6 +60,15 @@ import {
   UI_TRANSLATIONS,
 } from './data/translations';
 import {
+  getStaticExtendedUiBundle,
+  type ExtendedUiBundle,
+} from './data/uiBundle';
+import { interpolateTemplate } from './data/en';
+import {
+  getStaticGuideBundle,
+  type GuideUiBundle,
+} from './data/guideBundle';
+import {
   detectPreferredDarkMode,
   detectPreferredHighContrast,
   getDocumentDirection,
@@ -60,6 +77,8 @@ import {
   safeStorageSet,
 } from './utils/browserCompat';
 import {
+  detectBrowserUiLanguage,
+  getTranslationLanguageOption,
   isSupportedTranslationLanguage,
   isSupportedUiLanguage,
   type TranslationLanguageCode,
@@ -68,6 +87,11 @@ import {
   optimisticallyRemoveById,
   restoreRemovedItem,
 } from './utils/optimisticHelpers';
+import {
+  mergeCommunityReports,
+  mergeScanHistoryItems,
+  mergeTranslationHistoryItems,
+} from './utils/dedupeHelpers';
 import { downloadPortableOfflineDemo } from './utils/offlineDemo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CyberkavachLogo } from './components/CyberkavachLogo';
@@ -80,6 +104,7 @@ import { MessageScannerView } from './components/MessageScannerView';
 import { UrlScannerView } from './components/UrlScannerView';
 import { QrScannerView } from './components/QrScannerView';
 import { TranslatorView } from './components/TranslatorView';
+import { AwarenessView } from './components/AwarenessView';
 import {
   CommunityWatchView,
   type CommunityReportPrefill,
@@ -101,8 +126,10 @@ function loadInitialPreferences(): UserPreferences {
   try {
     const raw = safeStorageGet(PREFERENCES_STORAGE_KEY);
     if (!raw) {
+      const detectedLang = detectBrowserUiLanguage();
       return {
         ...DEFAULT_PREFERENCES,
+        preferredLanguage: detectedLang,
         darkMode: detectPreferredDarkMode(),
       };
     }
@@ -112,7 +139,7 @@ function loadInitialPreferences(): UserPreferences {
         typeof parsed.preferredLanguage === 'string' &&
         isSupportedUiLanguage(parsed.preferredLanguage)
           ? parsed.preferredLanguage
-          : DEFAULT_PREFERENCES.preferredLanguage,
+          : detectBrowserUiLanguage(),
       defaultTranslationTarget:
         typeof parsed.defaultTranslationTarget === 'string' &&
         isSupportedTranslationLanguage(parsed.defaultTranslationTarget)
@@ -146,6 +173,7 @@ function CyberkavachWorkspace() {
     sessionRevision,
     authReady,
     isAuthenticating,
+    isSignInModalOpen,
     authNotice,
     clearAuthNotice,
     openSignInModal,
@@ -167,8 +195,8 @@ function CyberkavachWorkspace() {
   const [translationHistory, setTranslationHistory] = useState<TranslationHistoryItem[]>(() =>
     loadLocalTranslationHistory()
   );
-  const [communityReports, setCommunityReports] = useState<CommunityScamReport[]>(
-    SEEDED_COMMUNITY_REPORTS
+  const [communityReports, setCommunityReports] = useState<CommunityScamReport[]>(() =>
+    mergeCommunityReports([...loadLocalCommunityReports(), ...SEEDED_COMMUNITY_REPORTS])
   );
   const [isLoadingReports, setIsLoadingReports] = useState<boolean>(true);
   const [totalRedactions, setTotalRedactions] = useState<number>(0);
@@ -182,7 +210,121 @@ function CyberkavachWorkspace() {
   const [toast, setToast] = useState<ToastNotice | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const copy = UI_TRANSLATIONS[preferences.preferredLanguage] ?? UI_TRANSLATIONS.en;
+  const [isTranslatingUi, setIsTranslatingUi] = useState<boolean>(false);
+  const [uiTranslationNotice, setUiTranslationNotice] =
+    useState<UiTranslationFallbackReason>(null);
+  const effectiveDisplayLanguage: SupportedLanguage =
+    uiTranslationNotice &&
+    preferences.preferredLanguage !== 'en' &&
+    preferences.preferredLanguage !== 'ta'
+      ? 'en'
+      : preferences.preferredLanguage;
+  const copy = UI_TRANSLATIONS[effectiveDisplayLanguage] ?? UI_TRANSLATIONS.en;
+  const [uiBundle, setUiBundle] = useState<ExtendedUiBundle>(
+    () =>
+      getCachedTranslatedUiBundle(preferences.preferredLanguage) ??
+      getStaticExtendedUiBundle(preferences.preferredLanguage)
+  );
+  const [guideBundle, setGuideBundle] = useState<GuideUiBundle>(() =>
+    getStaticGuideBundle(preferences.preferredLanguage)
+  );
+  const [liveLanguageAnnouncement, setLiveLanguageAnnouncement] = useState<string>('');
+  const uiBundleReqRef = useRef(0);
+  const guideBundleReqRef = useRef(0);
+  const prevLanguageRef = useRef(preferences.preferredLanguage);
+
+  useEffect(() => {
+    const lang = preferences.preferredLanguage;
+    const reqId = ++uiBundleReqRef.current;
+
+    const announceSwitch = (resolvedBundle: ExtendedUiBundle) => {
+      if (prevLanguageRef.current !== lang) {
+        prevLanguageRef.current = lang;
+        const langMeta = getTranslationLanguageOption(lang);
+        setLiveLanguageAnnouncement(
+          interpolateTemplate(resolvedBundle.languageChangedAnnouncement, {
+            language: `${langMeta.nativeLabel} (${langMeta.label})`,
+          })
+        );
+      }
+    };
+
+    if (lang === 'en' || lang === 'ta') {
+      const staticBundle = getStaticExtendedUiBundle(lang);
+      setUiBundle(staticBundle);
+      setIsTranslatingUi(false);
+      setUiTranslationNotice(null);
+      announceSwitch(staticBundle);
+      return;
+    }
+
+    const cached = getCachedTranslatedUiBundle(lang);
+    if (cached) {
+      setUiBundle(cached);
+      setIsTranslatingUi(false);
+      setUiTranslationNotice(null);
+      announceSwitch(cached);
+      return;
+    }
+
+    if (preferences.localOnlyMode) {
+      const fallbackBundle = getStaticExtendedUiBundle(lang);
+      setUiBundle(fallbackBundle);
+      setIsTranslatingUi(false);
+      setUiTranslationNotice('local_only_uncached');
+      announceSwitch(fallbackBundle);
+      return;
+    }
+
+    setUiTranslationNotice(null);
+    setIsTranslatingUi(true);
+
+    let active = true;
+    void fetchTranslatedUiBundle(lang, { localOnly: preferences.localOnlyMode })
+      .then((result) => {
+        if (!active || uiBundleReqRef.current !== reqId) return;
+        setUiBundle(result.bundle);
+        setIsTranslatingUi(false);
+        setUiTranslationNotice(result.fallbackReason);
+        announceSwitch(result.bundle);
+      })
+      .catch(() => {
+        if (!active || uiBundleReqRef.current !== reqId) return;
+        const fallbackBundle = getStaticExtendedUiBundle(lang);
+        setUiBundle(fallbackBundle);
+        setIsTranslatingUi(false);
+        setUiTranslationNotice('error');
+        announceSwitch(fallbackBundle);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [preferences.preferredLanguage, preferences.localOnlyMode]);
+
+  useEffect(() => {
+    const lang = preferences.preferredLanguage;
+    const reqId = ++guideBundleReqRef.current;
+    setGuideBundle(getStaticGuideBundle(lang));
+
+    if (activeModule !== 'guide' || lang === 'en' || lang === 'ta') {
+      return;
+    }
+
+    let active = true;
+    void fetchTranslatedGuideBundle(lang, { localOnly: preferences.localOnlyMode })
+      .then((bundle) => {
+        if (!active || guideBundleReqRef.current !== reqId) return;
+        setGuideBundle(bundle);
+      })
+      .catch(() => {
+        // Keep static fallback guide bundle gracefully
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeModule, preferences.preferredLanguage, preferences.localOnlyMode]);
 
   const showToast = useCallback(
     (
@@ -222,16 +364,17 @@ function CyberkavachWorkspace() {
     root.classList.toggle('dark', preferences.darkMode);
     root.classList.toggle('cyberkavach-large-text', preferences.largeTextMode);
     root.classList.toggle('cyberkavach-high-contrast', highContrastMode);
-    root.lang = preferences.preferredLanguage;
-    root.dir = getDocumentDirection(preferences.preferredLanguage);
+    root.lang = effectiveDisplayLanguage;
+    root.dir = getDocumentDirection(effectiveDisplayLanguage);
+    document.title = `CyberKavach · ${copy.tagline}`;
     safeStorageSet(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences));
-  }, [preferences, highContrastMode]);
+  }, [preferences, effectiveDisplayLanguage, highContrastMode, copy.tagline]);
 
   useEffect(() => {
     safeStorageSet(HIGH_CONTRAST_STORAGE_KEY, highContrastMode ? 'true' : 'false');
   }, [highContrastMode]);
 
-  // Initial Firestore connectivity & public Community Watch reports load
+  // Initial Firestore connectivity & public Recent Reports load (merged with localStorage reports)
   useEffect(() => {
     let active = true;
     const loadReports = async () => {
@@ -243,14 +386,12 @@ function CyberkavachWorkspace() {
         }
         const live = await fetchCommunityScamReports();
         if (!active) return;
-        const liveIds = new Set(live.map((r) => r.id));
-        const merged = [
-          ...live,
-          ...SEEDED_COMMUNITY_REPORTS.filter((seed) => !liveIds.has(seed.id)),
-        ];
-        setCommunityReports(merged);
+        const local = loadLocalCommunityReports();
+        setCommunityReports(
+          mergeCommunityReports([...local, ...live, ...SEEDED_COMMUNITY_REPORTS])
+        );
       } catch {
-        // Keep seeded advisories gracefully when Firestore is unavailable
+        // Keep local + seeded reports gracefully when Firestore is unavailable
       } finally {
         if (active) setIsLoadingReports(false);
       }
@@ -280,25 +421,18 @@ function CyberkavachWorkspace() {
         if (!active) return;
         setPreferences((prev) => ({
           ...cloudPrefs,
-          // Preserve explicit Local-Only choice during GitHub Pages static build unless synced
           localOnlyMode:
             typeof cloudPrefs.localOnlyMode === 'boolean'
               ? cloudPrefs.localOnlyMode
               : prev.localOnlyMode,
         }));
         const localScans = loadLocalScanHistory();
-        const cloudScanIds = new Set(cloudScans.map((s) => s.id));
-        setScanHistory([
-          ...cloudScans,
-          ...localScans.filter((s) => !cloudScanIds.has(s.id)),
-        ]);
+        setScanHistory(mergeScanHistoryItems([...cloudScans, ...localScans], 25));
 
         const localTrn = loadLocalTranslationHistory();
-        const cloudTrnIds = new Set(cloudTranslations.map((t) => t.id));
-        setTranslationHistory([
-          ...cloudTranslations,
-          ...localTrn.filter((t) => !cloudTrnIds.has(t.id)),
-        ]);
+        setTranslationHistory(
+          mergeTranslationHistoryItems([...cloudTranslations, ...localTrn], 25)
+        );
       } catch {
         // Fall back seamlessly to local history if Firestore read fails
       }
@@ -347,6 +481,55 @@ function CyberkavachWorkspace() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const handleQuickReportFromScan = useCallback(
+    (input: {
+      title: string;
+      category: CommunityScamReport['category'];
+      indicator: string;
+      description: string;
+      riskLevel: AnalysisReport['riskLevel'];
+    }) => {
+      const saved = saveLocalCommunityReport({
+        ...input,
+        reporterAlias:
+          user?.displayName || user?.email?.split('@')[0] || 'Community Member',
+      });
+
+      setCommunityReports((prev) => mergeCommunityReports([saved.report, ...prev]));
+
+      if (user && user.emailVerified && !saved.wasIncremented) {
+        void submitCommunityScamReport(user, input)
+          .then((cloudCreated) => {
+            setCommunityReports((prev) => mergeCommunityReports([cloudCreated, ...prev]));
+          })
+          .catch(() => {
+            // Local storage report already persisted cleanly
+          });
+      }
+
+      showToast(
+        saved.wasIncremented
+          ? uiBundle.toastUpdatedReportCount
+          : uiBundle.toastSavedReport,
+        'success',
+        {
+          label: uiBundle.toastViewReportsBtn,
+          onAction: () => {
+            handleNavigate('community');
+          },
+        }
+      );
+    },
+    [
+      user,
+      showToast,
+      handleNavigate,
+      uiBundle.toastUpdatedReportCount,
+      uiBundle.toastSavedReport,
+      uiBundle.toastViewReportsBtn,
+    ]
+  );
+
   const handleScanCompleted = useCallback(
     (report: AnalysisReport, rawInput: string) => {
       if (report.redaction.redactionCount > 0) {
@@ -358,7 +541,7 @@ function CyberkavachWorkspace() {
       if (user && user.emailVerified && !preferences.localOnlyMode) {
         void saveCloudScanRecord(user.uid, report, rawInput)
           .then((saved) => {
-            setScanHistory((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)].slice(0, 25));
+            setScanHistory((prev) => mergeScanHistoryItems([saved, ...prev], 25));
           })
           .catch(() => {
             const localItem: ScanHistoryItem = {
@@ -373,7 +556,7 @@ function CyberkavachWorkspace() {
               source: 'local',
             };
             saveLocalScanHistory(localItem);
-            setScanHistory((prev) => [localItem, ...prev].slice(0, 25));
+            setScanHistory((prev) => mergeScanHistoryItems([localItem, ...prev], 25));
           });
         return;
       }
@@ -390,7 +573,7 @@ function CyberkavachWorkspace() {
         source: 'local',
       };
       saveLocalScanHistory(localItem);
-      setScanHistory((prev) => [localItem, ...prev.filter((x) => x.id !== localItem.id)].slice(0, 25));
+      setScanHistory((prev) => mergeScanHistoryItems([localItem, ...prev], 25));
     },
     [user, preferences.localOnlyMode]
   );
@@ -410,8 +593,8 @@ function CyberkavachWorkspace() {
       }
 
       let undone = false;
-      showToast(`Removed "${removedItem.scamType}" from history.`, 'info', {
-        label: 'Undo',
+      showToast(`${removedItem.scamType}`, 'info', {
+        label: uiBundle.toastUndoBtn,
         onAction: () => {
           undone = true;
           setScanHistory((curr) => restoreRemovedItem(curr, removedItem, removedIndex));
@@ -432,14 +615,14 @@ function CyberkavachWorkspace() {
         }, 400);
       }
     },
-    [scanHistory, user, showToast]
+    [scanHistory, user, showToast, uiBundle.toastUndoBtn]
   );
 
   const handleClearLocalHistory = useCallback(() => {
     clearLocalScanHistory();
     setScanHistory((prev) => prev.filter((item) => item.source !== 'local'));
-    showToast('Cleared local browser scan history.', 'info');
-  }, [showToast]);
+    showToast(uiBundle.toastClearedHistory, 'info');
+  }, [showToast, uiBundle.toastClearedHistory]);
 
   const handleTranslationCompleted = useCallback(
     (rawSourceText: string, result: TextTranslationResult) => {
@@ -454,7 +637,7 @@ function CyberkavachWorkspace() {
         void saveCloudTranslationRecord(user.uid, rawSourceText, result)
           .then((saved) => {
             setTranslationHistory((prev) =>
-              [saved, ...prev.filter((x) => x.id !== saved.id)].slice(0, 25)
+              mergeTranslationHistoryItems([saved, ...prev], 25)
             );
           })
           .catch(() => {
@@ -469,7 +652,9 @@ function CyberkavachWorkspace() {
               source: 'local',
             };
             saveLocalTranslationHistory(localItem);
-            setTranslationHistory((prev) => [localItem, ...prev].slice(0, 25));
+            setTranslationHistory((prev) =>
+              mergeTranslationHistoryItems([localItem, ...prev], 25)
+            );
           });
         return;
       }
@@ -486,7 +671,7 @@ function CyberkavachWorkspace() {
       };
       saveLocalTranslationHistory(localItem);
       setTranslationHistory((prev) =>
-        [localItem, ...prev.filter((x) => x.id !== localItem.id)].slice(0, 25)
+        mergeTranslationHistoryItems([localItem, ...prev], 25)
       );
     },
     [user]
@@ -510,8 +695,8 @@ function CyberkavachWorkspace() {
       }
 
       let undone = false;
-      showToast('Removed translation from history.', 'info', {
-        label: 'Undo',
+      showToast(item.detectedLanguage, 'info', {
+        label: uiBundle.toastUndoBtn,
         onAction: () => {
           undone = true;
           setTranslationHistory((curr) => restoreRemovedItem(curr, removedItem, removedIndex));
@@ -534,29 +719,29 @@ function CyberkavachWorkspace() {
         }, 400);
       }
     },
-    [translationHistory, user, showToast]
+    [translationHistory, user, showToast, uiBundle.toastUndoBtn]
   );
 
   const handleClearLocalTranslations = useCallback(() => {
     clearLocalTranslationHistory();
     setTranslationHistory((prev) => prev.filter((item) => item.source !== 'local'));
-    showToast('Cleared local translation history.', 'info');
-  }, [showToast]);
+    showToast(uiBundle.toastClearedHistory, 'info');
+  }, [showToast, uiBundle.toastClearedHistory]);
 
   const handleDownloadOfflineDemo = useCallback(() => {
     try {
       const { filename } = downloadPortableOfflineDemo();
-      showToast(`Downloaded ${filename} for offline use.`, 'success');
+      showToast(`${uiBundle.toastOfflineDemoDownloaded} (${filename})`, 'success');
     } catch {
-      showToast('Unable to generate offline demo file in this browser.', 'error');
+      showToast(uiBundle.toastOfflineDemoError, 'error');
     }
-  }, [showToast]);
+  }, [showToast, uiBundle.toastOfflineDemoDownloaded, uiBundle.toastOfflineDemoError]);
 
   const accountLabel = useMemo(() => {
-    if (!user) return 'Guest (Local Browser)';
-    if (user.isAnonymous) return 'Anonymous Guest';
-    return user.displayName || user.email || 'Signed-in User';
-  }, [user]);
+    if (!user) return uiBundle.localBrowserLabel;
+    if (user.isAnonymous) return uiBundle.anonymousGuestLabel;
+    return user.displayName || user.email || uiBundle.verifiedAccountLabel;
+  }, [user, uiBundle.localBrowserLabel, uiBundle.anonymousGuestLabel, uiBundle.verifiedAccountLabel]);
 
   const navItems: Array<{
     id: ActiveModule;
@@ -564,39 +749,95 @@ function CyberkavachWorkspace() {
     Icon: React.ElementType;
   }> = [
     { id: 'overview', label: copy.navOverview, Icon: LayoutDashboard },
-    { id: 'message', label: copy.navMessage, Icon: MessageSquareWarning },
     { id: 'url', label: copy.navUrl, Icon: Globe },
+    { id: 'message', label: copy.navMessage, Icon: MessageSquareWarning },
+    { id: 'awareness', label: uiBundle.awarenessNav, Icon: BookOpenCheck },
+    { id: 'community', label: uiBundle.recentReportsNav, Icon: Users },
     { id: 'qr', label: copy.navQr, Icon: QrCode },
     { id: 'translate', label: copy.navTranslate, Icon: Languages },
-    { id: 'community', label: copy.navCommunity, Icon: Users },
   ];
 
+  const isTamil = preferences.preferredLanguage === 'ta';
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f5f3] dark:bg-[#0b0f0e] text-[#111815] dark:text-[#eef4f1] transition-colors">
+    <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-[#09111e] text-[#0F294A] dark:text-[#eef4fb] transition-colors">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#0F294A] focus:text-white focus:text-xs focus:font-semibold"
+      >
+        {uiBundle.skipToContentLabel}
+      </a>
+
+      <div
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+        data-testid="language-live-announcer"
+      >
+        {liveLanguageAnnouncement}
+      </div>
+
       {/* Top Workspace Header */}
-      <header className="no-print sticky top-0 z-40 bg-white/95 dark:bg-[#131917]/95 backdrop-blur border-b border-stone-200 dark:border-[#24302c]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      <header className="no-print sticky top-0 z-40 bg-white/95 dark:bg-[#111b2b]/95 backdrop-blur border-b border-slate-200 dark:border-[#24344d]">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6">
           {/* Top Utility Row */}
-          <div className="min-h-16 py-2 flex items-center justify-between gap-2">
+          <div className="min-h-16 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => handleNavigate('overview')}
-              className="flex items-center gap-2 sm:gap-2.5 text-start shrink-0 rounded-lg focus:outline-none"
+              className="order-1 flex items-center gap-2 sm:gap-2.5 text-start shrink-0 rounded-lg focus:outline-none"
             >
               <CyberkavachLogo size={26} />
               <div>
-                <div className="font-display text-sm sm:text-lg font-bold tracking-tight text-[#111815] dark:text-[#eef4f1] leading-none">
-                  CYBERKAVACH
+                <div className="font-display text-sm sm:text-lg font-bold tracking-tight text-[#0F294A] dark:text-[#eef4fb] leading-none">
+                  CyberKavach
                 </div>
-                <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hidden sm:block mt-0.5">
+                <div className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 hidden sm:block mt-0.5">
                   {copy.tagline}
                 </div>
               </div>
             </button>
 
-            {/* Right Controls */}
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              <div className="w-[104px] sm:w-44 min-w-0">
+            {/* Instant 1-Click English / Tamil Toggle */}
+            <div
+              role="group"
+              aria-label={copy.languageLabel}
+              className="order-2 ms-auto inline-flex items-center p-0.5 rounded-lg border border-slate-300 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#0b1320] shrink-0"
+            >
+              <button
+                type="button"
+                data-testid="quick-lang-en"
+                aria-pressed={preferences.preferredLanguage === 'en'}
+                onClick={() =>
+                  updatePreferences((prev) => ({ ...prev, preferredLanguage: 'en' }))
+                }
+                className={`px-2 py-1 text-[11px] font-bold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  preferences.preferredLanguage === 'en'
+                    ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526]'
+                    : 'text-slate-600 dark:text-[#b2c4da] hover:text-[#0F294A] dark:hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                data-testid="quick-lang-ta"
+                aria-pressed={isTamil}
+                onClick={() =>
+                  updatePreferences((prev) => ({ ...prev, preferredLanguage: 'ta' }))
+                }
+                className={`px-2 py-1 text-[11px] font-bold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  isTamil
+                    ? 'bg-orange-600 dark:bg-orange-400 text-white dark:text-slate-950'
+                    : 'text-slate-600 dark:text-[#b2c4da] hover:text-[#0F294A] dark:hover:text-white'
+                }`}
+              >
+                தமிழ்
+              </button>
+            </div>
+
+            <div className="order-4 w-full sm:order-3 sm:w-48 shrink-0 flex items-center gap-2">
+              <div className="flex-1 min-w-0">
                 <LanguagePicker
                   id="header-ui-language"
                   ariaLabel={copy.languageLabel}
@@ -614,9 +855,27 @@ function CyberkavachWorkspace() {
                   size="sm"
                   align="right"
                   placement="bottom"
+                  labels={{
+                    searchPlaceholder: uiBundle.pickerSearchPlaceholder,
+                    allLabel: uiBundle.pickerAllLabel,
+                    noMatchLabel: uiBundle.pickerNoMatchLabel,
+                    showAllBtn: uiBundle.pickerShowAllBtn,
+                    languagesCountLabel: uiBundle.pickerLanguagesCountLabel,
+                  }}
                 />
               </div>
+              {isTranslatingUi && (
+                <span
+                  data-testid="ui-translating-indicator"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60 whitespace-nowrap shrink-0"
+                >
+                  {uiBundle.translatingUiLabel}
+                </span>
+              )}
+            </div>
 
+            {/* Right Utility Controls */}
+            <div className="order-3 sm:order-4 flex items-center gap-1 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() =>
@@ -624,14 +883,14 @@ function CyberkavachWorkspace() {
                 }
                 aria-pressed={preferences.darkMode}
                 aria-label={copy.darkThemeLabel}
-                title={preferences.darkMode ? 'Switch to Light theme' : 'Switch to Obsidian Dark theme'}
+                title={copy.darkThemeLabel}
                 data-testid="theme-toggle-btn"
-                className="p-2 rounded-lg border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#1b2421] text-stone-700 dark:text-[#eef4f1] hover:bg-stone-50 dark:hover:bg-[#232f2b] transition-colors shrink-0"
+                className="p-2 rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-50 dark:hover:bg-[#1d2d47] transition-colors shrink-0"
               >
                 {preferences.darkMode ? (
-                  <Sun className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                  <Sun className="w-4 h-4 text-orange-400" aria-hidden="true" />
                 ) : (
-                  <Moon className="w-4 h-4 text-stone-700" aria-hidden="true" />
+                  <Moon className="w-4 h-4 text-[#0F294A]" aria-hidden="true" />
                 )}
               </button>
 
@@ -648,28 +907,28 @@ function CyberkavachWorkspace() {
                 data-testid="large-text-toggle-btn"
                 className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   preferences.largeTextMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-white dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-50 dark:hover:bg-[#232f2b]'
+                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
+                    : 'bg-white dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-slate-700 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
                 }`}
               >
                 <TypeIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Text+</span>
+                <span>{uiBundle.textPlusLabel}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setHighContrastMode((prev) => !prev)}
                 aria-pressed={highContrastMode}
-                title="High Contrast Mode"
+                title={uiBundle.contrastLabel}
                 data-testid="contrast-toggle-btn"
                 className={`hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   highContrastMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-white dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-50 dark:hover:bg-[#232f2b]'
+                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
+                    : 'bg-white dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-slate-700 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
                 }`}
               >
                 <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Contrast</span>
+                <span>{uiBundle.contrastLabel}</span>
               </button>
 
               <button
@@ -685,12 +944,12 @@ function CyberkavachWorkspace() {
                 data-testid="local-only-toggle-btn"
                 className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   preferences.localOnlyMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-white dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-stone-700 dark:text-[#c7d6d0] hover:bg-stone-50 dark:hover:bg-[#232f2b]'
+                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
+                    : 'bg-white dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-slate-700 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
                 }`}
               >
                 <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Local-Only</span>
+                <span>{uiBundle.localOnlyShortLabel}</span>
               </button>
 
               <AccountMenu
@@ -699,6 +958,7 @@ function CyberkavachWorkspace() {
                 isAuthenticating={isAuthenticating}
                 localOnlyMode={preferences.localOnlyMode}
                 copy={copy}
+                bundle={uiBundle}
                 onOpenSignIn={() => openSignInModal('signin')}
                 onSwitchGoogleAccount={() => void switchAccount()}
                 onResendVerification={() => void resendVerification()}
@@ -710,10 +970,10 @@ function CyberkavachWorkspace() {
 
           {/* Primary Navigation Strip */}
           <nav
-            aria-label="Primary security modules"
-            className="flex items-center justify-between gap-2 pb-2.5 overflow-x-auto no-scrollbar"
+            aria-label={uiBundle.navAriaLabel}
+            className="flex items-center justify-between gap-2 pb-2.5 overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar"
           >
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 md:flex-wrap">
               {navItems.map(({ id, label, Icon }) => {
                 const active = activeModule === id;
                 return (
@@ -723,10 +983,10 @@ function CyberkavachWorkspace() {
                     data-testid={`nav-tab-${id}`}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => handleNavigate(id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-emerald-700 dark:bg-emerald-400 text-white dark:text-[#061a14] font-semibold'
-                        : 'text-stone-600 dark:text-[#a6bab2] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#1b2421]'
+                        ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526] font-semibold'
+                        : 'text-slate-600 dark:text-[#b2c4da] hover:text-[#0F294A] dark:hover:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236]'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -741,34 +1001,57 @@ function CyberkavachWorkspace() {
               data-testid="nav-tab-guide"
               aria-current={activeModule === 'guide' ? 'page' : undefined}
               onClick={() => handleNavigate('guide')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 activeModule === 'guide'
-                  ? 'bg-emerald-700 dark:bg-emerald-400 text-white dark:text-[#061a14] font-semibold'
-                  : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                  ? 'bg-orange-600 dark:bg-orange-400 text-white dark:text-slate-950 font-semibold'
+                  : 'text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30'
               }`}
             >
               <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>How to Use</span>
+              <span>{uiBundle.howToUseBtn}</span>
             </button>
           </nav>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
-        {/* Email verification or auth status banner */}
-        {authNotice && (
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+        {uiTranslationNotice && (
           <div
             role="status"
-            className="no-print p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950 dark:text-emerald-100"
+            data-testid="ui-translation-notice"
+            className="no-print p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950 dark:text-amber-100"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden="true" />
+              <span>
+                {uiTranslationNotice === 'local_only_uncached'
+                  ? uiBundle.translateLocalOnlyNotice
+                  : uiBundle.translateFallbackNotice}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUiTranslationNotice(null)}
+              className="font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
+            >
+              {uiBundle.dismissLabel}
+            </button>
+          </div>
+        )}
+
+        {authNotice && !isSignInModalOpen && (
+          <div
+            role="status"
+            className="no-print p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0F294A] dark:text-blue-100"
           >
             <span>{authNotice}</span>
             <button
               type="button"
               onClick={clearAuthNotice}
-              className="font-semibold text-emerald-800 dark:text-emerald-300 hover:underline whitespace-nowrap"
+              className="font-semibold text-orange-600 dark:text-orange-400 hover:underline whitespace-nowrap"
             >
-              Dismiss
+              {uiBundle.dismissLabel}
             </button>
           </div>
         )}
@@ -781,7 +1064,7 @@ function CyberkavachWorkspace() {
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden="true" />
               <span>
-                Verify your email address to enable Private Cloud Sync and Community Watch reporting.
+                {uiBundle.verifyEmailBannerText}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -789,17 +1072,17 @@ function CyberkavachWorkspace() {
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void resendVerification()}
-                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#1b2421] border border-amber-300 dark:border-amber-700/70 font-semibold hover:bg-amber-100/60 transition-colors whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#162236] border border-amber-300 dark:border-amber-700/70 font-semibold hover:bg-amber-100/60 transition-colors whitespace-nowrap"
               >
-                Resend Email
+                {uiBundle.resendEmailShortBtn}
               </button>
               <button
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void refreshSession()}
-                className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition-colors whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-orange-600 text-white font-semibold hover:bg-orange-700 transition-colors whitespace-nowrap"
               >
-                Refresh Status
+                {uiBundle.refreshStatusShortBtn}
               </button>
             </div>
           </div>
@@ -807,7 +1090,9 @@ function CyberkavachWorkspace() {
 
         {activeModule === 'overview' && (
           <OverviewView
+            language={preferences.preferredLanguage}
             copy={copy}
+            bundle={uiBundle}
             scanHistory={scanHistory}
             communityReports={communityReports}
             totalRedactions={totalRedactions}
@@ -826,39 +1111,42 @@ function CyberkavachWorkspace() {
           />
         )}
 
-        {activeModule === 'message' && (
-          <MessageScannerView
-            language={preferences.preferredLanguage}
-            copy={copy}
-            localOnlyMode={preferences.localOnlyMode}
-            prefillText={quickMessagePrefill}
-            onClearPrefill={() => setQuickMessagePrefill(null)}
-            onScanCompleted={handleScanCompleted}
-            onSummaryCopied={() =>
-              showToast('Safe threat summary copied to clipboard.', 'success')
-            }
-            onPrefillCommunityReport={(prefill) => {
-              setCommunityPrefill(prefill);
-              handleNavigate('community');
-            }}
-          />
-        )}
-
         {activeModule === 'url' && (
           <UrlScannerView
             language={preferences.preferredLanguage}
             copy={copy}
+            bundle={uiBundle}
             localOnlyMode={preferences.localOnlyMode}
             prefillUrl={quickUrlPrefill}
             onClearPrefill={() => setQuickUrlPrefill(null)}
             onScanCompleted={handleScanCompleted}
             onSummaryCopied={() =>
-              showToast('Safe link report summary copied to clipboard.', 'success')
+              showToast(uiBundle.toastCopiedSummary, 'success')
             }
-            onPrefillCommunityReport={(prefill) => {
-              setCommunityPrefill(prefill);
-              handleNavigate('community');
-            }}
+            onQuickReportScam={handleQuickReportFromScan}
+          />
+        )}
+
+        {activeModule === 'message' && (
+          <MessageScannerView
+            language={preferences.preferredLanguage}
+            copy={copy}
+            bundle={uiBundle}
+            localOnlyMode={preferences.localOnlyMode}
+            prefillText={quickMessagePrefill}
+            onClearPrefill={() => setQuickMessagePrefill(null)}
+            onScanCompleted={handleScanCompleted}
+            onSummaryCopied={() =>
+              showToast(uiBundle.toastCopiedSummary, 'success')
+            }
+            onQuickReportScam={handleQuickReportFromScan}
+          />
+        )}
+
+        {activeModule === 'awareness' && (
+          <AwarenessView
+            bundle={uiBundle}
+            onCheckExample={handleQuickCheck}
           />
         )}
 
@@ -866,17 +1154,15 @@ function CyberkavachWorkspace() {
           <QrScannerView
             language={preferences.preferredLanguage}
             copy={copy}
+            bundle={uiBundle}
             localOnlyMode={preferences.localOnlyMode}
             prefillPayload={quickQrPrefill}
             onClearPrefill={() => setQuickQrPrefill(null)}
             onScanCompleted={handleScanCompleted}
             onSummaryCopied={() =>
-              showToast('Safe QR inspection summary copied to clipboard.', 'success')
+              showToast(uiBundle.toastCopiedSummary, 'success')
             }
-            onPrefillCommunityReport={(prefill) => {
-              setCommunityPrefill(prefill);
-              handleNavigate('community');
-            }}
+            onQuickReportScam={handleQuickReportFromScan}
           />
         )}
 
@@ -884,6 +1170,7 @@ function CyberkavachWorkspace() {
           <TranslatorView
             language={preferences.preferredLanguage}
             copy={copy}
+            bundle={uiBundle}
             localOnlyMode={preferences.localOnlyMode}
             defaultTargetLanguage={preferences.defaultTranslationTarget}
             onDefaultTargetLanguageChange={(lang: TranslationLanguageCode) =>
@@ -906,13 +1193,15 @@ function CyberkavachWorkspace() {
         {activeModule === 'community' && (
           <CommunityWatchView
             user={user}
-            copy={copy}
+            language={preferences.preferredLanguage}
+            localOnlyMode={preferences.localOnlyMode}
+            bundle={uiBundle}
             reports={communityReports}
             isLoadingReports={isLoadingReports}
             prefill={communityPrefill}
             onClearPrefill={() => setCommunityPrefill(null)}
             onReportSubmitted={(created) =>
-              setCommunityReports((prev) => [created, ...prev])
+              setCommunityReports((prev) => mergeCommunityReports([created, ...prev]))
             }
             onReportUpdated={(reportId, patch) =>
               setCommunityReports((prev) =>
@@ -929,13 +1218,13 @@ function CyberkavachWorkspace() {
               }
             }}
             onNotify={(message, tone) => showToast(message, tone)}
-            onSignIn={() => openSignInModal('signin')}
-            isAuthenticating={isAuthenticating}
           />
         )}
 
         {activeModule === 'guide' && (
           <HowToUseView
+            bundle={guideBundle}
+            uiBundle={uiBundle}
             localOnlyMode={preferences.localOnlyMode}
             darkMode={preferences.darkMode}
             largeTextMode={preferences.largeTextMode}
@@ -966,18 +1255,22 @@ function CyberkavachWorkspace() {
         )}
       </main>
 
-      {/* Workspace Footer */}
-      <footer className="no-print border-t border-stone-200 dark:border-[#24302c] bg-white dark:bg-[#131917] mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-stone-500 dark:text-[#96aaa2]">
+      {/* Workspace Footer with Prominent Disclaimer */}
+      <footer className="no-print border-t border-slate-200 dark:border-[#24344d] bg-white dark:bg-[#111b2b] mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600 dark:text-[#b2c4da]">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[#111815] dark:text-[#eef4f1] font-semibold">
-              <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-              <span>CYBERKAVACH · Privacy-First Fraud Prevention</span>
+            <div className="flex items-center gap-2 text-[#0F294A] dark:text-[#eef4fb] font-bold">
+              <ShieldCheck className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+              <span>CyberKavach · {copy.tagline}</span>
             </div>
-            <p>
-              Risk scores provide guidance, not a guarantee. Report cyber fraud in India at{' '}
-              <strong className="text-stone-700 dark:text-[#c7d6d0]">cybercrime.gov.in</strong> or dial{' '}
-              <strong className="text-stone-700 dark:text-[#c7d6d0]">1930</strong>.
+            <p className="font-medium text-[#0F294A] dark:text-[#eef4fb]" data-testid="footer-disclaimer">
+              {uiBundle.disclaimerText}
+            </p>
+            <p className="text-slate-500 dark:text-[#96abc6]">
+              {uiBundle.footerHelplinePrefix}{' '}
+              <strong className="text-[#0F294A] dark:text-[#38BDF8]">cybercrime.gov.in</strong>{' '}
+              {uiBundle.footerHelplineMiddle}{' '}
+              <strong className="text-orange-600 dark:text-orange-400">1930</strong>
             </p>
           </div>
 
@@ -985,26 +1278,30 @@ function CyberkavachWorkspace() {
             <button
               type="button"
               onClick={() => handleNavigate('guide')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#111815] dark:text-[#eef4f1] bg-[#f4f5f3] dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-200/70 dark:hover:bg-[#232f2b] rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-100 dark:hover:bg-[#1d2d47] rounded-lg transition-colors whitespace-nowrap"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-              How to Use
+              <HelpCircle className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+              {uiBundle.howToUseBtn}
             </button>
             <button
               type="button"
               data-testid="footer-download-offline-demo-btn"
               onClick={handleDownloadOfflineDemo}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              Download Portable Offline Demo (.html)
+              {uiBundle.offlineDemoBtn}
             </button>
           </div>
         </div>
       </footer>
 
-      <SignInModal />
-      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+      <SignInModal bundle={uiBundle} />
+      <ToastBanner
+        toast={toast}
+        closeLabel={uiBundle.closeToastAriaLabel}
+        onDismiss={() => setToast(null)}
+      />
     </div>
   );
 }

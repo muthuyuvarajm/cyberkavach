@@ -128,7 +128,7 @@ export const ARCHITECTURE_LAYERS: ArchitectureLayer[] = [
   {
     name: 'Browser Layer (On-Device)',
     role: 'Runs locally before any network call',
-    items: 'QR image decoder, PII auto-masker, instant phishing & UPI rules, 57 UI languages, Light/Obsidian & Text+ controls.',
+    items: 'QR image decoder, PII auto-masker, instant phishing & UPI rules, 57 UI languages, Light/Dark Navy & Text+ controls.',
   },
   {
     name: 'Server Layer (Protected API)',
@@ -151,7 +151,7 @@ export const GUIDE_TOOL_WALKTHROUGHS: GuideToolWalkthrough[] = [
     steps: [
       'Click the Instant Smart Check box on Overview.',
       'Paste any link, UPI string, or suspicious message.',
-      'Click Inspect Now to open the matching scanner with an instant score.',
+      'Click Check Safely to open the matching scanner with an instant score.',
     ],
     exampleInput: 'http://sbi-kyc-verify-update.xyz/pan-login',
     tip: 'Click any "Try:" preset below the bar to test safely in one click.',
@@ -169,7 +169,7 @@ export const GUIDE_TOOL_WALKTHROUGHS: GuideToolWalkthrough[] = [
     steps: [
       'Open Scam Messages and paste the message text.',
       'Keep personal detail masking checked so OTPs and numbers are hidden.',
-      'Click Analyze for Scams to see red flags and exact next steps.',
+      'Click Analyze Risk to see red flags and exact next steps.',
     ],
     exampleInput:
       'URGENT: Your bank account will be blocked tonight. Update PAN KYC immediately at http://bank-kyc-alert.xyz and confirm OTP 482910.',
@@ -188,7 +188,7 @@ export const GUIDE_TOOL_WALKTHROUGHS: GuideToolWalkthrough[] = [
     whenToUse: 'Before tapping an unfamiliar website, shortened link, or bank login URL.',
     steps: [
       'Copy the link address without opening it.',
-      'Paste it into Phishing URLs and click Scan URL.',
+      'Paste it into Phishing URLs and click Check Link.',
       'Check the domain breakdown to see if it is an official site or lookalike.',
     ],
     exampleInput: 'http://sbi-kyc-verify-update.xyz/pan-login',
@@ -206,7 +206,7 @@ export const GUIDE_TOOL_WALKTHROUGHS: GuideToolWalkthrough[] = [
     whenToUse: 'Before scanning a refund QR, cashback sticker, or payment request.',
     steps: [
       'Open QR Code Safety and upload a QR screenshot or use your camera.',
-      'CYBERKAVACH decodes the hidden link or UPI payee safely without opening it.',
+      'CyberKavach decodes the hidden link or UPI payee safely without opening it.',
       'Check the payee name, requested amount, and risk score before paying.',
     ],
     exampleInput:
@@ -241,7 +241,7 @@ export const GUIDE_TOOL_WALKTHROUGHS: GuideToolWalkthrough[] = [
     steps: [
       'Open Community Watch and search by domain, UPI ID, or category.',
       'Click Inspect Indicator to scan an alert, or I Saw This Too to confirm it.',
-      'Sign in (optional) and click Report Suspected Scam to share a new alert.',
+      'Click Report a Scam to share a new alert (no sign-in needed; personal data is masked).',
     ],
     exampleInput: 'http://sbi-kyc-verify-update.xyz/login',
     tip: 'Browsing and searching Community Watch works without signing in.',
@@ -301,12 +301,12 @@ export const GUIDE_FAQS: GuideFaqItem[] = [
     id: 'safe-to-paste',
     question: 'Is it safe to paste a scam link or SMS here?',
     answer:
-      'Yes. CYBERKAVACH reads text and links safely without opening them or launching payment apps. OTPs, phone numbers, Aadhaar, PAN, emails, and card numbers are automatically masked before AI analysis.',
+      'Yes. CyberKavach reads text and links safely without opening them or launching payment apps. OTPs, phone numbers, Aadhaar, PAN, emails, and card numbers are automatically masked before AI analysis.',
     keywords: ['safe', 'paste', 'privacy', 'pii', 'mask', 'otp', 'click'],
   },
   {
     id: 'need-account',
-    question: 'Do I need to sign in to use CYBERKAVACH?',
+    question: 'Do I need to sign in to use CyberKavach?',
     answer:
       'No. All scanners, translations, display settings, and Community Watch search work without signing in. Sign-in is optional for syncing private history across devices and submitting new Community Watch alerts.',
     keywords: ['account', 'sign in', 'login', 'guest', 'free', 'sync'],
@@ -322,7 +322,7 @@ export const GUIDE_FAQS: GuideFaqItem[] = [
     id: 'languages-accessibility',
     question: 'How do I change language, theme, or text size?',
     answer:
-      'Use the workspace bar right below the top menu to switch between 57 UI languages (including RTL scripts), Light or Obsidian Dark theme, larger Text+, and High-Contrast mode.',
+      'Use the header bar right at the top to toggle EN | தமிழ், switch across 57 UI languages (including RTL scripts), Light or Dark Navy theme, larger Text+, and High-Contrast mode.',
     keywords: ['language', 'hindi', 'tamil', 'arabic', 'dark', 'font', 'text', 'contrast', 'accessibility'],
   },
   {

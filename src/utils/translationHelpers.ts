@@ -1,136 +1,134 @@
 import type { AiRedFlag, AnalysisReport } from '../types/cyberkavach';
 
 export type UiLanguageCode =
-  // India — Official (English + All 22 Scheduled Languages) (23)
+  // India & South Asia (15)
   | 'en'
+  | 'ta'
   | 'hi'
   | 'bn'
   | 'te'
   | 'mr'
-  | 'ta'
-  | 'ur'
   | 'gu'
   | 'kn'
   | 'ml'
-  | 'or'
   | 'pa'
+  | 'or'
   | 'as'
-  | 'mai'
-  | 'sat'
-  | 'ks'
+  | 'ur'
   | 'ne'
-  | 'kok'
-  | 'sd'
-  | 'doi'
-  | 'mni'
-  | 'brx'
-  | 'sa'
-  // India — Regional (6)
-  | 'bho'
-  | 'raj'
-  | 'hne'
-  | 'bgc'
-  | 'tcy'
-  | 'lus'
-  // Europe (9)
+  | 'si'
+  // Europe (20)
   | 'es'
   | 'fr'
   | 'de'
   | 'pt'
   | 'it'
-  | 'ru'
   | 'nl'
-  | 'pl'
+  | 'ru'
   | 'uk'
-  // East & Southeast Asia (9)
+  | 'pl'
+  | 'cs'
+  | 'ro'
+  | 'el'
+  | 'sv'
+  | 'no'
+  | 'da'
+  | 'fi'
+  | 'hu'
+  | 'bg'
+  | 'sr'
+  | 'hr'
+  // Middle East (4)
+  | 'tr'
+  | 'ar'
+  | 'he'
+  | 'fa'
+  // East Asia (5)
   | 'zh'
   | 'zh-TW'
   | 'ja'
   | 'ko'
+  | 'mn'
+  // Southeast Asia (7)
+  | 'th'
+  | 'vi'
   | 'id'
   | 'ms'
-  | 'vi'
-  | 'th'
   | 'tl'
-  // Middle East, North Africa & Central Asia (4)
-  | 'ar'
-  | 'fa'
-  | 'he'
-  | 'tr'
-  // Sub-Saharan Africa (4)
+  | 'my'
+  | 'km'
+  // Africa (6)
   | 'sw'
   | 'am'
-  | 'yo'
   | 'ha'
-  // Americas & Oceania Regional (2)
-  | 'ht'
-  | 'mi';
+  | 'yo'
+  | 'zu'
+  | 'af';
 
 export const UI_LANGUAGE_CODES: readonly UiLanguageCode[] = [
-  // India — Official (23)
+  // India & South Asia (15)
   'en',
+  'ta',
   'hi',
   'bn',
   'te',
   'mr',
-  'ta',
-  'ur',
   'gu',
   'kn',
   'ml',
-  'or',
   'pa',
+  'or',
   'as',
-  'mai',
-  'sat',
-  'ks',
+  'ur',
   'ne',
-  'kok',
-  'sd',
-  'doi',
-  'mni',
-  'brx',
-  'sa',
-  // India — Regional (6)
-  'bho',
-  'raj',
-  'hne',
-  'bgc',
-  'tcy',
-  'lus',
-  // Europe (9)
+  'si',
+  // Europe (20)
   'es',
   'fr',
   'de',
   'pt',
   'it',
-  'ru',
   'nl',
-  'pl',
+  'ru',
   'uk',
-  // East & Southeast Asia (9)
+  'pl',
+  'cs',
+  'ro',
+  'el',
+  'sv',
+  'no',
+  'da',
+  'fi',
+  'hu',
+  'bg',
+  'sr',
+  'hr',
+  // Middle East (4)
+  'tr',
+  'ar',
+  'he',
+  'fa',
+  // East Asia (5)
   'zh',
   'zh-TW',
   'ja',
   'ko',
+  'mn',
+  // Southeast Asia (7)
+  'th',
+  'vi',
   'id',
   'ms',
-  'vi',
-  'th',
   'tl',
-  // Middle East, North Africa & Central Asia (4)
-  'ar',
-  'fa',
-  'he',
-  'tr',
-  // Sub-Saharan Africa (4)
+  'my',
+  'km',
+  // Africa (6)
   'sw',
   'am',
-  'yo',
   'ha',
-  // Americas & Oceania Regional (2)
-  'ht',
-  'mi',
+  'yo',
+  'zu',
+  'af',
 ] as const;
 
 const UI_LANGUAGE_SET = new Set<string>(UI_LANGUAGE_CODES);
@@ -139,38 +137,79 @@ export function isSupportedUiLanguage(code: string): code is UiLanguageCode {
   return UI_LANGUAGE_SET.has(code);
 }
 
+export function detectBrowserUiLanguage(candidates?: readonly string[]): UiLanguageCode {
+  const rawList: string[] = [];
+  if (Array.isArray(candidates) && candidates.length > 0) {
+    rawList.push(...candidates);
+  } else if (typeof navigator !== 'undefined') {
+    if (Array.isArray(navigator.languages)) {
+      rawList.push(...navigator.languages);
+    }
+    if (typeof navigator.language === 'string') {
+      rawList.push(navigator.language);
+    }
+  }
+
+  for (const tag of rawList) {
+    if (typeof tag !== 'string' || !tag.trim()) continue;
+    const normalized = tag.trim();
+    const lower = normalized.toLowerCase();
+    if (lower === 'zh-tw' || lower === 'zh-hant' || lower.startsWith('zh-hant-')) {
+      return 'zh-TW';
+    }
+    if (lower === 'fil' || lower.startsWith('fil-')) {
+      return 'tl';
+    }
+    if (lower === 'nb' || lower === 'nn' || lower.startsWith('nb-') || lower.startsWith('nn-')) {
+      return 'no';
+    }
+    if (lower === 'iw' || lower.startsWith('iw-')) {
+      return 'he';
+    }
+    if (isSupportedUiLanguage(normalized)) {
+      return normalized;
+    }
+    const base = lower.split(/[-_]/)[0] ?? '';
+    if (isSupportedUiLanguage(base)) {
+      return base;
+    }
+  }
+
+  return 'en';
+}
+
 export type TranslationLanguageCode =
   | UiLanguageCode
-  // Additional South Asia & Indian Regional (9)
+  // Additional Indian Scheduled & South Asian (21)
+  | 'mai'
+  | 'sat'
+  | 'ks'
+  | 'kok'
+  | 'sd'
+  | 'doi'
+  | 'mni'
+  | 'brx'
+  | 'sa'
+  | 'bho'
+  | 'raj'
+  | 'hne'
+  | 'bgc'
+  | 'tcy'
+  | 'lus'
   | 'awa'
   | 'mag'
   | 'mwr'
   | 'kha'
-  | 'si'
   | 'ps'
-  | 'my'
   | 'dz'
   | 'dv'
-  // Additional East & Southeast Asia (7)
+  // Additional East & Southeast Asia (5)
   | 'yue'
-  | 'km'
   | 'lo'
   | 'jv'
   | 'su'
   | 'ceb'
-  | 'mn'
-  // Additional Europe (20)
-  | 'el'
-  | 'sv'
-  | 'ro'
-  | 'cs'
-  | 'hu'
-  | 'fi'
-  | 'da'
-  | 'no'
-  | 'bg'
-  | 'hr'
-  | 'sr'
+  // Additional Europe (9)
   | 'sk'
   | 'sl'
   | 'lt'
@@ -189,18 +228,18 @@ export type TranslationLanguageCode =
   | 'kk'
   | 'uz'
   | 'ky'
-  // Additional Sub-Saharan Africa (8)
+  // Additional Sub-Saharan Africa (6)
   | 'ig'
-  | 'zu'
   | 'xh'
-  | 'af'
   | 'so'
   | 'om'
   | 'rw'
   | 'mg'
-  // Additional Americas & Oceania (6)
+  // Americas & Oceania (8)
+  | 'ht'
   | 'qu'
   | 'gn'
+  | 'mi'
   | 'sm'
   | 'haw'
   | 'fj'
@@ -438,6 +477,11 @@ export interface TranslatedReportPayload {
   summary: string;
   redFlags: AiRedFlag[];
   recommendedActions: string[];
+  heuristicSignals?: Array<{
+    id?: string;
+    title?: string;
+    detail?: string;
+  }>;
 }
 
 const TRANSLATION_LANGUAGE_MAP = new Map<string, TranslationLanguageOption>(
@@ -513,6 +557,27 @@ export function mergeTranslatedReportFields(
         )
       : original.recommendedActions;
 
+  const translatedSignalById = new Map<string, { title?: string; detail?: string }>();
+  if (Array.isArray(translated.heuristicSignals)) {
+    translated.heuristicSignals.forEach((sig, idx) => {
+      if (!sig || typeof sig !== 'object') return;
+      const key = typeof sig.id === 'string' && sig.id.trim() ? sig.id.trim() : `__idx_${idx}`;
+      translatedSignalById.set(key, sig);
+    });
+  }
+
+  const safeHeuristicSignals = original.heuristicSignals.map((origSig, idx) => {
+    const match =
+      translatedSignalById.get(origSig.id) ?? translatedSignalById.get(`__idx_${idx}`);
+    if (!match) return origSig;
+    return {
+      ...origSig,
+      title: typeof match.title === 'string' && match.title.trim() ? match.title.trim() : origSig.title,
+      detail:
+        typeof match.detail === 'string' && match.detail.trim() ? match.detail.trim() : origSig.detail,
+    };
+  });
+
   return {
     ...original,
     scamType: translated.scamType?.trim() || original.scamType,
@@ -520,5 +585,6 @@ export function mergeTranslatedReportFields(
     summary: translated.summary?.trim() || original.summary,
     redFlags: safeRedFlags,
     recommendedActions: safeActions,
+    heuristicSignals: safeHeuristicSignals,
   };
 }

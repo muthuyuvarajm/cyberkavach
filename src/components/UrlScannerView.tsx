@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ClipboardPaste, Globe, RotateCcw, Search, WifiOff } from 'lucide-react';
-import type { AnalysisReport, SupportedLanguage } from '../types/cyberkavach';
+import { ClipboardPaste, Globe, Loader2, RotateCcw, Search, Sparkles, WifiOff } from 'lucide-react';
+import type { AnalysisReport, CommunityScamReport, SupportedLanguage } from '../types/cyberkavach';
 import { SAMPLE_URLS, type UiCopy } from '../data/translations';
+import { localizeUrlSampleLabel, type ExtendedUiBundle } from '../data/uiBundle';
 import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
@@ -9,14 +10,15 @@ import { RiskReportPanel } from './RiskReportPanel';
 interface UrlScannerViewProps {
   language: SupportedLanguage;
   copy: UiCopy;
+  bundle: ExtendedUiBundle;
   localOnlyMode: boolean;
   prefillUrl?: string | null;
   onClearPrefill?: () => void;
   onScanCompleted: (report: AnalysisReport, rawInput: string) => void;
   onSummaryCopied?: () => void;
-  onPrefillCommunityReport: (prefill: {
+  onQuickReportScam: (input: {
     title: string;
-    category: 'Phishing URL';
+    category: CommunityScamReport['category'];
     indicator: string;
     description: string;
     riskLevel: AnalysisReport['riskLevel'];
@@ -26,17 +28,21 @@ interface UrlScannerViewProps {
 export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
   language,
   copy,
+  bundle,
   localOnlyMode,
   prefillUrl,
   onClearPrefill,
   onScanCompleted,
   onSummaryCopied,
-  onPrefillCommunityReport,
+  onQuickReportScam,
 }) => {
   const [urlInput, setUrlInput] = useState(prefillUrl ?? '');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [report, setReport] = useState<AnalysisReport | null>(null);
+  const [sampleCursor, setSampleCursor] = useState(0);
+  const [scanRunId, setScanRunId] = useState(0);
+  const [reportedRunId, setReportedRunId] = useState<number | null>(null);
   const handledPrefillRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
@@ -66,7 +72,7 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
   const handlePasteClipboard = async () => {
     try {
       if (!navigator.clipboard?.readText) {
-        setValidationError('Clipboard read is not supported here — paste directly with Ctrl+V or Cmd+V.');
+        setValidationError(bundle.clipboardUnsupportedError);
         return;
       }
       const text = await navigator.clipboard.readText();
@@ -74,23 +80,23 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
         setUrlInput(text.trim());
         setValidationError(null);
       } else {
-        setValidationError('Your clipboard is empty. Copy a link first or type it below.');
+        setValidationError(bundle.clipboardEmptyError);
       }
     } catch {
-      setValidationError('Browser blocked clipboard access — click the input box and press Ctrl+V or Cmd+V.');
+      setValidationError(bundle.clipboardBlockedError);
     }
   };
 
   const runScan = async (overrideUrl?: string) => {
     const target = (overrideUrl ?? urlInput).trim();
     if (target.length < 4 || !target.includes('.')) {
-      setValidationError('Enter a valid website address (for example, https://example.com).');
+      setValidationError(bundle.validUrlError);
       return;
     }
 
     const reqId = ++requestIdRef.current;
+    setScanRunId(reqId);
     setValidationError(null);
-    // Optimistic 0ms structural domain inspection while AI enriches explanation
     const optimisticReport = buildInstantOptimisticReport({
       scanType: 'url',
       content: target,
@@ -126,36 +132,56 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
     }
   };
 
+  const handleTryExample = () => {
+    const sample = SAMPLE_URLS[sampleCursor % SAMPLE_URLS.length];
+    setSampleCursor((prev) => (prev + 1) % SAMPLE_URLS.length);
+    setUrlInput(sample.url);
+    setValidationError(null);
+    void runScan(sample.url);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void runScan();
   };
 
+  const isCurrentScanReported = Boolean(report && scanRunId > 0 && reportedRunId === scanRunId);
+
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="font-display text-2xl font-bold text-[#111815] dark:text-[#eef4f1] tracking-tight">
+      <header className="space-y-1.5">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F294A] dark:text-[#eef4fb] tracking-tight">
           {copy.navUrl}
         </h1>
-        <p className="text-sm text-stone-600 dark:text-[#a6bab2]">
-          Inspect any web link without opening it. CYBERKAVACH checks brand lookalikes, punycode spoofing, direct IP hosts, shorteners, and encryption.
+        <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#b2c4da]">
+          {bundle.urlSubtitle}
         </p>
       </header>
 
-      <section className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
+      <section className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(15,41,74,0.04)]">
         {localOnlyMode && (
-          <div className="flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
-            <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              Local-Only Mode is active — URL rules run strictly on your device with zero network requests.
-            </span>
+          <div className="flex items-center gap-2 text-xs font-medium text-[#0F294A] dark:text-[#38BDF8]">
+            <WifiOff className="w-3.5 h-3.5 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+            <span>{bundle.urlLocalNotice}</span>
           </div>
         )}
 
-        <div className="space-y-2">
-          <span className="text-xs font-medium text-stone-500 dark:text-[#96aaa2] block">
-            Test with a sample link:
-          </span>
+        {/* Instant Demo Button + 5 Samples (3 Scam, 2 Safe) */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 dark:text-[#96abc6]">
+              {bundle.urlSamplesLabel}
+            </span>
+            <button
+              type="button"
+              data-testid="url-try-example-btn"
+              onClick={handleTryExample}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white dark:text-slate-950 bg-orange-600 hover:bg-orange-700 dark:bg-orange-400 dark:hover:bg-orange-300 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              {bundle.tryExampleBtn}
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             {SAMPLE_URLS.map((sample) => (
               <button
@@ -164,10 +190,15 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
                 onClick={() => {
                   setUrlInput(sample.url);
                   setValidationError(null);
+                  void runScan(sample.url);
                 }}
-                className="px-3 py-1.5 text-xs font-medium text-stone-700 dark:text-[#c7d6d0] bg-[#f4f5f3] dark:bg-[#1b2421] hover:bg-stone-200/80 dark:hover:bg-[#232f2b] border border-stone-200/80 dark:border-[#2a3833] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  sample.kind === 'safe'
+                    ? 'text-emerald-800 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/70 border-emerald-200 dark:border-emerald-800/60'
+                    : 'text-[#0F294A] dark:text-[#c7d6e8] bg-[#f8fafc] dark:bg-[#0b1320] hover:bg-slate-100 dark:hover:bg-[#1a2942] border-slate-200 dark:border-[#24344d]'
+                }`}
               >
-                {sample.label}
+                {localizeUrlSampleLabel(sample.id, sample.label, bundle)}
               </button>
             ))}
           </div>
@@ -178,24 +209,24 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="phishing-url-input"
-                className="text-sm font-medium text-[#111815] dark:text-[#eef4f1]"
+                className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]"
               >
-                Website URL to Inspect
+                {bundle.urlInputLabel}
               </label>
               <button
                 type="button"
                 onClick={() => void handlePasteClipboard()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline whitespace-nowrap"
               >
                 <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
-                Paste
+                {bundle.pasteBtn}
               </button>
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="flex-1 flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-[#f7f8f6] dark:bg-[#0e1412] border border-stone-200 dark:border-[#2a3833] focus-within:border-emerald-700 dark:focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-700/15 dark:focus-within:ring-emerald-400/20 transition-all">
+              <div className="flex-1 flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-[#f8fafc] dark:bg-[#0b1320] border border-slate-300 dark:border-[#2d405e] focus-within:border-[#0F294A] dark:focus-within:border-[#38BDF8] focus-within:ring-2 focus-within:ring-[#0F294A]/15 dark:focus-within:ring-[#38BDF8]/20 transition-all">
                 <div dir="ltr" className="relative flex-1 min-w-0">
                   <Globe
-                    className="w-4 h-4 text-stone-400 dark:text-[#7f948c] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-4 h-4 text-slate-400 dark:text-[#7f94b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -206,17 +237,21 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
                       setUrlInput(e.target.value);
                       if (validationError) setValidationError(null);
                     }}
-                    placeholder="https://suspicious-link.example/login"
-                    className="w-full rounded-lg bg-transparent ps-9 pe-3 py-2 text-sm font-mono text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:outline-none"
+                    placeholder={bundle.urlInputPlaceholder}
+                    className="w-full rounded-lg bg-transparent ps-9 pe-3 py-2 text-sm font-mono text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isAnalyzing}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Search className="w-4 h-4" aria-hidden="true" />
-                  {isAnalyzing ? copy.scanningLabel : 'Scan URL'}
+                  {isAnalyzing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  {isAnalyzing ? copy.scanningLabel : bundle.checkLinkBtn}
                 </button>
               </div>
               {urlInput && (
@@ -229,10 +264,10 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
                     setReport(null);
                     setValidationError(null);
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-stone-700 dark:text-[#eef4f1] bg-white dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-50 dark:hover:bg-[#232f2b] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                  Clear
+                  {bundle.clearBtn}
                 </button>
               )}
             </div>
@@ -249,19 +284,23 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
         <RiskReportPanel
           report={report}
           copy={copy}
+          uiLanguage={language}
+          bundle={bundle}
           localOnlyMode={localOnlyMode}
           isEnhancingWithAi={isAnalyzing && !localOnlyMode}
           onSummaryCopied={onSummaryCopied}
           onRetryAi={() => void runScan()}
-          onReportToCommunity={() =>
-            onPrefillCommunityReport({
+          isReported={isCurrentScanReported}
+          onQuickReport={() => {
+            setReportedRunId(scanRunId);
+            onQuickReportScam({
               title: `${report.scamType}: ${report.urlHeuristic?.hostname || 'Suspicious Link'}`.slice(0, 115),
               category: 'Phishing URL',
               indicator: urlInput.trim().slice(0, 260),
               description: report.summary.slice(0, 550),
               riskLevel: report.riskLevel,
-            })
-          }
+            });
+          }}
         />
       )}
     </div>

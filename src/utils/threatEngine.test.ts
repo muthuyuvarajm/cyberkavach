@@ -116,3 +116,28 @@ test('buildOfflineHeuristicReport evaluates demo OTP + unencrypted HTTP sample l
   assert.ok(report.heuristicSignals.some((s) => s.id === 'credential-request'));
   assert.ok(report.summary.includes('zero network'));
 });
+
+test('analyzeUrlHeuristics flags .live TLD, secure/free keywords, and very long URLs', () => {
+  const longUrl =
+    'https://free-reward-claim.live/account/secure/update/session-token-verify-identity-portal-2026-india';
+  const result = analyzeUrlHeuristics(longUrl);
+  assert.ok(result.signals.some((s) => s.id === 'suspicious-tld'));
+  assert.ok(result.signals.some((s) => s.id === 'phishing-keywords'));
+  assert.ok(result.signals.some((s) => s.id === 'very-long-url'));
+  assert.ok(result.riskScore >= 45);
+});
+
+test('analyzeMessageHeuristics classifies parcel scams and UPI collect fraud accurately', () => {
+  const parcel = analyzeMessageHeuristics(
+    'India Post: Your parcel is held at customs warehouse. Pay Rs 49 fee within 24 hours at http://indiapost-parcel-track.top/pay'
+  );
+  assert.equal(parcel.detectedCategory, 'Parcel/delivery scam');
+  assert.ok(parcel.signals.some((s) => s.id === 'parcel-delivery-scam'));
+
+  const upi = analyzeMessageHeuristics(
+    'Approve the UPI collect request and enter your UPI PIN to receive cashback Rs 2500 immediately.'
+  );
+  assert.equal(upi.detectedCategory, 'UPI collect fraud');
+  assert.ok(upi.signals.some((s) => s.id === 'upi-collect-fraud'));
+});
+

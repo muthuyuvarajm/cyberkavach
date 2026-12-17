@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { UiCopy } from '../data/translations';
+import type { ExtendedUiBundle } from '../data/uiBundle';
 import { getAuthSessionSummary } from '../utils/authHelpers';
 
 interface AccountMenuProps {
@@ -22,6 +23,7 @@ interface AccountMenuProps {
   isAuthenticating: boolean;
   localOnlyMode: boolean;
   copy: UiCopy;
+  bundle: ExtendedUiBundle;
   onOpenSignIn: () => void;
   onSwitchGoogleAccount: () => void;
   onResendVerification: () => void;
@@ -35,6 +37,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
   isAuthenticating,
   localOnlyMode,
   copy,
+  bundle,
   onOpenSignIn,
   onSwitchGoogleAccount,
   onResendVerification,
@@ -47,6 +50,31 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const session = getAuthSessionSummary(user, localOnlyMode);
+
+  const localizedDisplayName = !user
+    ? bundle.guestSessionLabel
+    : session.isAnonymous
+      ? bundle.anonymousGuestLabel
+      : session.displayName;
+  const localizedEmail = session.isAnonymous ? bundle.noEmailLinkedLabel : session.email;
+  const localizedRoleLabel = !user
+    ? bundle.localBrowserSessionRole
+    : session.isAnonymous
+      ? bundle.anonymousGuestRole
+      : session.isAdmin
+        ? bundle.verifiedAdminRole
+        : session.isVerified
+          ? `${bundle.verifiedAccountLabel} (${session.providerLabel})`
+          : bundle.unverifiedEmailRole;
+  const localizedSyncLabel = !user
+    ? bundle.savedLocalOnlySync
+    : session.isAnonymous
+      ? bundle.signInForCloudSync
+      : localOnlyMode
+        ? bundle.cloudSyncPausedLabel
+        : session.isVerified
+          ? bundle.cloudSyncActiveLabel
+          : bundle.verifyEmailForSyncLabel;
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -79,10 +107,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
       <div
         aria-live="polite"
         data-testid="auth-loading-state"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-stone-500 dark:text-[#96aaa2] whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-[#96abc6] whitespace-nowrap shrink-0"
       >
         <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-        <span className="hidden sm:inline">Checking session…</span>
+        <span className="hidden sm:inline">{bundle.checkingSessionLabel}</span>
       </div>
     );
   }
@@ -94,14 +122,14 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
         disabled={isAuthenticating}
         onClick={onOpenSignIn}
         data-testid="header-signin-btn"
-        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
       >
         {isAuthenticating ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
         ) : (
           <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
         )}
-        <span>{isAuthenticating ? 'Signing in…' : 'Sign in'}</span>
+        <span>{isAuthenticating ? bundle.signingInBtn : bundle.signInBtnShort}</span>
       </button>
     );
   }
@@ -116,7 +144,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
         aria-label={`Account menu for ${session.displayName}`}
         data-testid="account-menu-trigger"
         onClick={() => setMenuOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 ps-1.5 pe-2.5 py-1 rounded-lg border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#131917] hover:bg-stone-50 dark:hover:bg-[#1b2421] transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-2 ps-1.5 pe-2.5 py-1 rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#111b2b] hover:bg-slate-50 dark:hover:bg-[#162236] transition-colors whitespace-nowrap shrink-0"
       >
         {user.photoURL && !avatarFailed ? (
           <img
@@ -129,16 +157,16 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
         ) : (
           <span
             aria-hidden="true"
-            className="w-6 h-6 rounded-full bg-emerald-700 dark:bg-emerald-400 text-white dark:text-[#061a14] text-[11px] font-bold inline-flex items-center justify-center shrink-0"
+            className="w-6 h-6 rounded-full bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526] text-[11px] font-bold inline-flex items-center justify-center shrink-0"
           >
             {session.initials}
           </span>
         )}
-        <span className="hidden sm:inline text-xs font-medium text-[#111815] dark:text-[#eef4f1] max-w-[140px] truncate">
-          {session.displayName}
+        <span className="hidden sm:inline text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] max-w-[140px] truncate">
+          {localizedDisplayName}
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-stone-500 dark:text-[#96aaa2] transition-transform ${
+          className={`w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] transition-transform ${
             menuOpen ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -150,20 +178,20 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
           role="menu"
           aria-label="Account options"
           data-testid="account-menu-dropdown"
-          className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] shadow-xl overflow-hidden z-50"
+          className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] shadow-xl overflow-hidden z-50"
         >
-          <div className="p-4 border-b border-stone-200 dark:border-[#24302c] space-y-2">
+          <div className="p-4 border-b border-slate-200 dark:border-[#24344d] space-y-2">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#111815] dark:text-[#eef4f1] truncate">
-                {session.displayName}
+              <p className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb] truncate">
+                {localizedDisplayName}
               </p>
-              <p className="text-xs text-stone-500 dark:text-[#96aaa2] truncate">
-                {session.email}
+              <p className="text-xs text-slate-500 dark:text-[#96abc6] truncate">
+                {localizedEmail}
               </p>
             </div>
 
             <div className="pt-1 space-y-1 text-xs">
-              <div className="flex items-center gap-1.5 text-stone-700 dark:text-[#c7d6d0]">
+              <div className="flex items-center gap-1.5 text-slate-700 dark:text-[#c7d6e8]">
                 {session.isVerified ? (
                   <ShieldCheck
                     className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0"
@@ -175,18 +203,18 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                     aria-hidden="true"
                   />
                 )}
-                <span className="font-medium">{session.roleLabel}</span>
+                <span className="font-medium">{localizedRoleLabel}</span>
               </div>
-              <div className="flex items-center gap-1.5 text-stone-500 dark:text-[#96aaa2]">
+              <div className="flex items-center gap-1.5 text-slate-500 dark:text-[#96abc6]">
                 {localOnlyMode || !session.isVerified ? (
                   <CloudOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 ) : (
                   <Cloud
-                    className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0"
+                    className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0"
                     aria-hidden="true"
                   />
                 )}
-                <span>{session.syncLabel}</span>
+                <span>{localizedSyncLabel}</span>
               </div>
             </div>
           </div>
@@ -202,10 +230,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                     setMenuOpen(false);
                     onResendVerification();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 disabled:opacity-50 rounded-lg transition-colors text-start"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40 disabled:opacity-50 rounded-lg transition-colors text-start"
                 >
                   <MailCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  Resend Verification Email
+                  {bundle.resendVerificationBtn}
                 </button>
                 <button
                   type="button"
@@ -215,10 +243,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                     setMenuOpen(false);
                     onRefreshSession();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-stone-700 dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#1b2421] disabled:opacity-50 rounded-lg transition-colors text-start"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236] disabled:opacity-50 rounded-lg transition-colors text-start"
                 >
-                  <RefreshCw className="w-3.5 h-3.5 text-stone-500 dark:text-[#96aaa2] shrink-0" aria-hidden="true" />
-                  Refresh Verification Status
+                  <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] shrink-0" aria-hidden="true" />
+                  {bundle.refreshVerificationBtn}
                 </button>
               </>
             )}
@@ -231,10 +259,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 setMenuOpen(false);
                 onOpenSignIn();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-stone-700 dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#1b2421] disabled:opacity-50 rounded-lg transition-colors text-start"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236] disabled:opacity-50 rounded-lg transition-colors text-start"
             >
-              <KeyRound className="w-3.5 h-3.5 text-stone-500 dark:text-[#96aaa2] shrink-0" aria-hidden="true" />
-              Change Sign-in Method
+              <KeyRound className="w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] shrink-0" aria-hidden="true" />
+              {bundle.changeSignInMethodBtn}
             </button>
 
             <button
@@ -245,10 +273,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 setMenuOpen(false);
                 onSwitchGoogleAccount();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-stone-700 dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#1b2421] disabled:opacity-50 rounded-lg transition-colors text-start"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236] disabled:opacity-50 rounded-lg transition-colors text-start"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-stone-500 dark:text-[#96aaa2] shrink-0" aria-hidden="true" />
-              Switch Google Account
+              <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] shrink-0" aria-hidden="true" />
+              {bundle.switchGoogleAccountBtn}
             </button>
 
             <button

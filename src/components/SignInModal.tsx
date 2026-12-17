@@ -15,9 +15,19 @@ import {
   validateEmailAddress,
   validatePassword,
 } from '../utils/authHelpers';
+import {
+  ENGLISH_EXTENDED_UI_BUNDLE,
+  type ExtendedUiBundle,
+} from '../data/uiBundle';
 import { CyberkavachLogo } from './CyberkavachLogo';
 
-export const SignInModal: React.FC = () => {
+interface SignInModalProps {
+  bundle?: ExtendedUiBundle;
+}
+
+export const SignInModal: React.FC<SignInModalProps> = ({
+  bundle = ENGLISH_EXTENDED_UI_BUNDLE,
+}) => {
   const {
     isSignInModalOpen,
     signInDialogMode,
@@ -49,7 +59,6 @@ export const SignInModal: React.FC = () => {
     isAuthenticatingRef.current = isAuthenticating;
   }, [isAuthenticating]);
 
-  // Open/close lifecycle: capture opener focus once on open, reset form & restore focus on close
   useEffect(() => {
     if (!isSignInModalOpen) {
       setDisplayName('');
@@ -83,7 +92,6 @@ export const SignInModal: React.FC = () => {
     };
   }, [isSignInModalOpen]);
 
-  // Keyboard trap (Tab) and Escape dismissal without re-running open focus logic
   useEffect(() => {
     if (!isSignInModalOpen) return;
 
@@ -181,7 +189,7 @@ export const SignInModal: React.FC = () => {
       role="presentation"
     >
       <div
-        className="fixed inset-0 bg-[#0b0f0e]/65 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-[#09111e]/65 backdrop-blur-[2px]"
         onClick={() => {
           if (!isAuthenticating) closeSignInModal();
         }}
@@ -194,45 +202,45 @@ export const SignInModal: React.FC = () => {
         aria-modal="true"
         aria-labelledby="signin-modal-title"
         data-testid="signin-modal"
-        className="relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] shadow-2xl"
+        className="relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] shadow-2xl"
       >
         {/* Header */}
-        <div className="px-6 pt-5 pb-4 border-b border-stone-100 dark:border-[#1e2925] flex items-start justify-between gap-3">
+        <div className="px-6 pt-5 pb-4 border-b border-slate-100 dark:border-[#1e2d45] flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-orange-600 dark:text-orange-400">
               <CyberkavachLogo size={20} />
-              <span>CYBERKAVACH Account</span>
+              <span>{bundle.authModalHeaderTag}</span>
             </div>
             <h2
               id="signin-modal-title"
-              className="text-lg font-bold text-[#111815] dark:text-[#eef4f1] tracking-tight"
+              className="text-lg font-bold text-[#0F294A] dark:text-[#eef4fb] tracking-tight"
             >
-              Choose a Sign-in Method
+              {bundle.authModalTitle}
             </h2>
-            <p className="text-xs text-stone-500 dark:text-[#96aaa2]">
-              Sync your redacted scan history, language preferences, and Community Watch reports securely.
+            <p className="text-xs text-slate-500 dark:text-[#96abc6]">
+              {bundle.authModalSubtitle}
             </p>
           </div>
           <button
             type="button"
             disabled={isAuthenticating}
             onClick={closeSignInModal}
-            aria-label="Close sign-in dialog"
-            className="p-1.5 rounded-lg text-stone-400 dark:text-[#8fa59c] hover:text-[#111815] dark:hover:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#1b2421] transition-colors shrink-0"
+            aria-label={bundle.closeModalAriaLabel}
+            className="p-1.5 rounded-lg text-slate-400 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236] transition-colors shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="p-6 space-y-5">
-          {/* Method 1: Google Sign-In (Instant / Recommended) */}
+          {/* Method 1: Google Sign-In */}
           <div className="space-y-2">
             <button
               type="button"
               disabled={isAuthenticating}
               onClick={() => void signIn()}
               data-testid="signin-method-google"
-              className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 disabled:opacity-60 transition-colors"
+              className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-60 transition-colors"
             >
               {isAuthenticating && activeMethod === 'google' ? (
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -246,29 +254,29 @@ export const SignInModal: React.FC = () => {
               )}
               <span>
                 {isAuthenticating && activeMethod === 'google'
-                  ? 'Connecting to Google…'
-                  : 'Continue with Google'}
+                  ? bundle.authGoogleConnecting
+                  : bundle.authGoogleBtn}
               </span>
             </button>
-            <p className="text-[11px] text-center text-stone-500 dark:text-[#8fa59c]">
-              Instant verified sign-in — enables Private Cloud Sync immediately.
+            <p className="text-[11px] text-center text-slate-500 dark:text-[#96abc6]">
+              {bundle.authGoogleHint}
             </p>
           </div>
 
           {/* Divider */}
           <div className="relative flex items-center" aria-hidden="true">
-            <div className="flex-grow border-t border-stone-200 dark:border-[#24302c]" />
-            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-stone-400 dark:text-[#7f948c]">
-              Or email &amp; password
+            <div className="flex-grow border-t border-slate-200 dark:border-[#24344d]" />
+            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-[#7f99b8]">
+              {bundle.authOrEmailDivider}
             </span>
-            <div className="flex-grow border-t border-stone-200 dark:border-[#24302c]" />
+            <div className="flex-grow border-t border-slate-200 dark:border-[#24344d]" />
           </div>
 
           {/* Method 2: Email & Password Tabs */}
           <div
             role="tablist"
             aria-label="Email authentication mode"
-            className="grid grid-cols-2 gap-1 p-1 bg-stone-100 dark:bg-[#0e1412] rounded-xl"
+            className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-[#0b1320] rounded-xl"
           >
             <button
               type="button"
@@ -278,11 +286,11 @@ export const SignInModal: React.FC = () => {
               data-testid="auth-tab-signin"
               className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
                 signInDialogMode === 'signin'
-                  ? 'bg-white dark:bg-[#1b2421] text-[#111815] dark:text-emerald-300 shadow-xs'
-                  : 'text-stone-600 dark:text-[#96aaa2] hover:text-[#111815] dark:hover:text-[#eef4f1]'
+                  ? 'bg-white dark:bg-[#162236] text-[#0F294A] dark:text-[#38BDF8] shadow-xs'
+                  : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
               }`}
             >
-              Email Sign In
+              {bundle.authTabSignIn}
             </button>
             <button
               type="button"
@@ -292,11 +300,11 @@ export const SignInModal: React.FC = () => {
               data-testid="auth-tab-signup"
               className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
                 signInDialogMode === 'signup'
-                  ? 'bg-white dark:bg-[#1b2421] text-[#111815] dark:text-emerald-300 shadow-xs'
-                  : 'text-stone-600 dark:text-[#96aaa2] hover:text-[#111815] dark:hover:text-[#eef4f1]'
+                  ? 'bg-white dark:bg-[#162236] text-[#0F294A] dark:text-[#38BDF8] shadow-xs'
+                  : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
               }`}
             >
-              Create Account
+              {bundle.authTabCreate}
             </button>
           </div>
 
@@ -315,7 +323,7 @@ export const SignInModal: React.FC = () => {
             <div
               role="status"
               data-testid="signin-modal-notice"
-              className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed"
+              className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/70 text-xs text-[#0F294A] dark:text-blue-200 leading-relaxed"
             >
               {authNotice}
             </div>
@@ -327,13 +335,13 @@ export const SignInModal: React.FC = () => {
               <div className="space-y-1">
                 <label
                   htmlFor="auth-display-name"
-                  className="block text-xs font-medium text-stone-700 dark:text-[#c7d6d0]"
+                  className="block text-xs font-medium text-slate-700 dark:text-[#c7d6e8]"
                 >
-                  Full Name
+                  {bundle.authFullNameLabel}
                 </label>
                 <div className="relative">
                   <UserRound
-                    className="w-4 h-4 text-stone-400 dark:text-[#7f948c] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-4 h-4 text-slate-400 dark:text-[#7f99b8] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -344,7 +352,7 @@ export const SignInModal: React.FC = () => {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Priya Sharma"
-                    className="w-full rounded-lg border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] ps-9 pe-3 py-2 text-sm text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 dark:focus:ring-emerald-400/25"
+                    className="w-full rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] ps-9 pe-3 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f99b8] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/20 dark:focus:ring-[#38BDF8]/25"
                   />
                 </div>
               </div>
@@ -353,13 +361,13 @@ export const SignInModal: React.FC = () => {
             <div className="space-y-1">
               <label
                 htmlFor="auth-email"
-                className="block text-xs font-medium text-stone-700 dark:text-[#c7d6d0]"
+                className="block text-xs font-medium text-slate-700 dark:text-[#c7d6e8]"
               >
-                Email Address
+                {bundle.authEmailLabel}
               </label>
               <div dir="ltr" className="relative">
                 <Mail
-                  className="w-4 h-4 text-stone-400 dark:text-[#7f948c] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-slate-400 dark:text-[#7f99b8] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -370,7 +378,7 @@ export const SignInModal: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full rounded-lg border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] ps-9 pe-3 py-2 text-sm text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 dark:focus:ring-emerald-400/25"
+                  className="w-full rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] ps-9 pe-3 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f99b8] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/20 dark:focus:ring-[#38BDF8]/25"
                 />
               </div>
             </div>
@@ -380,24 +388,24 @@ export const SignInModal: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="auth-password"
-                    className="block text-xs font-medium text-stone-700 dark:text-[#c7d6d0]"
+                    className="block text-xs font-medium text-slate-700 dark:text-[#c7d6e8]"
                   >
-                    Password
+                    {bundle.authPasswordLabel}
                   </label>
                   {signInDialogMode === 'signin' && (
                     <button
                       type="button"
                       onClick={() => switchMode('reset')}
                       data-testid="auth-forgot-password-btn"
-                      className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+                      className="text-[11px] font-medium text-orange-600 dark:text-orange-400 hover:underline"
                     >
-                      Forgot password?
+                      {bundle.authForgotPasswordBtn}
                     </button>
                   )}
                 </div>
                 <div className="relative">
                   <KeyRound
-                    className="w-4 h-4 text-stone-400 dark:text-[#7f948c] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-4 h-4 text-slate-400 dark:text-[#7f99b8] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -410,16 +418,16 @@ export const SignInModal: React.FC = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={
                       signInDialogMode === 'signup'
-                        ? 'At least 8 characters with letters & numbers'
-                        : 'Enter your password'
+                        ? bundle.authNewPasswordPlaceholder
+                        : bundle.authPasswordPlaceholder
                     }
-                    className="w-full rounded-lg border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] ps-9 pe-10 py-2 text-sm text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 dark:focus:ring-emerald-400/25"
+                    className="w-full rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] ps-9 pe-10 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f99b8] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/20 dark:focus:ring-[#38BDF8]/25"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="p-1.5 text-stone-400 dark:text-[#8fa59c] hover:text-[#111815] dark:hover:text-[#eef4f1] absolute end-1.5 top-1/2 -translate-y-1/2"
+                    className="p-1.5 text-slate-400 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb] absolute end-1.5 top-1/2 -translate-y-1/2"
                   >
                     {showPassword ? (
                       <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -435,17 +443,17 @@ export const SignInModal: React.FC = () => {
               type="submit"
               disabled={isAuthenticating}
               data-testid="signin-email-submit"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#111815] dark:text-[#eef4f1] bg-stone-100 dark:bg-[#1b2421] border border-stone-300 dark:border-[#2f3f39] hover:bg-stone-200/80 dark:hover:bg-[#232f2b] disabled:opacity-60 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb] bg-slate-100 dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-200/80 dark:hover:bg-[#1d2d47] disabled:opacity-60 transition-colors"
             >
               {isAuthenticating && activeMethod === 'password' && (
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
               )}
               <span>
                 {signInDialogMode === 'reset'
-                  ? 'Send Password Reset Email'
+                  ? bundle.authSubmitResetBtn
                   : signInDialogMode === 'signup'
-                    ? 'Create Account with Email'
-                    : 'Sign In with Email'}
+                    ? bundle.authSubmitSignUpBtn
+                    : bundle.authSubmitSignInBtn}
               </span>
             </button>
 
@@ -453,31 +461,31 @@ export const SignInModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => switchMode('signin')}
-                className="w-full text-center text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline pt-1"
+                className="w-full text-center text-xs font-medium text-orange-600 dark:text-orange-400 hover:underline pt-1"
               >
-                Back to Email Sign In
+                {bundle.authBackToSignInBtn}
               </button>
             )}
           </form>
 
           {/* Method 3: Anonymous Guest Sign-In */}
-          <div className="pt-3 border-t border-stone-100 dark:border-[#1e2925] space-y-2">
+          <div className="pt-3 border-t border-slate-100 dark:border-[#1e2d45] space-y-2">
             <button
               type="button"
               disabled={isAuthenticating}
               onClick={() => void signInGuest()}
               data-testid="signin-method-guest"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-medium text-stone-700 dark:text-[#c7d6d0] bg-white dark:bg-[#0e1412] border border-stone-200 dark:border-[#24302c] hover:bg-stone-50 dark:hover:bg-[#18211e] disabled:opacity-60 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-[#c7d6e8] bg-white dark:bg-[#0b1320] border border-slate-200 dark:border-[#24344d] hover:bg-slate-50 dark:hover:bg-[#162236] disabled:opacity-60 transition-colors"
             >
               {isAuthenticating && activeMethod === 'anonymous' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
               ) : (
-                <UserCheck className="w-3.5 h-3.5 text-stone-500 dark:text-[#96aaa2] shrink-0" aria-hidden="true" />
+                <UserCheck className="w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] shrink-0" aria-hidden="true" />
               )}
-              <span>Continue as Anonymous Guest</span>
+              <span>{bundle.authContinueGuestBtn}</span>
             </button>
-            <p className="text-[11px] text-center text-stone-500 dark:text-[#8fa59c]">
-              Anonymous sessions keep scans local on this device; verify an email or sign in with Google to sync across devices.
+            <p className="text-[11px] text-center text-slate-500 dark:text-[#96abc6]">
+              {bundle.authGuestHint}
             </p>
           </div>
         </div>

@@ -3,13 +3,12 @@ import { REGIONAL_UI_TRANSLATIONS } from './regionalUiTranslations';
 import { WORLD_UI_TRANSLATIONS } from './worldUiTranslations';
 
 export type UiLanguageGroup =
-  | 'indian_official'
-  | 'indian_regional'
+  | 'india'
   | 'europe'
-  | 'east_se_asia'
-  | 'mena_central_asia'
-  | 'africa'
-  | 'americas_oceania';
+  | 'middle_east'
+  | 'east_asia'
+  | 'southeast_asia'
+  | 'africa';
 
 export interface LanguageOption {
   code: SupportedLanguage;
@@ -20,90 +19,78 @@ export interface LanguageOption {
 }
 
 export const SUPPORTED_LANGUAGES: LanguageOption[] = [
-  // 1. India — Official (English + All 22 Scheduled Languages) (23)
-  { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr', group: 'indian_official' },
-  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', dir: 'ltr', group: 'indian_official' },
-  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', dir: 'ltr', group: 'indian_official' },
-  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', dir: 'ltr', group: 'indian_official' },
-  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', dir: 'ltr', group: 'indian_official' },
-  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', dir: 'ltr', group: 'indian_official' },
-  { code: 'ur', label: 'Urdu', nativeLabel: 'اردو', dir: 'rtl', group: 'indian_official' },
-  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', dir: 'ltr', group: 'indian_official' },
-  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', dir: 'ltr', group: 'indian_official' },
-  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', dir: 'ltr', group: 'indian_official' },
-  { code: 'or', label: 'Odia', nativeLabel: 'ଓଡ଼ିଆ', dir: 'ltr', group: 'indian_official' },
-  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', dir: 'ltr', group: 'indian_official' },
-  { code: 'as', label: 'Assamese', nativeLabel: 'অসমীয়া', dir: 'ltr', group: 'indian_official' },
-  { code: 'mai', label: 'Maithili', nativeLabel: 'मैथिली', dir: 'ltr', group: 'indian_official' },
-  { code: 'sat', label: 'Santali', nativeLabel: 'संताली', dir: 'ltr', group: 'indian_official' },
-  { code: 'ks', label: 'Kashmiri', nativeLabel: 'کٲشُر', dir: 'rtl', group: 'indian_official' },
-  { code: 'ne', label: 'Nepali', nativeLabel: 'नेपाली', dir: 'ltr', group: 'indian_official' },
-  { code: 'kok', label: 'Konkani', nativeLabel: 'कोंकणी', dir: 'ltr', group: 'indian_official' },
-  { code: 'sd', label: 'Sindhi', nativeLabel: 'سنڌي', dir: 'rtl', group: 'indian_official' },
-  { code: 'doi', label: 'Dogri', nativeLabel: 'डोगरी', dir: 'ltr', group: 'indian_official' },
-  { code: 'mni', label: 'Manipuri (Meitei)', nativeLabel: 'মণিপুরী', dir: 'ltr', group: 'indian_official' },
-  { code: 'brx', label: 'Bodo', nativeLabel: 'बड़ो', dir: 'ltr', group: 'indian_official' },
-  { code: 'sa', label: 'Sanskrit', nativeLabel: 'संस्कृतम्', dir: 'ltr', group: 'indian_official' },
+  // 1. India & South Asia (15)
+  { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr', group: 'india' },
+  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', dir: 'ltr', group: 'india' },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', dir: 'ltr', group: 'india' },
+  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', dir: 'ltr', group: 'india' },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', dir: 'ltr', group: 'india' },
+  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', dir: 'ltr', group: 'india' },
+  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', dir: 'ltr', group: 'india' },
+  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', dir: 'ltr', group: 'india' },
+  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', dir: 'ltr', group: 'india' },
+  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', dir: 'ltr', group: 'india' },
+  { code: 'or', label: 'Odia', nativeLabel: 'ଓଡ଼ିଆ', dir: 'ltr', group: 'india' },
+  { code: 'as', label: 'Assamese', nativeLabel: 'অসমীয়া', dir: 'ltr', group: 'india' },
+  { code: 'ur', label: 'Urdu', nativeLabel: 'اردو', dir: 'rtl', group: 'india' },
+  { code: 'ne', label: 'Nepali', nativeLabel: 'नेपाली', dir: 'ltr', group: 'india' },
+  { code: 'si', label: 'Sinhala', nativeLabel: 'සිංහල', dir: 'ltr', group: 'india' },
 
-  // 2. India — Regional (6)
-  { code: 'bho', label: 'Bhojpuri', nativeLabel: 'भोजपुरी', dir: 'ltr', group: 'indian_regional' },
-  { code: 'raj', label: 'Rajasthani', nativeLabel: 'राजस्थानी', dir: 'ltr', group: 'indian_regional' },
-  { code: 'hne', label: 'Chhattisgarhi', nativeLabel: 'छत्तीसगढ़ी', dir: 'ltr', group: 'indian_regional' },
-  { code: 'bgc', label: 'Haryanvi', nativeLabel: 'हरियाणवी', dir: 'ltr', group: 'indian_regional' },
-  { code: 'tcy', label: 'Tulu', nativeLabel: 'ತುಳು', dir: 'ltr', group: 'indian_regional' },
-  { code: 'lus', label: 'Mizo', nativeLabel: 'Mizo ṭawng', dir: 'ltr', group: 'indian_regional' },
-
-  // 3. Europe (9)
+  // 2. Europe (20)
   { code: 'es', label: 'Spanish', nativeLabel: 'Español', dir: 'ltr', group: 'europe' },
   { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr', group: 'europe' },
   { code: 'de', label: 'German', nativeLabel: 'Deutsch', dir: 'ltr', group: 'europe' },
   { code: 'pt', label: 'Portuguese', nativeLabel: 'Português', dir: 'ltr', group: 'europe' },
   { code: 'it', label: 'Italian', nativeLabel: 'Italiano', dir: 'ltr', group: 'europe' },
-  { code: 'ru', label: 'Russian', nativeLabel: 'Русский', dir: 'ltr', group: 'europe' },
   { code: 'nl', label: 'Dutch', nativeLabel: 'Nederlands', dir: 'ltr', group: 'europe' },
-  { code: 'pl', label: 'Polish', nativeLabel: 'Polski', dir: 'ltr', group: 'europe' },
+  { code: 'ru', label: 'Russian', nativeLabel: 'Русский', dir: 'ltr', group: 'europe' },
   { code: 'uk', label: 'Ukrainian', nativeLabel: 'Українська', dir: 'ltr', group: 'europe' },
+  { code: 'pl', label: 'Polish', nativeLabel: 'Polski', dir: 'ltr', group: 'europe' },
+  { code: 'cs', label: 'Czech', nativeLabel: 'Čeština', dir: 'ltr', group: 'europe' },
+  { code: 'ro', label: 'Romanian', nativeLabel: 'Română', dir: 'ltr', group: 'europe' },
+  { code: 'el', label: 'Greek', nativeLabel: 'Ελληνικά', dir: 'ltr', group: 'europe' },
+  { code: 'sv', label: 'Swedish', nativeLabel: 'Svenska', dir: 'ltr', group: 'europe' },
+  { code: 'no', label: 'Norwegian', nativeLabel: 'Norsk', dir: 'ltr', group: 'europe' },
+  { code: 'da', label: 'Danish', nativeLabel: 'Dansk', dir: 'ltr', group: 'europe' },
+  { code: 'fi', label: 'Finnish', nativeLabel: 'Suomi', dir: 'ltr', group: 'europe' },
+  { code: 'hu', label: 'Hungarian', nativeLabel: 'Magyar', dir: 'ltr', group: 'europe' },
+  { code: 'bg', label: 'Bulgarian', nativeLabel: 'Български', dir: 'ltr', group: 'europe' },
+  { code: 'sr', label: 'Serbian', nativeLabel: 'Српски', dir: 'ltr', group: 'europe' },
+  { code: 'hr', label: 'Croatian', nativeLabel: 'Hrvatski', dir: 'ltr', group: 'europe' },
 
-  // 4. East & Southeast Asia (9)
-  { code: 'zh', label: 'Chinese (Simplified)', nativeLabel: '简体中文', dir: 'ltr', group: 'east_se_asia' },
-  { code: 'zh-TW', label: 'Chinese (Traditional)', nativeLabel: '繁體中文', dir: 'ltr', group: 'east_se_asia' },
-  { code: 'ja', label: 'Japanese', nativeLabel: '日本語', dir: 'ltr', group: 'east_se_asia' },
-  { code: 'ko', label: 'Korean', nativeLabel: '한국어', dir: 'ltr', group: 'east_se_asia' },
-  { code: 'id', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia', dir: 'ltr', group: 'east_se_asia' },
-  { code: 'ms', label: 'Malay', nativeLabel: 'Bahasa Melayu', dir: 'ltr', group: 'east_se_asia' },
-  { code: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt', dir: 'ltr', group: 'east_se_asia' },
-  { code: 'th', label: 'Thai', nativeLabel: 'ไทย', dir: 'ltr', group: 'east_se_asia' },
-  { code: 'tl', label: 'Filipino (Tagalog)', nativeLabel: 'Filipino', dir: 'ltr', group: 'east_se_asia' },
+  // 3. Middle East (4)
+  { code: 'tr', label: 'Turkish', nativeLabel: 'Türkçe', dir: 'ltr', group: 'middle_east' },
+  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl', group: 'middle_east' },
+  { code: 'he', label: 'Hebrew', nativeLabel: 'עברית', dir: 'rtl', group: 'middle_east' },
+  { code: 'fa', label: 'Persian', nativeLabel: 'فارسی', dir: 'rtl', group: 'middle_east' },
 
-  // 5. Middle East, North Africa & Central Asia (4)
-  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl', group: 'mena_central_asia' },
-  { code: 'fa', label: 'Persian (Farsi)', nativeLabel: 'فارسی', dir: 'rtl', group: 'mena_central_asia' },
-  { code: 'he', label: 'Hebrew', nativeLabel: 'עברית', dir: 'rtl', group: 'mena_central_asia' },
-  { code: 'tr', label: 'Turkish', nativeLabel: 'Türkçe', dir: 'ltr', group: 'mena_central_asia' },
+  // 4. East Asia (5)
+  { code: 'zh', label: 'Chinese (Simplified)', nativeLabel: '简体中文', dir: 'ltr', group: 'east_asia' },
+  { code: 'zh-TW', label: 'Chinese (Traditional)', nativeLabel: '繁體中文', dir: 'ltr', group: 'east_asia' },
+  { code: 'ja', label: 'Japanese', nativeLabel: '日本語', dir: 'ltr', group: 'east_asia' },
+  { code: 'ko', label: 'Korean', nativeLabel: '한국어', dir: 'ltr', group: 'east_asia' },
+  { code: 'mn', label: 'Mongolian', nativeLabel: 'Монгол', dir: 'ltr', group: 'east_asia' },
 
-  // 6. Sub-Saharan Africa (4)
+  // 5. Southeast Asia (7)
+  { code: 'th', label: 'Thai', nativeLabel: 'ไทย', dir: 'ltr', group: 'southeast_asia' },
+  { code: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt', dir: 'ltr', group: 'southeast_asia' },
+  { code: 'id', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia', dir: 'ltr', group: 'southeast_asia' },
+  { code: 'ms', label: 'Malay', nativeLabel: 'Bahasa Melayu', dir: 'ltr', group: 'southeast_asia' },
+  { code: 'tl', label: 'Filipino', nativeLabel: 'Filipino', dir: 'ltr', group: 'southeast_asia' },
+  { code: 'my', label: 'Burmese', nativeLabel: 'မြန်မာ', dir: 'ltr', group: 'southeast_asia' },
+  { code: 'km', label: 'Khmer', nativeLabel: 'ភាសាខ្មែរ', dir: 'ltr', group: 'southeast_asia' },
+
+  // 6. Africa (6)
   { code: 'sw', label: 'Swahili', nativeLabel: 'Kiswahili', dir: 'ltr', group: 'africa' },
   { code: 'am', label: 'Amharic', nativeLabel: 'አማርኛ', dir: 'ltr', group: 'africa' },
-  { code: 'yo', label: 'Yoruba', nativeLabel: 'Yorùbá', dir: 'ltr', group: 'africa' },
   { code: 'ha', label: 'Hausa', nativeLabel: 'Hausa', dir: 'ltr', group: 'africa' },
-
-  // 7. Americas & Oceania Regional (2)
-  { code: 'ht', label: 'Haitian Creole', nativeLabel: 'Kreyòl ayisyen', dir: 'ltr', group: 'americas_oceania' },
-  { code: 'mi', label: 'Māori', nativeLabel: 'Te Reo Māori', dir: 'ltr', group: 'americas_oceania' },
+  { code: 'yo', label: 'Yoruba', nativeLabel: 'Yorùbá', dir: 'ltr', group: 'africa' },
+  { code: 'zu', label: 'Zulu', nativeLabel: 'isiZulu', dir: 'ltr', group: 'africa' },
+  { code: 'af', label: 'Afrikaans', nativeLabel: 'Afrikaans', dir: 'ltr', group: 'africa' },
 ];
 
-export const INDIAN_OFFICIAL_UI_LANGUAGES = SUPPORTED_LANGUAGES.filter(
-  (lang) => lang.group === 'indian_official'
-);
-export const INDIAN_REGIONAL_UI_LANGUAGES = SUPPORTED_LANGUAGES.filter(
-  (lang) => lang.group === 'indian_regional'
-);
-export const INDIAN_UI_LANGUAGES = SUPPORTED_LANGUAGES.filter(
-  (lang) => lang.group === 'indian_official' || lang.group === 'indian_regional'
-);
-export const GLOBAL_UI_LANGUAGES = SUPPORTED_LANGUAGES.filter(
-  (lang) => lang.group !== 'indian_official' && lang.group !== 'indian_regional'
-);
+export const INDIAN_UI_LANGUAGES = SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'india');
+export const GLOBAL_UI_LANGUAGES = SUPPORTED_LANGUAGES.filter((lang) => lang.group !== 'india');
 
 export const UI_REGION_GROUPS: Array<{
   id: UiLanguageGroup;
@@ -111,14 +98,9 @@ export const UI_REGION_GROUPS: Array<{
   languages: LanguageOption[];
 }> = [
   {
-    id: 'indian_official',
-    label: 'India — Official (22 + English)',
-    languages: INDIAN_OFFICIAL_UI_LANGUAGES,
-  },
-  {
-    id: 'indian_regional',
-    label: 'India — Regional',
-    languages: INDIAN_REGIONAL_UI_LANGUAGES,
+    id: 'india',
+    label: 'India & South Asia',
+    languages: INDIAN_UI_LANGUAGES,
   },
   {
     id: 'europe',
@@ -126,24 +108,24 @@ export const UI_REGION_GROUPS: Array<{
     languages: SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'europe'),
   },
   {
-    id: 'east_se_asia',
-    label: 'East & Southeast Asia',
-    languages: SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'east_se_asia'),
+    id: 'middle_east',
+    label: 'Middle East',
+    languages: SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'middle_east'),
   },
   {
-    id: 'mena_central_asia',
-    label: 'Middle East, North Africa & Central Asia',
-    languages: SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'mena_central_asia'),
+    id: 'east_asia',
+    label: 'East Asia',
+    languages: SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'east_asia'),
+  },
+  {
+    id: 'southeast_asia',
+    label: 'Southeast Asia',
+    languages: SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'southeast_asia'),
   },
   {
     id: 'africa',
-    label: 'Sub-Saharan Africa',
+    label: 'Africa',
     languages: SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'africa'),
-  },
-  {
-    id: 'americas_oceania',
-    label: 'Americas & Oceania Regional',
-    languages: SUPPORTED_LANGUAGES.filter((lang) => lang.group === 'americas_oceania'),
   },
 ];
 
@@ -193,26 +175,26 @@ export interface UiCopy {
 
 export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
   en: {
-    tagline: 'Detect. Defend. Stay Secure.',
+    tagline: 'Your shield against online scams.',
     navOverview: 'Overview',
-    navMessage: 'Scam Messages',
-    navUrl: 'Phishing URLs',
+    navMessage: 'Message Checker',
+    navUrl: 'Link Checker',
     navQr: 'QR Code Safety',
     navTranslate: 'Language Translate',
-    navCommunity: 'Community Watch',
-    heroTitle: 'Verify suspicious links, messages, and QR codes before you act',
+    navCommunity: 'Recent Reports',
+    heroTitle: 'Check suspicious links, messages, and QR codes before you click',
     heroSubtitle:
-      'CYBERKAVACH combines explainable AI, rule-based inspection, and privacy-first PII masking to give clear, plain-language warnings in your language.',
-    primaryCta: 'Inspect a Message',
-    secondaryCta: 'Scan a QR Code',
+      'CyberKavach explains scam and phishing risks in plain language for students, senior citizens, and everyday users—without visiting risky links or storing personal data.',
+    primaryCta: 'Check a Message',
+    secondaryCta: 'Check a Link',
     analyzeBtn: 'Analyze Risk',
-    scanningLabel: 'Inspecting threat signals…',
+    scanningLabel: 'Checking for scam signals…',
     translateSubtitle:
       'Translate suspicious SMS, WhatsApp forwards, emails, or security notices across 115 world region languages with automatic PII masking.',
     translateBtn: 'Translate',
     translatingLabel: 'Translating…',
-    toolsHeading: 'Proactive Inspection Tools',
-    toolsSubheading: 'Choose a channel to verify or translate before taking action',
+    toolsHeading: 'Proactive Protection Tools',
+    toolsSubheading: 'Choose what you want to check before clicking, replying, or paying',
     recentHistoryHeading: 'Recent Scan History',
     recentHistorySubtitle:
       'Only privacy-redacted summaries are kept. Never includes unmasked OTPs or card numbers.',
@@ -222,20 +204,20 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     darkThemeLabel: 'Dark Theme',
     privacyToggleLabel: 'Mask personal details (OTP, phone, card, PAN, Aadhaar) before AI analysis',
     privacyBadgeText: 'Privacy-First Protection: Personal numbers are redacted automatically.',
-    riskScoreLabel: 'Cyber Risk Score',
-    explainableHeading: 'Why this was flagged',
-    actionsHeading: 'What you should do next',
-    structuralHeading: 'Technical & rule-based checks',
+    riskScoreLabel: 'Scam Risk Score',
+    explainableHeading: 'Why this is risky',
+    actionsHeading: 'What to do next',
+    structuralHeading: 'Rule-based checklist & technical details',
     signInBtn: 'Sign in with Google',
     signOutBtn: 'Sign out',
     largeTextLabel: 'Larger Text',
-    reportScamCta: 'Report Suspected Scam',
+    reportScamCta: 'Report this scam',
     riskLabels: {
-      Critical: 'Critical Risk — Do Not Proceed',
-      High: 'High Risk — Likely Fraud',
-      Medium: 'Medium Risk — Verify Carefully',
-      Low: 'Low Risk — Minor Caution',
-      Safe: 'Safe — No Threat Detected',
+      Critical: 'Dangerous — Do Not Proceed',
+      High: 'Dangerous — Likely Scam',
+      Medium: 'Suspicious — Verify Carefully',
+      Low: 'Safe — Minor Caution',
+      Safe: 'Safe — No Threat Found',
     },
   },
   hi: {
@@ -285,20 +267,20 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     },
   },
   ta: {
-    tagline: 'கண்டறி. பாதுகா. பாதுகாப்பாக இரு.',
+    tagline: 'இணைய மோசடிகளுக்கு எதிரான உங்கள் கவசம்.',
     navOverview: 'முகப்பு',
-    navMessage: 'செய்தி ஆய்வு',
+    navMessage: 'செய்தி சோதனை',
     navUrl: 'இணைப்பு சோதனை',
-    navQr: 'QR குறியீடு பாதுகாப்பு',
+    navQr: 'QR பாதுகாப்பு',
     navTranslate: 'மொழிபெயர்ப்பு',
-    navCommunity: 'சமூக எச்சரிக்கைகள்',
-    heroTitle: 'சந்தேகமான இணைப்புகள், செய்திகள் மற்றும் QR குறியீடுகளை முன்பே சரிபார்க்கவும்',
+    navCommunity: 'புகார்கள்',
+    heroTitle: 'கிளிக் செய்வதற்கு முன் சந்தேகமான இணைப்புகள் மற்றும் செய்திகளைச் சரிபார்க்கவும்',
     heroSubtitle:
-      'CYBERKAVACH உங்கள் தனிப்பட்ட தகவல்களை மறைத்து, எளிய தமிழில் தெளிவான பாதுகாப்பு எச்சரிக்கைகளை வழங்குகிறது.',
-    primaryCta: 'செய்தியை ஆய்வு செய்',
-    secondaryCta: 'QR குறியீட்டைச் சரிபார்',
+      'CyberKavach உங்கள் தனிப்பட்ட தகவல்களைப் பாதுகாத்து, எளிய தமிழில் தெளிவான பாதுகாப்பு வழிகாட்டுதலை வழங்குகிறது.',
+    primaryCta: 'செய்தியைச் சோதிக்கவும்',
+    secondaryCta: 'இணைப்பைச் சோதிக்கவும்',
     analyzeBtn: 'ஆபத்தை ஆய்வு செய்',
-    scanningLabel: 'பாதுகாப்பு சோதனை நடைபெறுகிறது…',
+    scanningLabel: 'மோசடி அறிகுறிகள் சோதிக்கப்படுகின்றன…',
     translateSubtitle:
       'தனிப்பட்ட தகவல்களைத் தானாக மறைத்து, சந்தேகமான SMS மற்றும் பாதுகாப்பு எச்சரிக்கைகளை 115 மொழிகளில் மொழிபெயர்க்கவும்.',
     translateBtn: 'மொழிபெயர்',
@@ -314,19 +296,19 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
     darkThemeLabel: 'இருண்ட தீம்',
     privacyToggleLabel: 'தனிப்பட்ட தகவல்களை (OTP, தொலைபேசி, கார்டு எண்) தானாக மறைக்கவும்',
     privacyBadgeText: 'தனியுரிமை பாதுகாப்பு: தனிப்பட்ட எண்கள் தானாக மறைக்கப்படும்.',
-    riskScoreLabel: 'சைபர் ஆபத்து மதிப்பெண்',
-    explainableHeading: 'இது ஏன் சந்தேகமாகக் குறிக்கப்பட்டது',
-    actionsHeading: 'அடுத்து நீங்கள் செய்ய வேண்டியவை',
-    structuralHeading: 'தொழில்நுட்ப மற்றும் விதி சோதனைகள்',
+    riskScoreLabel: 'மோசடி ஆபத்து மதிப்பெண்',
+    explainableHeading: 'இது ஏன் ஆபத்தானது',
+    actionsHeading: 'அடுத்து என்ன செய்ய வேண்டும்',
+    structuralHeading: 'விதி-அடிப்படையிலான சோதனை பட்டியல்',
     signInBtn: 'Google மூலம் உள்நுழை',
     signOutBtn: 'வெளியேறு',
     largeTextLabel: 'பெரிய எழுத்து',
-    reportScamCta: 'மோசடியை புகாரளிக்கவும்',
+    reportScamCta: 'இந்த மோசடியைப் புகாரளிக்கவும்',
     riskLabels: {
-      Critical: 'மிக அதிக ஆபத்து — தொடர வேண்டாம்',
-      High: 'அதிக ஆபத்து — மோசடி வாய்ப்பு',
-      Medium: 'நடுத்தர ஆபத்து — கவனமாக சரிபார்க்கவும்',
-      Low: 'குறைந்த ஆபத்து — சிறிய எச்சரிக்கை',
+      Critical: 'ஆபத்தானது — தொடர வேண்டாம்',
+      High: 'ஆபத்தானது — மோசடி வாய்ப்பு அதிகம்',
+      Medium: 'சந்தேகத்திற்குரியது — கவனமாக சரிபார்க்கவும்',
+      Low: 'பாதுகாப்பானது — சிறிய எச்சரிக்கை',
       Safe: 'பாதுகாப்பானது — அச்சுறுத்தல் இல்லை',
     },
   },
@@ -1020,66 +1002,121 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
       Safe: '安全 — 脅威は検出されませんでした',
     },
   },
-  ...REGIONAL_UI_TRANSLATIONS,
-  ...WORLD_UI_TRANSLATIONS,
+  ...({
+    as: REGIONAL_UI_TRANSLATIONS.as,
+    ne: REGIONAL_UI_TRANSLATIONS.ne,
+    si: WORLD_UI_TRANSLATIONS.si,
+    it: WORLD_UI_TRANSLATIONS.it,
+    ru: WORLD_UI_TRANSLATIONS.ru,
+    nl: WORLD_UI_TRANSLATIONS.nl,
+    pl: WORLD_UI_TRANSLATIONS.pl,
+    uk: WORLD_UI_TRANSLATIONS.uk,
+    cs: WORLD_UI_TRANSLATIONS.cs,
+    ro: WORLD_UI_TRANSLATIONS.ro,
+    el: WORLD_UI_TRANSLATIONS.el,
+    sv: WORLD_UI_TRANSLATIONS.sv,
+    no: WORLD_UI_TRANSLATIONS.no,
+    da: WORLD_UI_TRANSLATIONS.da,
+    fi: WORLD_UI_TRANSLATIONS.fi,
+    hu: WORLD_UI_TRANSLATIONS.hu,
+    bg: WORLD_UI_TRANSLATIONS.bg,
+    sr: WORLD_UI_TRANSLATIONS.sr,
+    hr: WORLD_UI_TRANSLATIONS.hr,
+    tr: WORLD_UI_TRANSLATIONS.tr,
+    fa: WORLD_UI_TRANSLATIONS.fa,
+    he: WORLD_UI_TRANSLATIONS.he,
+    zh: WORLD_UI_TRANSLATIONS.zh,
+    'zh-TW': WORLD_UI_TRANSLATIONS['zh-TW'],
+    ko: WORLD_UI_TRANSLATIONS.ko,
+    mn: WORLD_UI_TRANSLATIONS.mn,
+    th: WORLD_UI_TRANSLATIONS.th,
+    vi: WORLD_UI_TRANSLATIONS.vi,
+    id: WORLD_UI_TRANSLATIONS.id,
+    ms: WORLD_UI_TRANSLATIONS.ms,
+    tl: WORLD_UI_TRANSLATIONS.tl,
+    my: WORLD_UI_TRANSLATIONS.my,
+    km: WORLD_UI_TRANSLATIONS.km,
+    sw: WORLD_UI_TRANSLATIONS.sw,
+    am: WORLD_UI_TRANSLATIONS.am,
+    ha: WORLD_UI_TRANSLATIONS.ha,
+    yo: WORLD_UI_TRANSLATIONS.yo,
+    zu: WORLD_UI_TRANSLATIONS.zu,
+    af: WORLD_UI_TRANSLATIONS.af,
+  }),
 };
 
 export const SAMPLE_MESSAGES = [
   {
     id: 'kyc-freeze',
-    label: 'Fake Bank KYC Freeze SMS',
+    label: 'Scam: Fake SBI KYC SMS',
+    kind: 'scam' as const,
     channel: 'SMS',
     content:
-      'URGENT: Dear SBI Customer, your YONO banking account will be blocked today within 24 hours because your PAN KYC is expired. Update immediately at http://sbi-kyc-verify-update.xyz/login or call +91 9820112233 with your OTP 482910.',
+      'URGENT: Dear SBI Customer, your YONO banking account will be blocked today within 24 hours because your PAN KYC is expired. Update immediately at http://sbi-kyc-verify-update.xyz/login or share OTP 482910.',
   },
   {
-    id: 'electricity-disconnect',
-    label: 'Electricity Bill Disconnection Scam',
-    channel: 'WhatsApp',
+    id: 'parcel-scam',
+    label: 'Scam: Parcel Customs Fee',
+    kind: 'scam' as const,
+    channel: 'SMS',
     content:
-      'Final Notice: Your electricity power will be disconnected tonight at 9:30 PM because previous month bill was not updated. Immediately install QuickSupport app and contact Electricity Officer at +91 9123456780.',
+      'India Post Alert: Your parcel is held at customs warehouse due to incomplete address. Pay Rs 49 redelivery fee urgently within 24 hours at http://indiapost-parcel-track.live/pay',
   },
   {
     id: 'job-lure',
-    label: 'Part-Time Task Job Lure',
+    label: 'Scam: Part-Time Job Offer',
+    kind: 'scam' as const,
     channel: 'WhatsApp',
     content:
-      'Congratulations! You are selected for work from home part-time job. Earn daily Rs. 5000 to Rs. 8000 just by liking videos. Claim joining bonus now: https://bit.ly/daily-bonus-claim99',
-  },
-  {
-    id: 'quick-demo-otp',
-    label: 'OTP & HTTP Link Demo',
-    channel: 'SMS',
-    content: 'Urgent! Verify your account and share your OTP at http://example.invalid',
+      'Congratulations! You are selected for work from home part-time job. Earn daily Rs. 5000 to Rs. 8000 just by liking videos. Claim free joining bonus now: https://bit.ly/daily-bonus-claim99',
   },
   {
     id: 'legit-alert',
-    label: 'Legitimate Bank Transaction Alert',
+    label: 'Safe: Official Bank Debit Alert',
+    kind: 'safe' as const,
     channel: 'SMS',
     content:
       'Your A/c XX4821 is debited by INR 420.00 on 11-Dec-26 at Sharma Grocery via UPI. If not done by you, report immediately via official portal https://www.sbi.co.in or call 1800-11-2211.',
+  },
+  {
+    id: 'legit-delivery',
+    label: 'Safe: Normal Order Update',
+    kind: 'safe' as const,
+    channel: 'SMS',
+    content:
+      'Hi Priya, your Amazon order #402-8819201 is out for delivery today between 2 PM and 5 PM. Share delivery OTP only in person when the agent hands over your package.',
   },
 ];
 
 export const SAMPLE_URLS = [
   {
     id: 'phish-sbi',
-    label: 'Fake SBI KYC Portal',
+    label: 'Scam: Fake SBI KYC (.xyz)',
+    kind: 'scam' as const,
     url: 'http://sbi-kyc-verify-update.xyz/netbanking/login?session=892',
   },
   {
     id: 'phish-ip',
-    label: 'Direct IP Banking Login',
+    label: 'Scam: IP Address Login',
+    kind: 'scam' as const,
     url: 'http://185.220.101.4/hdfc-secure-unlock/verify',
   },
   {
     id: 'phish-shortener',
-    label: 'Shortened Prize Claim Link',
-    url: 'https://bit.ly/claim-cashback-reward-2026',
+    label: 'Scam: Shortened Prize Link',
+    kind: 'scam' as const,
+    url: 'https://bit.ly/claim-free-cashback-reward-2026',
+  },
+  {
+    id: 'safe-sbi',
+    label: 'Safe: Official SBI Portal',
+    kind: 'safe' as const,
+    url: 'https://www.sbi.co.in/web/personal-banking',
   },
   {
     id: 'safe-gov',
-    label: 'Official Income Tax Portal',
+    label: 'Safe: Income Tax Portal',
+    kind: 'safe' as const,
     url: 'https://www.incometax.gov.in/iec/foportal/',
   },
 ];
@@ -1118,7 +1155,7 @@ export const SEEDED_COMMUNITY_REPORTS: CommunityScamReport[] = [
     status: 'verified_threat',
     visibility: 'public',
     reporterId: 'cyberkavach-intel',
-    reporterAlias: 'CYBERKAVACH Threat Desk',
+    reporterAlias: 'CyberKavach Threat Desk',
     confirmCount: 42,
     createdAt: '2026-12-10T14:20:00.000Z',
     isSeeded: true,
@@ -1134,7 +1171,7 @@ export const SEEDED_COMMUNITY_REPORTS: CommunityScamReport[] = [
     status: 'verified_threat',
     visibility: 'public',
     reporterId: 'cyberkavach-intel',
-    reporterAlias: 'CYBERKAVACH Threat Desk',
+    reporterAlias: 'CyberKavach Threat Desk',
     confirmCount: 68,
     createdAt: '2026-12-09T09:15:00.000Z',
     isSeeded: true,
@@ -1150,7 +1187,7 @@ export const SEEDED_COMMUNITY_REPORTS: CommunityScamReport[] = [
     status: 'verified_threat',
     visibility: 'public',
     reporterId: 'cyberkavach-intel',
-    reporterAlias: 'CYBERKAVACH Threat Desk',
+    reporterAlias: 'CyberKavach Threat Desk',
     confirmCount: 31,
     createdAt: '2026-12-08T17:45:00.000Z',
     isSeeded: true,
@@ -1166,7 +1203,7 @@ export const SEEDED_COMMUNITY_REPORTS: CommunityScamReport[] = [
     status: 'verified_threat',
     visibility: 'public',
     reporterId: 'cyberkavach-intel',
-    reporterAlias: 'CYBERKAVACH Threat Desk',
+    reporterAlias: 'CyberKavach Threat Desk',
     confirmCount: 54,
     createdAt: '2026-12-07T11:10:00.000Z',
     isSeeded: true,

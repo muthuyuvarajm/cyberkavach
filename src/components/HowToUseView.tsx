@@ -27,18 +27,23 @@ import type { ActiveModule, ScanType } from '../types/cyberkavach';
 import {
   ARCHITECTURE_LAYERS,
   ARCHITECTURE_STAGES,
-  filterGuideFaqs,
-  getArchitectureStageSummary,
-  getGuideToolById,
-  GUIDE_QUICK_STEPS,
+  GUIDE_FAQS,
   GUIDE_TOOL_WALKTHROUGHS,
   RISK_SCORE_BANDS,
   type ArchitectureStage,
   type GuideToolId,
 } from '../utils/howToUseGuide';
 import type { RiskLevel } from '../utils/threatEngine';
+import { ENGLISH_GUIDE_BUNDLE, type GuideUiBundle } from '../data/guideBundle';
+import {
+  ENGLISH_EXTENDED_UI_BUNDLE,
+  localizeRiskLevel,
+  type ExtendedUiBundle,
+} from '../data/uiBundle';
 
 interface HowToUseViewProps {
+  bundle?: GuideUiBundle;
+  uiBundle?: ExtendedUiBundle;
   localOnlyMode: boolean;
   darkMode: boolean;
   largeTextMode: boolean;
@@ -72,17 +77,19 @@ function getBandBarClass(level: RiskLevel): string {
   if (level === 'Critical' || level === 'High') return 'bg-red-600 dark:bg-red-400';
   if (level === 'Medium') return 'bg-amber-500 dark:bg-amber-400';
   if (level === 'Safe') return 'bg-emerald-600 dark:bg-emerald-400';
-  return 'bg-stone-500 dark:bg-stone-400';
+  return 'bg-[#0F294A] dark:bg-[#38BDF8]';
 }
 
 function getBandTextClass(level: RiskLevel): string {
   if (level === 'Critical' || level === 'High') return 'text-red-700 dark:text-red-300';
   if (level === 'Medium') return 'text-amber-700 dark:text-amber-300';
   if (level === 'Safe') return 'text-emerald-700 dark:text-emerald-400';
-  return 'text-stone-700 dark:text-[#c7d6d0]';
+  return 'text-[#0F294A] dark:text-[#38BDF8]';
 }
 
 export const HowToUseView: React.FC<HowToUseViewProps> = ({
+  bundle = ENGLISH_GUIDE_BUNDLE,
+  uiBundle = ENGLISH_EXTENDED_UI_BUNDLE,
   localOnlyMode,
   darkMode,
   largeTextMode,
@@ -104,23 +111,46 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
     setPreviewOffline(localOnlyMode);
   }, [localOnlyMode]);
 
-  const activeTool = useMemo(() => getGuideToolById(selectedToolId), [selectedToolId]);
-  const filteredFaqs = useMemo(() => filterGuideFaqs(faqQuery), [faqQuery]);
-  const ActiveToolIcon = TOOL_ICONS[activeTool.id];
+  const activeToolBase = useMemo(
+    () =>
+      GUIDE_TOOL_WALKTHROUGHS.find((t) => t.id === selectedToolId) ??
+      GUIDE_TOOL_WALKTHROUGHS[0],
+    [selectedToolId]
+  );
+
+  const activeToolText = useMemo(
+    () => bundle.tools.find((t) => t.id === selectedToolId) ?? bundle.tools[0],
+    [bundle.tools, selectedToolId]
+  );
+
+  const filteredFaqs = useMemo(() => {
+    const q = faqQuery.trim().toLowerCase();
+    if (!q) return bundle.faqs;
+    return bundle.faqs.filter((faq) => {
+      const baseFaq = GUIDE_FAQS.find((f) => f.id === faq.id);
+      return (
+        faq.question.toLowerCase().includes(q) ||
+        faq.answer.toLowerCase().includes(q) ||
+        Boolean(baseFaq?.keywords.some((kw) => kw.toLowerCase().includes(q)))
+      );
+    });
+  }, [bundle.faqs, faqQuery]);
+
+  const ActiveToolIcon = TOOL_ICONS[activeToolBase.id];
 
   return (
     <div className="space-y-8" data-testid="how-to-use-view">
       {/* Simple Intro Header */}
-      <header className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(17,24,21,0.03)] flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <header className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,41,74,0.04)] flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
-          <p className="text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
-            Simple Guide · How CYBERKAVACH Works
+          <p className="text-xs font-semibold tracking-wide text-orange-600 dark:text-orange-400">
+            {bundle.eyebrow}
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#111815] dark:text-[#eef4f1] tracking-[-0.025em] leading-[1.15] text-balance">
-            How to Use CYBERKAVACH
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F294A] dark:text-[#eef4fb] tracking-[-0.025em] leading-[1.15] text-balance">
+            {bundle.title}
           </h1>
-          <p className="text-sm sm:text-[15px] text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-            Check any suspicious SMS, link, or QR code in seconds—no technical skills or account sign-in needed.
+          <p className="text-sm sm:text-base text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+            {bundle.subtitle}
           </p>
         </div>
 
@@ -131,42 +161,42 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
             onClick={() =>
               onQuickCheck('url', 'http://sbi-kyc-verify-update.xyz/pan-login')
             }
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-xl transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <Play className="w-4 h-4" aria-hidden="true" />
-            Try a Safe Live Scan
+            {bundle.trySafeDemoBtn}
           </button>
           <button
             type="button"
             onClick={() => onNavigate('overview')}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#111815] dark:text-[#eef4f1] bg-white dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-50 dark:hover:bg-[#232f2b] rounded-xl transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
-            Back to Overview
+            {bundle.backOverviewBtn}
           </button>
         </div>
       </header>
 
       {/* Section 1: 3-Step Quick Start */}
-      <section aria-label="Quick start in 3 steps" className="space-y-3.5">
+      <section aria-label={bundle.quickStartTitle} className="space-y-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-[#111815] dark:text-[#eef4f1]">
-            Start in 3 Easy Steps
+          <h2 className="font-display text-lg font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+            {bundle.quickStartTitle}
           </h2>
-          <span className="text-xs text-stone-500 dark:text-[#96aaa2]">
-            Takes under 15 seconds per check
+          <span className="text-xs text-slate-500 dark:text-[#96abc6]">
+            {bundle.quickStartSubtitle}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl divide-y md:divide-y-0 md:divide-x rtl:md:divide-x-reverse divide-stone-200 dark:divide-[#24302c] overflow-hidden shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
-          {GUIDE_QUICK_STEPS.map((step) => (
+        <div className="grid grid-cols-1 md:grid-cols-3 bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl divide-y md:divide-y-0 md:divide-x rtl:md:divide-x-reverse divide-slate-200 dark:divide-[#24344d] overflow-hidden shadow-[0_1px_2px_rgba(15,41,74,0.04)]">
+          {bundle.quickSteps.map((step) => (
             <div key={step.num} className="p-5 sm:p-6 space-y-2">
-              <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                Step {step.num}
+              <span className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400 tabular-nums">
+                {bundle.stepPrefix} {step.num}
               </span>
-              <h3 className="font-display text-base font-semibold text-[#111815] dark:text-[#eef4f1]">
+              <h3 className="font-display text-base font-semibold text-[#0F294A] dark:text-[#eef4fb]">
                 {step.title}
               </h3>
-              <p className="text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
+              <p className="text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
                 {step.description}
               </p>
             </div>
@@ -178,23 +208,23 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
       <section
         aria-label="Simple system architecture diagram"
         data-testid="architecture-diagram-section"
-        className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(17,24,21,0.03)]"
+        className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,41,74,0.04)]"
       >
         {/* Diagram Header + Online/Offline Path Switch */}
-        <div className="p-6 border-b border-stone-200 dark:border-[#24302c] flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="p-6 border-b border-slate-200 dark:border-[#24344d] flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-semibold text-[#111815] dark:text-[#eef4f1]">
-              How It Works — Simple Architecture
+            <h2 className="font-display text-lg font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              {bundle.archTitle}
             </h2>
-            <p className="text-xs sm:text-sm text-stone-500 dark:text-[#96aaa2]">
-              Follow how your text, link, or QR moves safely from input to verdict.
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-[#96abc6]">
+              {bundle.archSubtitle}
             </p>
           </div>
 
           <div
             role="group"
             aria-label="Preview architecture data path"
-            className="inline-flex items-center p-1 bg-stone-100 dark:bg-[#0e1412] rounded-xl self-start md:self-auto"
+            className="inline-flex items-center p-1 bg-slate-100 dark:bg-[#0b1320] rounded-xl self-start md:self-auto"
           >
             <button
               type="button"
@@ -203,11 +233,11 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
               onClick={() => setPreviewOffline(false)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 !previewOffline
-                  ? 'bg-white dark:bg-[#1b2421] text-[#111815] dark:text-emerald-300 shadow-xs font-semibold'
-                  : 'text-stone-600 dark:text-[#96aaa2] hover:text-[#111815] dark:hover:text-[#eef4f1]'
+                  ? 'bg-white dark:bg-[#162236] text-[#0F294A] dark:text-[#38BDF8] shadow-xs font-semibold'
+                  : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
               }`}
             >
-              Online AI + Rules
+              {bundle.onlineModeBtn}
             </button>
             <button
               type="button"
@@ -216,23 +246,30 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
               onClick={() => setPreviewOffline(true)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 previewOffline
-                  ? 'bg-white dark:bg-[#1b2421] text-[#111815] dark:text-emerald-300 shadow-xs font-semibold'
-                  : 'text-stone-600 dark:text-[#96aaa2] hover:text-[#111815] dark:hover:text-[#eef4f1]'
+                  ? 'bg-white dark:bg-[#162236] text-[#0F294A] dark:text-[#38BDF8] shadow-xs font-semibold'
+                  : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
               }`}
             >
-              Offline (Local-Only)
+              {bundle.offlineModeBtn}
             </button>
           </div>
         </div>
 
         {/* Visual 4-Stage Flow Canvas */}
-        <div className="p-5 sm:p-6 bg-[#fafaf8] dark:bg-[#0e1412] space-y-4">
+        <div className="p-5 sm:p-6 bg-[#f8fafc] dark:bg-[#0b1320] space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 lg:gap-4 items-stretch">
             {ARCHITECTURE_STAGES.map((stage, index) => {
-              const { summary, highlights, isBypassed } = getArchitectureStageSummary(
-                stage,
-                previewOffline
-              );
+              const localizedStage =
+                bundle.archStages.find((s) => s.id === stage.id) ?? stage;
+              const isBypassed = Boolean(previewOffline && stage.bypassedOffline);
+              const summary =
+                isBypassed && localizedStage.offlineSummary
+                  ? localizedStage.offlineSummary
+                  : localizedStage.summary;
+              const highlights =
+                isBypassed && localizedStage.offlineHighlights
+                  ? localizedStage.offlineHighlights
+                  : localizedStage.highlights;
               const StageIcon = isBypassed ? WifiOff : STAGE_ICONS[stage.id];
               const hasNext = index < ARCHITECTURE_STAGES.length - 1;
               const nextIsBypassed =
@@ -246,20 +283,20 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                     data-bypassed={isBypassed ? 'true' : 'false'}
                     className={`flex-1 rounded-xl p-4 flex flex-col justify-between gap-3.5 transition-colors ${
                       isBypassed
-                        ? 'bg-stone-100/80 dark:bg-[#111715]/70 border border-dashed border-stone-300 dark:border-[#2a3833]'
-                        : 'bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c]'
+                        ? 'bg-slate-100/80 dark:bg-[#0e1726]/70 border border-dashed border-slate-300 dark:border-[#2d405e]'
+                        : 'bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d]'
                     }`}
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-semibold text-stone-500 dark:text-[#96aaa2] tabular-nums">
-                          {stage.step} · {isBypassed ? 'Bypassed' : stage.where}
+                        <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-[#96abc6] tabular-nums">
+                          {stage.step} · {isBypassed ? bundle.bypassedLabel : localizedStage.where}
                         </span>
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                             isBypassed
-                              ? 'bg-stone-200/70 dark:bg-[#1b2421] text-stone-500 dark:text-[#7f948c]'
-                              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
+                              ? 'bg-slate-200/70 dark:bg-[#162236] text-slate-500 dark:text-[#7f99b8]'
+                              : 'bg-blue-50 dark:bg-[#162236] text-[#0F294A] dark:text-[#38BDF8]'
                           }`}
                         >
                           <StageIcon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -270,17 +307,17 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                         <h3
                           className={`font-display text-sm font-semibold leading-snug ${
                             isBypassed
-                              ? 'text-stone-500 dark:text-[#8ea39b]'
-                              : 'text-[#111815] dark:text-[#eef4f1]'
+                              ? 'text-slate-500 dark:text-[#7f99b8]'
+                              : 'text-[#0F294A] dark:text-[#eef4fb]'
                           }`}
                         >
-                          {stage.title}
+                          {localizedStage.title}
                         </h3>
                         <p
                           className={`text-xs leading-relaxed ${
                             isBypassed
-                              ? 'text-stone-500 dark:text-[#7f948c]'
-                              : 'text-stone-600 dark:text-[#a6bab2]'
+                              ? 'text-slate-500 dark:text-[#7f99b8]'
+                              : 'text-slate-600 dark:text-[#b2c4da]'
                           }`}
                         >
                           {summary}
@@ -288,21 +325,21 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                       </div>
                     </div>
 
-                    <ul className="space-y-1.5 pt-2.5 border-t border-stone-200/80 dark:border-[#24302c]/90">
+                    <ul className="space-y-1.5 pt-2.5 border-t border-slate-200/80 dark:border-[#24344d]/90">
                       {highlights.map((item) => (
                         <li
                           key={item}
                           className={`flex items-start gap-1.5 text-[11px] leading-snug ${
                             isBypassed
-                              ? 'text-stone-500 dark:text-[#8ea39b]'
-                              : 'text-stone-700 dark:text-[#c7d6d0]'
+                              ? 'text-slate-500 dark:text-[#7f99b8]'
+                              : 'text-slate-700 dark:text-[#c7d6e8]'
                           }`}
                         >
                           <Check
                             className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
                               isBypassed
-                                ? 'text-stone-400 dark:text-[#6f857d]'
-                                : 'text-emerald-700 dark:text-emerald-400'
+                                ? 'text-slate-400 dark:text-[#6f85a6]'
+                                : 'text-orange-600 dark:text-orange-400'
                             }`}
                             aria-hidden="true"
                           />
@@ -318,8 +355,8 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                       aria-hidden="true"
                       className={`hidden lg:flex absolute -end-4 top-1/2 -translate-y-1/2 z-10 w-5 h-5 rounded-full items-center justify-center border ${
                         nextIsBypassed || isBypassed
-                          ? 'bg-stone-100 dark:bg-[#111715] border-dashed border-stone-300 dark:border-[#2a3833] text-stone-400 dark:text-[#6f857d]'
-                          : 'bg-white dark:bg-[#131917] border-stone-200 dark:border-[#24302c] text-emerald-700 dark:text-emerald-400'
+                          ? 'bg-slate-100 dark:bg-[#0e1726] border-dashed border-slate-300 dark:border-[#2d405e] text-slate-400 dark:text-[#6f85a6]'
+                          : 'bg-white dark:bg-[#111b2b] border-slate-200 dark:border-[#24344d] text-orange-600 dark:text-orange-400'
                       }`}
                     >
                       <ArrowRight className="w-3 h-3 rtl:rotate-180" />
@@ -330,12 +367,12 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                   {hasNext && (
                     <div
                       aria-hidden="true"
-                      className="flex lg:hidden justify-center pt-2 text-emerald-700 dark:text-emerald-400"
+                      className="flex lg:hidden justify-center pt-2 text-orange-600 dark:text-orange-400"
                     >
                       <ArrowDown
                         className={`w-4 h-4 ${
                           nextIsBypassed || isBypassed
-                            ? 'text-stone-400 dark:text-[#6f857d]'
+                            ? 'text-slate-400 dark:text-[#6f85a6]'
                             : ''
                         }`}
                       />
@@ -349,26 +386,26 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
           {/* Active Data Path Summary Line */}
           <div
             data-testid="arch-path-summary"
-            className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-stone-600 dark:text-[#a6bab2]"
+            className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600 dark:text-[#b2c4da]"
           >
             <div className="flex items-center gap-2">
               <Lock
-                className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0"
+                className="w-3.5 h-3.5 text-[#0F294A] dark:text-[#38BDF8] shrink-0"
                 aria-hidden="true"
               />
               {previewOffline ? (
                 <span>
-                  <strong className="text-[#111815] dark:text-[#eef4f1]">
-                    Direct Local Path:
+                  <strong className="text-[#0F294A] dark:text-[#eef4fb]">
+                    {bundle.directLocalTitle}
                   </strong>{' '}
-                  01 Safe Input → 02 Privacy Mask &amp; Fast Rules → 04 Clear Verdict (0 bytes sent online).
+                  {bundle.directLocalDesc}
                 </span>
               ) : (
                 <span>
-                  <strong className="text-[#111815] dark:text-[#eef4f1]">
-                    Protected Hybrid Path:
+                  <strong className="text-[#0F294A] dark:text-[#eef4fb]">
+                    {bundle.hybridPathTitle}
                   </strong>{' '}
-                  01 Safe Input → 02 Auto-Mask PII → 03 Secure AI Explanation (masked text only) → 04 Clear Verdict.
+                  {bundle.hybridPathDesc}
                 </span>
               )}
             </div>
@@ -376,31 +413,32 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
               <button
                 type="button"
                 onClick={onToggleLocalOnly}
-                className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
+                className="text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline whitespace-nowrap shrink-0"
               >
                 {previewOffline
-                  ? 'Turn on Offline Mode now'
-                  : 'Switch back to Online Mode'}
+                  ? bundle.turnOnOfflineBtn
+                  : bundle.switchToOnlineBtn}
               </button>
             )}
           </div>
         </div>
 
         {/* 3-Layer System Breakdown Strip */}
-        <div className="border-t border-stone-200 dark:border-[#24302c] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x rtl:md:divide-x-reverse divide-stone-200 dark:divide-[#24302c]">
-          {ARCHITECTURE_LAYERS.map((layer) => {
+        <div className="border-t border-slate-200 dark:border-[#24344d] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x rtl:md:divide-x-reverse divide-slate-200 dark:divide-[#24344d]">
+          {ARCHITECTURE_LAYERS.map((layer, index) => {
+            const localizedLayer = bundle.archLayers[index] ?? layer;
             const isPausedServer =
               previewOffline && layer.name.startsWith('Server Layer');
             return (
               <div key={layer.name} className="p-5 space-y-1.5">
-                <div className="text-xs font-semibold text-[#111815] dark:text-[#eef4f1]">
-                  {layer.name}
+                <div className="text-xs font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                  {localizedLayer.name}
                 </div>
-                <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                  {isPausedServer ? 'Paused in Offline Mode (zero network calls)' : layer.role}
+                <div className="text-[11px] font-medium text-orange-600 dark:text-orange-400">
+                  {isPausedServer ? bundle.pausedOfflineRole : localizedLayer.role}
                 </div>
-                <p className="text-xs text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-                  {layer.items}
+                <p className="text-xs text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                  {localizedLayer.items}
                 </p>
               </div>
             );
@@ -410,25 +448,27 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
 
       {/* Section 3: Interactive Tool-by-Tool Walkthrough */}
       <section
-        aria-label="Tool-by-tool interactive guide"
-        className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(17,24,21,0.03)]"
+        aria-label={bundle.toolsTitle}
+        className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,41,74,0.04)]"
       >
-        <div className="p-6 border-b border-stone-200 dark:border-[#24302c] space-y-4">
+        <div className="p-6 border-b border-slate-200 dark:border-[#24344d] space-y-4">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-semibold text-[#111815] dark:text-[#eef4f1]">
-              How to Use Each Tool
+            <h2 className="font-display text-lg font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              {bundle.toolsTitle}
             </h2>
-            <p className="text-xs text-stone-500 dark:text-[#96aaa2]">
-              Pick any tool below for 3 simple steps and a safe example to try.
+            <p className="text-xs text-slate-500 dark:text-[#96abc6]">
+              {bundle.toolsSubtitle}
             </p>
           </div>
 
           <div
             role="tablist"
-            aria-label="Select a CYBERKAVACH tool to learn"
-            className="flex flex-wrap items-center gap-1 p-1 bg-stone-100 dark:bg-[#0e1412] rounded-xl"
+            aria-label={bundle.toolsTitle}
+            className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-[#0b1320] rounded-xl"
           >
             {GUIDE_TOOL_WALKTHROUGHS.map((tool) => {
+              const localizedTool =
+                bundle.tools.find((t) => t.id === tool.id) ?? tool;
               const isSelected = tool.id === selectedToolId;
               return (
                 <button
@@ -440,11 +480,11 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                   onClick={() => setSelectedToolId(tool.id)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                     isSelected
-                      ? 'bg-white dark:bg-[#1b2421] text-[#111815] dark:text-emerald-300 shadow-xs font-semibold'
-                      : 'text-stone-600 dark:text-[#96aaa2] hover:text-[#111815] dark:hover:text-[#eef4f1]'
+                      ? 'bg-white dark:bg-[#162236] text-[#0F294A] dark:text-[#38BDF8] shadow-xs font-semibold'
+                      : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
                   }`}
                 >
-                  {tool.label}
+                  {localizedTool.label}
                 </button>
               );
             })}
@@ -454,31 +494,31 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
         <div
           role="tabpanel"
           data-testid="guide-tool-panel"
-          className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-stone-200 dark:divide-[#24302c]"
+          className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-slate-200 dark:divide-[#24344d]"
         >
           {/* Left: Numbered Steps */}
           <div className="lg:col-span-7 p-6 space-y-5">
             <div className="flex items-start gap-3">
-              <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+              <span className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-[#162236] border border-slate-200 dark:border-[#2d405e] flex items-center justify-center text-[#0F294A] dark:text-[#38BDF8] shrink-0">
                 <ActiveToolIcon className="w-4 h-4" aria-hidden="true" />
               </span>
               <div className="space-y-1">
-                <h3 className="font-display text-base font-semibold text-[#111815] dark:text-[#eef4f1]">
-                  {activeTool.label}
+                <h3 className="font-display text-base font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                  {activeToolText.label}
                 </h3>
-                <p className="text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-                  {activeTool.whenToUse}
+                <p className="text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                  {activeToolText.whenToUse}
                 </p>
               </div>
             </div>
 
             <ol className="space-y-3 pt-1">
-              {activeTool.steps.map((stepText, idx) => (
+              {activeToolText.steps.map((stepText, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-3 text-sm text-stone-700 dark:text-[#c7d6d0] leading-relaxed"
+                  className="flex items-start gap-3 text-sm text-slate-700 dark:text-[#c7d6e8] leading-relaxed"
                 >
-                  <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums shrink-0">
+                  <span className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400 mt-0.5 tabular-nums shrink-0">
                     0{idx + 1}.
                   </span>
                   <span>{stepText}</span>
@@ -488,54 +528,54 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
           </div>
 
           {/* Right: Sample Input, Tip & Direct Launch Actions */}
-          <div className="lg:col-span-5 p-6 bg-[#fafaf8] dark:bg-[#0e1412] flex flex-col justify-between gap-5">
+          <div className="lg:col-span-5 p-6 bg-[#f8fafc] dark:bg-[#0b1320] flex flex-col justify-between gap-5">
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <div className="text-xs font-semibold text-stone-700 dark:text-[#c7d6d0]">
-                  Safe example to try
+                <div className="text-xs font-semibold text-slate-700 dark:text-[#c7d6e8]">
+                  {bundle.safeExampleLabel}
                 </div>
-                <div className="p-3 bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-xl font-mono text-xs text-[#111815] dark:text-[#eef4f1] break-words leading-relaxed">
-                  {activeTool.exampleInput}
+                <div className="p-3 bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-xl font-mono text-xs text-[#0F294A] dark:text-[#eef4fb] break-words leading-relaxed">
+                  {activeToolBase.exampleInput}
                 </div>
               </div>
 
-              <div className="flex items-start gap-2.5 text-xs text-stone-600 dark:text-[#a6bab2] leading-relaxed">
+              <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-[#b2c4da] leading-relaxed">
                 <ShieldCheck
-                  className="w-4 h-4 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0"
+                  className="w-4 h-4 text-orange-600 dark:text-orange-400 mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
                 <span>
-                  <strong className="text-[#111815] dark:text-[#eef4f1]">Safety tip:</strong>{' '}
-                  {activeTool.tip}
+                  <strong className="text-[#0F294A] dark:text-[#eef4fb]">{bundle.safetyTipLabel}</strong>{' '}
+                  {activeToolText.tip}
                 </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-stone-200 dark:border-[#24302c]">
-              {activeTool.liveDemo && (
+            <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-200 dark:border-[#24344d]">
+              {activeToolBase.liveDemo && (
                 <button
                   type="button"
                   data-testid="guide-launch-demo-btn"
                   onClick={() =>
                     onQuickCheck(
-                      activeTool.liveDemo!.channel,
-                      activeTool.liveDemo!.payload
+                      activeToolBase.liveDemo!.channel,
+                      activeToolBase.liveDemo!.payload
                     )
                   }
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
                   <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  {activeTool.liveDemo.label}
+                  {activeToolText.liveDemoLabel || activeToolBase.liveDemo.label}
                 </button>
               )}
               <button
                 type="button"
                 data-testid="guide-open-module-btn"
-                onClick={() => onNavigate(activeTool.targetModule)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-[#111815] dark:text-[#eef4f1] bg-white dark:bg-[#1b2421] border border-stone-300 dark:border-[#2a3833] hover:bg-stone-50 dark:hover:bg-[#232f2b] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                onClick={() => onNavigate(activeToolBase.targetModule)}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                Open {activeTool.label}
-                <ArrowRight className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                {bundle.openPrefix} {activeToolText.label}
+                <ArrowRight className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -543,81 +583,85 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
       </section>
 
       {/* Section 4: Understanding Your Cyber Risk Score (0-100) */}
-      <section aria-label="How to read your Cyber Risk Score" className="space-y-3.5">
+      <section aria-label={bundle.riskBandsTitle} className="space-y-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-[#111815] dark:text-[#eef4f1]">
-            Reading Your Risk Score (0–100)
+          <h2 className="font-display text-lg font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+            {bundle.riskBandsTitle}
           </h2>
-          <span className="text-xs text-stone-500 dark:text-[#96aaa2]">
-            Higher score = higher scam risk
+          <span className="text-xs text-slate-500 dark:text-[#96abc6]">
+            {bundle.riskBandsSubtitle}
           </span>
         </div>
 
-        <div className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
-          <ul className="divide-y divide-stone-200 dark:divide-[#24302c]">
-            {RISK_SCORE_BANDS.map((band) => (
-              <li
-                key={band.level}
-                className="p-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-center"
-              >
-                <div className="md:col-span-3 flex items-center justify-between md:justify-start gap-3">
-                  <div className="space-y-0.5">
-                    <div className={`text-sm font-semibold ${getBandTextClass(band.level)}`}>
-                      {band.level}
+        <div className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,41,74,0.04)]">
+          <ul className="divide-y divide-slate-200 dark:divide-[#24344d]">
+            {RISK_SCORE_BANDS.map((band) => {
+              const localizedBand =
+                bundle.riskBands.find((b) => b.level === band.level) ?? band;
+              return (
+                <li
+                  key={band.level}
+                  className="p-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-center"
+                >
+                  <div className="md:col-span-3 flex items-center justify-between md:justify-start gap-3">
+                    <div className="space-y-0.5">
+                      <div className={`text-sm font-semibold ${getBandTextClass(band.level)}`}>
+                        {localizeRiskLevel(band.level, uiBundle)}
+                      </div>
+                      <div className="font-mono text-xs text-slate-500 dark:text-[#96abc6] tabular-nums">
+                        {bundle.scorePrefix} {band.range}
+                      </div>
                     </div>
-                    <div className="font-mono text-xs text-stone-500 dark:text-[#96aaa2] tabular-nums">
-                      Score {band.range}
+                    <div
+                      aria-hidden="true"
+                      className="grid grid-cols-5 gap-1 w-20 shrink-0"
+                    >
+                      {[1, 2, 3, 4, 5].map((seg) => (
+                        <span
+                          key={seg}
+                          className={`h-1.5 rounded-[1px] ${
+                            seg <= band.segments
+                              ? getBandBarClass(band.level)
+                              : 'bg-slate-200 dark:bg-[#1d2d47]'
+                          }`}
+                        />
+                      ))}
                     </div>
                   </div>
-                  <div
-                    aria-hidden="true"
-                    className="grid grid-cols-5 gap-1 w-20 shrink-0"
-                  >
-                    {[1, 2, 3, 4, 5].map((seg) => (
-                      <span
-                        key={seg}
-                        className={`h-1.5 rounded-[1px] ${
-                          seg <= band.segments
-                            ? getBandBarClass(band.level)
-                            : 'bg-stone-200 dark:bg-[#1e2925]'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <p className="md:col-span-5 text-xs sm:text-sm text-stone-700 dark:text-[#c7d6d0] leading-relaxed">
-                  {band.meaning}
-                </p>
-                <p className="md:col-span-4 text-xs text-stone-500 dark:text-[#96aaa2] leading-relaxed">
-                  <strong className="text-stone-700 dark:text-[#eef4f1]">Next step:</strong>{' '}
-                  {band.recommendedAction}
-                </p>
-              </li>
-            ))}
+                  <p className="md:col-span-5 text-xs sm:text-sm text-slate-700 dark:text-[#c7d6e8] leading-relaxed">
+                    {localizedBand.meaning}
+                  </p>
+                  <p className="md:col-span-4 text-xs text-slate-500 dark:text-[#96abc6] leading-relaxed">
+                    <strong className="text-slate-700 dark:text-[#eef4fb]">{bundle.nextStepLabel}</strong>{' '}
+                    {localizedBand.recommendedAction}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>
 
       {/* Section 5: Privacy, Language & Accessibility Controls */}
-      <section aria-label="Privacy and accessibility controls" className="space-y-3.5">
+      <section aria-label={bundle.controlsTitle} className="space-y-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-[#111815] dark:text-[#eef4f1]">
-            Privacy &amp; Display Controls
+          <h2 className="font-display text-lg font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+            {bundle.controlsTitle}
           </h2>
-          <span className="text-xs text-stone-500 dark:text-[#96aaa2]">
-            Try toggling any setting right here
+          <span className="text-xs text-slate-500 dark:text-[#96abc6]">
+            {bundle.controlsSubtitle}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl p-5 flex flex-col justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#111815] dark:text-[#eef4f1]">
-                <WifiOff className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>Offline (Local-Only) Mode</span>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                <WifiOff className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+                <span>{bundle.offlineCardTitle}</span>
               </div>
-              <p className="text-xs sm:text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-                Runs scam, link, and QR checks inside your browser with zero network requests.
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                {bundle.offlineCardDesc}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -627,39 +671,39 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                 aria-pressed={localOnlyMode}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
                   localOnlyMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-[#fafaf8] dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-[#111815] dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#232f2b]'
+                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
+                    : 'bg-[#f8fafc] dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47]'
                 }`}
               >
                 <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
-                {localOnlyMode ? 'Offline Mode: Active' : 'Try Offline Mode'}
+                {localOnlyMode ? bundle.offlineActiveBtn : bundle.offlineTryBtn}
               </button>
               {onDownloadOfflineDemo && (
                 <button
                   type="button"
                   data-testid="guide-download-offline-demo-btn"
                   onClick={onDownloadOfflineDemo}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-stone-300 dark:border-[#2a3833] bg-[#fafaf8] dark:bg-[#1b2421] text-[#111815] dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#232f2b] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47] transition-colors whitespace-nowrap"
                 >
-                  <Download className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                  Download Offline Demo (.html)
+                  <Download className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+                  {uiBundle.offlineDemoBtn}
                 </button>
               )}
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl p-5 flex flex-col justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#111815] dark:text-[#eef4f1]">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
                 {darkMode ? (
-                  <Sun className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                  <Sun className="w-4 h-4 text-orange-400 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Moon className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                  <Moon className="w-4 h-4 text-[#0F294A] shrink-0" aria-hidden="true" />
                 )}
-                <span>Light, Obsidian Dark &amp; Text+</span>
+                <span>{bundle.themeCardTitle}</span>
               </div>
-              <p className="text-xs sm:text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-                Switch light or dark theme, enlarge text with Text+, or turn on High-Contrast borders.
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                {bundle.themeCardDesc}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -667,10 +711,10 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                 type="button"
                 onClick={onToggleDarkMode}
                 aria-pressed={darkMode}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-stone-300 dark:border-[#2a3833] bg-[#fafaf8] dark:bg-[#1b2421] text-[#111815] dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#232f2b] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47] transition-colors whitespace-nowrap"
               >
                 {darkMode ? <Sun className="w-3.5 h-3.5" aria-hidden="true" /> : <Moon className="w-3.5 h-3.5" aria-hidden="true" />}
-                {darkMode ? 'Switch to Light' : 'Switch to Obsidian'}
+                {darkMode ? bundle.switchLightBtn : bundle.switchDarkBtn}
               </button>
               <button
                 type="button"
@@ -678,12 +722,12 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                 aria-pressed={largeTextMode}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
                   largeTextMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-[#fafaf8] dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-[#111815] dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#232f2b]'
+                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
+                    : 'bg-[#f8fafc] dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47]'
                 }`}
               >
                 <TypeIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                {largeTextMode ? 'Text+: On' : 'Text+'}
+                {largeTextMode ? bundle.textPlusOnBtn : bundle.textPlusBtn}
               </button>
               <button
                 type="button"
@@ -691,33 +735,33 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                 aria-pressed={highContrastMode}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
                   highContrastMode
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-[#fafaf8] dark:bg-[#1b2421] border-stone-300 dark:border-[#2a3833] text-[#111815] dark:text-[#eef4f1] hover:bg-stone-100 dark:hover:bg-[#232f2b]'
+                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
+                    : 'bg-[#f8fafc] dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47]'
                 }`}
               >
                 <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
-                {highContrastMode ? 'Contrast: On' : 'Contrast'}
+                {highContrastMode ? bundle.contrastOnBtn : bundle.contrastBtn}
               </button>
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-5 space-y-1.5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#111815] dark:text-[#eef4f1]">
-              <Lock className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-              <span>Automatic PII Masking</span>
+          <div className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl p-5 space-y-1.5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              <Lock className="w-4 h-4 text-[#0F294A] dark:text-[#38BDF8] shrink-0" aria-hidden="true" />
+              <span>{bundle.piiCardTitle}</span>
             </div>
-            <p className="text-xs sm:text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-              OTPs, phone numbers, Aadhaar, PAN, emails, and card digits are masked automatically before AI analysis or saving.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+              {bundle.piiCardDesc}
             </p>
           </div>
 
-          <div className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl p-5 space-y-1.5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#111815] dark:text-[#eef4f1]">
-              <Languages className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-              <span>57 UI &amp; 115 Translation Languages</span>
+          <div className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl p-5 space-y-1.5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              <Languages className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+              <span>{bundle.langCardTitle}</span>
             </div>
-            <p className="text-xs sm:text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-              Switch the interface language (including RTL scripts) and use Listen, Copy, or Print inside every risk report.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+              {bundle.langCardDesc}
             </p>
           </div>
         </div>
@@ -725,49 +769,49 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
 
       {/* Section 6: Frequently Asked Questions */}
       <section
-        aria-label="Frequently asked questions"
-        className="bg-white dark:bg-[#131917] border border-stone-200/90 dark:border-[#24302c] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(17,24,21,0.03)]"
+        aria-label={bundle.faqTitle}
+        className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,41,74,0.04)]"
       >
-        <div className="p-6 border-b border-stone-200 dark:border-[#24302c] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-6 border-b border-slate-200 dark:border-[#24344d] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#111815] dark:text-[#eef4f1]">
-              Common Questions &amp; Emergency Help
+            <h2 className="font-display text-lg font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              {bundle.faqTitle}
             </h2>
-            <p className="text-xs text-stone-500 dark:text-[#96aaa2]">
-              Quick answers about safety, accounts, offline mode, and urgent next steps.
+            <p className="text-xs text-slate-500 dark:text-[#96abc6]">
+              {bundle.faqSubtitle}
             </p>
           </div>
           <div className="relative sm:w-64">
             <Search
-              className="w-3.5 h-3.5 text-stone-400 dark:text-[#7f948c] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f99b8] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
               type="search"
               value={faqQuery}
               onChange={(e) => setFaqQuery(e.target.value)}
-              aria-label="Search help questions"
-              placeholder="Search (e.g. OTP, offline)…"
-              className="w-full rounded-xl border border-stone-300 dark:border-[#2a3833] bg-white dark:bg-[#0e1412] ps-8 pe-3 py-1.5 text-xs text-[#111815] dark:text-[#eef4f1] placeholder:text-stone-400 dark:placeholder:text-[#7f948c] focus:border-emerald-700 dark:focus:border-emerald-400 focus:outline-none"
+              aria-label={bundle.faqTitle}
+              placeholder={bundle.faqSearchPlaceholder}
+              className="w-full rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] ps-8 pe-3 py-1.5 text-xs text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f99b8] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none"
             />
           </div>
         </div>
 
         {filteredFaqs.length === 0 ? (
           <div className="p-8 text-center space-y-2">
-            <p className="text-sm font-medium text-[#111815] dark:text-[#eef4f1]">
-              No matching help topics
+            <p className="text-sm font-medium text-[#0F294A] dark:text-[#eef4fb]">
+              {bundle.faqNoMatch}
             </p>
             <button
               type="button"
               onClick={() => setFaqQuery('')}
-              className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+              className="text-xs font-medium text-orange-600 dark:text-orange-400 hover:underline"
             >
-              Show all questions
+              {bundle.faqShowAllBtn}
             </button>
           </div>
         ) : (
-          <div className="divide-y divide-stone-200 dark:divide-[#24302c]">
+          <div className="divide-y divide-slate-200 dark:divide-[#24344d]">
             {filteredFaqs.map((faq) => {
               const isOpen = openFaqId === faq.id;
               return (
@@ -777,14 +821,14 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                     aria-expanded={isOpen}
                     data-testid={`faq-toggle-${faq.id}`}
                     onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                    className="w-full px-6 py-4 text-start flex items-center justify-between gap-4 hover:bg-stone-50/70 dark:hover:bg-[#1b2421]/60 transition-colors"
+                    className="w-full px-6 py-4 text-start flex items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-[#162236]/60 transition-colors"
                   >
-                    <span className="text-sm font-semibold text-[#111815] dark:text-[#eef4f1]">
+                    <span className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
                       {faq.question}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-stone-500 dark:text-[#96aaa2] shrink-0 transition-transform duration-150 ${
-                        isOpen ? 'rotate-180 text-emerald-700 dark:text-emerald-400' : ''
+                      className={`w-4 h-4 text-slate-500 dark:text-[#96abc6] shrink-0 transition-transform duration-150 ${
+                        isOpen ? 'rotate-180 text-orange-600 dark:text-orange-400' : ''
                       }`}
                       aria-hidden="true"
                     />
@@ -792,7 +836,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                   {isOpen && (
                     <div
                       data-testid={`faq-answer-${faq.id}`}
-                      className="px-6 pb-5 text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed"
+                      className="px-6 pb-5 text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed"
                     >
                       {faq.answer}
                     </div>

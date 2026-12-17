@@ -23,10 +23,30 @@ import {
   buildPortableOfflineDemoHtml,
   OFFLINE_DEMO_FILENAME,
 } from './src/utils/offlineDemo.ts';
+import {
+  dedupeRecommendedActions,
+  dedupeRedFlags,
+} from './src/utils/dedupeHelpers.ts';
+import {
+  computeCatalogHash,
+  EN_CATALOG_HASH,
+  EN_UI_CATALOG,
+  extractPlaceholders,
+} from './src/data/en.ts';
+import {
+  mergeExtendedUiBundle,
+  TA_UI_CATALOG,
+  type LocalizedAdvisoryText,
+} from './src/data/uiBundle.ts';
+import {
+  ENGLISH_GUIDE_BUNDLE,
+  mergeGuideBundle,
+  TAMIL_GUIDE_BUNDLE,
+} from './src/data/guideBundle.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
-const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODEL = 'gemini-4-hydrogen';
+const PRIMARY_MODEL = 'gemini-4-hydrogen';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -50,6 +70,7 @@ async function runSingleInteraction(params: {
   prompt: string;
   schema: Record<string, unknown>;
   timeoutMs: number;
+  allowRetry?: boolean;
 }): Promise<Record<string, unknown>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs);
@@ -61,6 +82,9 @@ async function runSingleInteraction(params: {
         system_instruction: params.systemInstruction,
         input: params.prompt,
         store: false,
+        ...(params.model === 'gemini-4-hydrogen'
+          ? { generation_config: { thinking_level: 'low' as const } }
+          : {}),
         response_format: {
           type: 'text',
           mime_type: 'application/json',
@@ -69,7 +93,19 @@ async function runSingleInteraction(params: {
       },
       {
         signal: controller.signal,
-        maxRetries: 0,
+        timeout_ms: params.timeoutMs,
+        retries: params.allowRetry
+          ? {
+              strategy: 'attempt-count-backoff',
+              maxRetries: 2,
+              backoff: {
+                initialInterval: 800,
+                maxInterval: 2500,
+                exponent: 2,
+                maxElapsedTime: Math.max(12000, params.timeoutMs),
+              },
+            }
+          : { strategy: 'none' },
       }
     );
 
@@ -93,8 +129,36 @@ async function runGeminiJsonInteraction(params: {
   systemInstruction: string;
   prompt: string;
   schema: Record<string, unknown>;
+  primaryTimeoutMs?: number;
+  preferFastModel?: boolean;
 }): Promise<Record<string, unknown>> {
   const ai = getGeminiClient();
+
+  if (params.preferFastModel) {
+    try {
+      return await runSingleInteraction({
+        ai,
+        model: FALLBACK_MODEL,
+        systemInstruction: params.systemInstruction,
+        prompt: params.prompt,
+        schema: params.schema,
+        timeoutMs: Math.max(25000, params.primaryTimeoutMs ?? 45000),
+        allowRetry: true,
+      });
+    } catch (fastErr) {
+      const classified = classifyGeminiError(fastErr);
+      if (!classified.shouldFailover) throw fastErr;
+      return await runSingleInteraction({
+        ai,
+        model: PRIMARY_MODEL,
+        systemInstruction: params.systemInstruction,
+        prompt: params.prompt,
+        schema: params.schema,
+        timeoutMs: Math.max(25000, params.primaryTimeoutMs ?? 45000),
+        allowRetry: false,
+      });
+    }
+  }
 
   try {
     return await runSingleInteraction({
@@ -103,10 +167,15 @@ async function runGeminiJsonInteraction(params: {
       systemInstruction: params.systemInstruction,
       prompt: params.prompt,
       schema: params.schema,
-      timeoutMs: 9000,
+      timeoutMs: params.primaryTimeoutMs ?? 18000,
+      allowRetry: false,
     });
   } catch (primaryErr) {
     const classified = classifyGeminiError(primaryErr);
+    console.warn(
+      `[CyberKavach] Primary model (${PRIMARY_MODEL}) failed (failover=${classified.shouldFailover}):`,
+      primaryErr instanceof Error ? primaryErr.message : String(primaryErr)
+    );
     if (!classified.shouldFailover) {
       throw primaryErr;
     }
@@ -117,7 +186,8 @@ async function runGeminiJsonInteraction(params: {
       systemInstruction: params.systemInstruction,
       prompt: params.prompt,
       schema: params.schema,
-      timeoutMs: 5000,
+      timeoutMs: Math.max(22000, params.primaryTimeoutMs ?? 22000),
+      allowRetry: true,
     });
   }
 }
@@ -173,6 +243,18 @@ const ANALYSIS_RESPONSE_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
     },
+    heuristicSignals: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          detail: { type: 'string' },
+        },
+        required: ['id', 'title', 'detail'],
+      },
+    },
   },
   required: [
     'scamType',
@@ -217,16 +299,372 @@ const REPORT_TRANSLATION_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
     },
+    heuristicSignals: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          detail: { type: 'string' },
+        },
+        required: ['id', 'title', 'detail'],
+      },
+    },
   },
   required: ['scamType', 'verdictHeadline', 'summary', 'redFlags', 'recommendedActions'],
 };
+
+const UI_TRANSLATION_SCHEMA = {
+  type: 'object',
+  properties: {
+    entries: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          value: { type: 'string' },
+        },
+        required: ['key', 'value'],
+      },
+    },
+    awarenessCards: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          scamType: { type: 'string' },
+          title: { type: 'string' },
+          channel: { type: 'string' },
+          whyRisky: { type: 'string' },
+          safetyTips: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['id', 'scamType', 'title', 'channel', 'whyRisky', 'safetyTips'],
+      },
+    },
+    seededAdvisories: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          description: { type: 'string' },
+          indicator: { type: 'string' },
+        },
+        required: ['id', 'title', 'description', 'indicator'],
+      },
+    },
+  },
+  required: ['entries', 'awarenessCards', 'seededAdvisories'],
+};
+
+const ADVISORIES_TRANSLATION_SCHEMA = {
+  type: 'object',
+  properties: {
+    advisories: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          description: { type: 'string' },
+          indicator: { type: 'string' },
+        },
+        required: ['id', 'title', 'description', 'indicator'],
+      },
+    },
+  },
+  required: ['advisories'],
+};
+
+const GUIDE_TRANSLATION_SCHEMA = {
+  type: 'object',
+  properties: {
+    entries: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          value: { type: 'string' },
+        },
+        required: ['key', 'value'],
+      },
+    },
+    quickSteps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          num: { type: 'string' },
+          title: { type: 'string' },
+          description: { type: 'string' },
+        },
+        required: ['num', 'title', 'description'],
+      },
+    },
+    archStages: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          where: { type: 'string' },
+          summary: { type: 'string' },
+          offlineSummary: { type: 'string' },
+          highlights: { type: 'array', items: { type: 'string' } },
+          offlineHighlights: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['id', 'title', 'where', 'summary', 'highlights'],
+      },
+    },
+    archLayers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          index: { type: 'integer' },
+          name: { type: 'string' },
+          role: { type: 'string' },
+          items: { type: 'string' },
+        },
+        required: ['index', 'name', 'role', 'items'],
+      },
+    },
+    tools: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          label: { type: 'string' },
+          whenToUse: { type: 'string' },
+          steps: { type: 'array', items: { type: 'string' } },
+          tip: { type: 'string' },
+          liveDemoLabel: { type: 'string' },
+        },
+        required: ['id', 'label', 'whenToUse', 'steps', 'tip'],
+      },
+    },
+    riskBands: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          level: { type: 'string' },
+          meaning: { type: 'string' },
+          recommendedAction: { type: 'string' },
+        },
+        required: ['level', 'meaning', 'recommendedAction'],
+      },
+    },
+    faqs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          question: { type: 'string' },
+          answer: { type: 'string' },
+        },
+        required: ['id', 'question', 'answer'],
+      },
+    },
+  },
+  required: ['entries', 'quickSteps', 'archStages', 'archLayers', 'tools', 'riskBands', 'faqs'],
+};
+
+const uiBundleCache = new Map<string, ReturnType<typeof mergeExtendedUiBundle>>([
+  [`en:${EN_CATALOG_HASH}`, EN_UI_CATALOG],
+  [`ta:${EN_CATALOG_HASH}`, TA_UI_CATALOG],
+]);
+const uiBundleInFlight = new Map<string, Promise<ReturnType<typeof mergeExtendedUiBundle>>>();
+const guideBundleCache = new Map<string, ReturnType<typeof mergeGuideBundle>>([
+  ['en', ENGLISH_GUIDE_BUNDLE],
+  ['ta', TAMIL_GUIDE_BUNDLE],
+]);
+const guideBundleInFlight = new Map<string, Promise<ReturnType<typeof mergeGuideBundle>>>();
+const advisoriesCache = new Map<string, LocalizedAdvisoryText[]>();
+
+let bundleQueueTail: Promise<unknown> = Promise.resolve();
+function enqueueBundleJob<T>(task: () => Promise<T>): Promise<T> {
+  const run = bundleQueueTail.then(
+    () => task(),
+    () => task()
+  );
+  bundleQueueTail = run
+    .then(
+      () => new Promise<void>((r) => setTimeout(r, 350)),
+      () => new Promise<void>((r) => setTimeout(r, 600))
+    )
+    .catch(() => undefined);
+  return run;
+}
+
+function buildTranslationQualityRules(languageName: string): string {
+  return [
+    `- Use simple, everyday words in ${languageName} suitable for senior citizens and first-time internet users.`,
+    `- Keep these tokens unchanged: OTP, PIN, UPI, KYC, QR, URL, 1930, cybercrime.gov.in, CyberKavach, ₹, numbers, URLs, and any [REDACTED_*] tokens.`,
+    `- Preserve placeholders like {count}, {score}, {brand}, and {language} verbatim without translating or removing them.`,
+    `- CRITICAL SCRIPT RULE: Write strictly in the official native script of ${languageName} ONLY (never mix foreign script characters from Urdu, Gurmukhi, Bengali, or English transliteration inside ${languageName} words, except the unchanged tokens above).`,
+    `- Return ONLY valid JSON matching the schema, with no markdown fences.`,
+  ].join('\n');
+}
+
+async function getOrTranslateUiBundle(
+  targetLanguageRaw: string
+): Promise<ReturnType<typeof mergeExtendedUiBundle>> {
+  const cacheKey = `${targetLanguageRaw}:${EN_CATALOG_HASH}`;
+  const cached = uiBundleCache.get(cacheKey);
+  if (cached) return cached;
+
+  const existingJob = uiBundleInFlight.get(cacheKey);
+  if (existingJob) return existingJob;
+
+  const targetLanguagePrompt = getLanguagePromptName(targetLanguageRaw);
+  const systemInstruction = `You are CyberKavach's localization specialist.
+Translate every UI string value in "entries", every card field in "awarenessCards", and every advisory in "seededAdvisories" into natural ${targetLanguagePrompt}.
+Keep every "key", awarenessCard "id", and advisory "id" identical. For advisories, keep any raw URLs or upi:// links unchanged inside "indicator", while translating plain-text "indicator" descriptions.
+${buildTranslationQualityRules(targetLanguagePrompt)}`;
+
+  const stringEntries = Object.entries(EN_UI_CATALOG)
+    .filter(([k]) => k !== 'awarenessCards' && k !== 'seededAdvisories')
+    .map(([key, value]) => ({ key, value }));
+
+  const job = enqueueBundleJob(async () => {
+    const translatedRaw = await runGeminiJsonInteraction({
+      systemInstruction,
+      primaryTimeoutMs: 55000,
+      prompt: JSON.stringify({
+        targetLanguage: targetLanguagePrompt,
+        entries: stringEntries,
+        awarenessCards: EN_UI_CATALOG.awarenessCards,
+        seededAdvisories: EN_UI_CATALOG.seededAdvisories,
+      }),
+      schema: UI_TRANSLATION_SCHEMA,
+    });
+
+    const flat: Record<string, unknown> = {};
+    if (Array.isArray(translatedRaw.entries)) {
+      translatedRaw.entries.forEach((entry) => {
+        if (entry && typeof entry === 'object') {
+          const rec = entry as Record<string, unknown>;
+          if (typeof rec.key === 'string' && typeof rec.value === 'string') {
+            const englishVal = (EN_UI_CATALOG as unknown as Record<string, unknown>)[rec.key];
+            if (typeof englishVal === 'string') {
+              const expectedPh = extractPlaceholders(englishVal);
+              const actualPh = extractPlaceholders(rec.value);
+              const matchesPlaceholders =
+                expectedPh.length === actualPh.length &&
+                expectedPh.every((p, idx) => actualPh[idx] === p);
+              if (!matchesPlaceholders) {
+                flat[rec.key] = englishVal;
+                return;
+              }
+            }
+            flat[rec.key] = rec.value;
+          }
+        }
+      });
+    }
+    if (Array.isArray(translatedRaw.awarenessCards)) {
+      flat.awarenessCards = translatedRaw.awarenessCards;
+    }
+    if (Array.isArray(translatedRaw.seededAdvisories)) {
+      flat.seededAdvisories = translatedRaw.seededAdvisories;
+    }
+
+    const merged = mergeExtendedUiBundle(EN_UI_CATALOG, flat);
+    uiBundleCache.set(cacheKey, merged);
+    return merged;
+  });
+
+  uiBundleInFlight.set(cacheKey, job);
+  try {
+    return await job;
+  } finally {
+    uiBundleInFlight.delete(cacheKey);
+  }
+}
+
+async function getOrTranslateGuideBundle(
+  targetLanguageRaw: string
+): Promise<ReturnType<typeof mergeGuideBundle>> {
+  const cached = guideBundleCache.get(targetLanguageRaw);
+  if (cached) return cached;
+
+  const existingJob = guideBundleInFlight.get(targetLanguageRaw);
+  if (existingJob) return existingJob;
+
+  const targetLanguagePrompt = getLanguagePromptName(targetLanguageRaw);
+  const systemInstruction = `You are CyberKavach's user-guide translator.
+Translate all guide strings, quick steps, architecture stages, layers, tool walkthroughs, risk score bands, and FAQs into ${targetLanguagePrompt}.
+Keep every "key", "id", "num", "level", and "index" identical.
+${buildTranslationQualityRules(targetLanguagePrompt)}`;
+
+  const arrayKeys = new Set(['quickSteps', 'archStages', 'archLayers', 'tools', 'riskBands', 'faqs']);
+  const stringEntries = Object.entries(ENGLISH_GUIDE_BUNDLE)
+    .filter(([k]) => !arrayKeys.has(k))
+    .map(([key, value]) => ({ key, value }));
+
+  const job = enqueueBundleJob(async () => {
+    const translatedRaw = await runGeminiJsonInteraction({
+      systemInstruction,
+      primaryTimeoutMs: 55000,
+      prompt: JSON.stringify({
+        targetLanguage: targetLanguagePrompt,
+        entries: stringEntries,
+        quickSteps: ENGLISH_GUIDE_BUNDLE.quickSteps,
+        archStages: ENGLISH_GUIDE_BUNDLE.archStages,
+        archLayers: ENGLISH_GUIDE_BUNDLE.archLayers,
+        tools: ENGLISH_GUIDE_BUNDLE.tools,
+        riskBands: ENGLISH_GUIDE_BUNDLE.riskBands,
+        faqs: ENGLISH_GUIDE_BUNDLE.faqs,
+      }),
+      schema: GUIDE_TRANSLATION_SCHEMA,
+    });
+
+    const flat: Record<string, unknown> = {};
+    if (Array.isArray(translatedRaw.entries)) {
+      translatedRaw.entries.forEach((entry) => {
+        if (entry && typeof entry === 'object') {
+          const rec = entry as Record<string, unknown>;
+          if (typeof rec.key === 'string' && typeof rec.value === 'string') {
+            flat[rec.key] = rec.value;
+          }
+        }
+      });
+    }
+    arrayKeys.forEach((k) => {
+      if (Array.isArray(translatedRaw[k])) {
+        flat[k] = translatedRaw[k];
+      }
+    });
+
+    const merged = mergeGuideBundle(ENGLISH_GUIDE_BUNDLE, flat);
+    guideBundleCache.set(targetLanguageRaw, merged);
+    return merged;
+  });
+
+  guideBundleInFlight.set(targetLanguageRaw, job);
+  try {
+    return await job;
+  } finally {
+    guideBundleInFlight.delete(targetLanguageRaw);
+  }
+}
 
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'CYBERKAVACH' });
+    res.json({ status: 'ok', service: 'CyberKavach' });
   });
 
   app.get('/api/offline-demo', (_req, res) => {
@@ -275,12 +713,19 @@ async function startServer() {
 
     const languageName = getLanguagePromptName(language);
 
-    const systemInstruction = `You are CYBERKAVACH, a calm, trustworthy, privacy-first digital security analyst.
-Analyze the submitted ${scanType} text or payload strictly from its text and structural signals (never assume you visited any URL).
-Respond ONLY in valid JSON matching the schema.
-Write all human-readable strings (scamType, verdictHeadline, summary, redFlags[].title, redFlags[].explanation, recommendedActions[]) in clear, plain-language ${languageName} suitable for everyday users and seniors.
-Never guarantee absolute safety even for low-risk items; frame scores as risk indicators and remind users to verify independently when financial or sensitive actions are requested.
-Preserve any [REDACTED_*] tokens verbatim if referenced.`;
+    const systemInstruction = `You are CyberKavach, a calm, trustworthy, privacy-first digital security helper for students, senior citizens, and everyday internet users in India.
+Analyze the submitted ${scanType} text or payload strictly from its text and structural signals (never assume you visited or fetched any URL).
+${
+  scanType === 'message'
+    ? `For "scamType", classify the message into the equivalent of one of these 6 categories ("KYC scam", "UPI collect fraud", "Fake job offer", "Parcel/delivery scam", "Lottery/prize scam", or "Legitimate") written naturally in ${languageName}.`
+    : `For "scamType", provide a clear 2-4 word label written naturally in ${languageName} (such as the ${languageName} equivalent of "Phishing Link", "Brand Impersonation Link", "Suspicious Shortened Link", or "Official Website").`
+}
+Write all human-readable strings (scamType, verdictHeadline, summary, redFlags[].title, redFlags[].explanation, recommendedActions[], and heuristicSignals[].title & detail) in clear, plain-language ${languageName} with zero technical jargon.
+In "summary", write a clear "Why this is risky" (or "Why this looks safe") explanation in 1-2 short everyday sentences.
+In "recommendedActions", list clear next steps (e.g., do not click, do not share OTP or UPI PIN, verify through official apps, and if risky mention reporting at cybercrime.gov.in or calling 1930).
+If "heuristicSignals" are provided in the input, translate each signal's "title" and "detail" into ${languageName} keeping its exact "id".
+Never guarantee absolute safety even for low-risk items.
+${buildTranslationQualityRules(languageName)}`;
 
     const prompt = JSON.stringify({
       scanType,
@@ -288,6 +733,7 @@ Preserve any [REDACTED_*] tokens verbatim if referenced.`;
       redactedContent: redaction.redactedText,
       heuristicScore,
       heuristicSignals: heuristicSignals.map((s) => ({
+        id: s.id,
         title: s.title,
         detail: s.detail,
         severity: s.severity,
@@ -324,7 +770,7 @@ Preserve any [REDACTED_*] tokens verbatim if referenced.`;
             ? 'High'
             : 'Medium';
 
-      const redFlags = Array.isArray(aiData.redFlags)
+      const rawRedFlags = Array.isArray(aiData.redFlags)
         ? aiData.redFlags
             .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
             .map((item) => ({
@@ -340,15 +786,42 @@ Preserve any [REDACTED_*] tokens verbatim if referenced.`;
             explanation: s.detail,
             severity: s.severity,
           }));
+      const redFlags = dedupeRedFlags(rawRedFlags);
 
-      const recommendedActions = Array.isArray(aiData.recommendedActions)
+      const rawRecommendedActions = Array.isArray(aiData.recommendedActions)
         ? aiData.recommendedActions.filter(
             (s): s is string => typeof s === 'string' && s.trim().length > 0
           )
         : [
-            'Do not click unverified links or enter OTP/UPI PIN codes.',
-            'Verify through the official app or helpline number printed on your card.',
+            'Do not click unverified links or share OTP or UPI PIN codes.',
+            'Verify through the official bank app or helpline number printed on your card.',
+            'If you suspect fraud or lost money, report at cybercrime.gov.in or call 1930.',
           ];
+      const recommendedActions = dedupeRecommendedActions(rawRecommendedActions);
+
+      const translatedSignalById = new Map<string, { title?: string; detail?: string }>();
+      if (Array.isArray(aiData.heuristicSignals)) {
+        aiData.heuristicSignals.forEach((sig, idx) => {
+          if (!sig || typeof sig !== 'object') return;
+          const rec = sig as Record<string, unknown>;
+          const key = typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : `__idx_${idx}`;
+          translatedSignalById.set(key, {
+            title: typeof rec.title === 'string' ? rec.title : undefined,
+            detail: typeof rec.detail === 'string' ? rec.detail : undefined,
+          });
+        });
+      }
+
+      const localizedHeuristicSignals = heuristicSignals.map((origSig, idx) => {
+        const match =
+          translatedSignalById.get(origSig.id) ?? translatedSignalById.get(`__idx_${idx}`);
+        if (!match) return origSig;
+        return {
+          ...origSig,
+          title: match.title?.trim() || origSig.title,
+          detail: match.detail?.trim() || origSig.detail,
+        };
+      });
 
       res.json({
         scanType: scanType as ScanType,
@@ -372,7 +845,7 @@ Preserve any [REDACTED_*] tokens verbatim if referenced.`;
         confidence,
         redFlags,
         recommendedActions,
-        heuristicSignals,
+        heuristicSignals: localizedHeuristicSignals,
         urlHeuristic,
         msgHeuristic,
         qrHeuristic,
@@ -394,6 +867,7 @@ Preserve any [REDACTED_*] tokens verbatim if referenced.`;
       sourceLanguage?: unknown;
       redactPii?: unknown;
       report?: unknown;
+      advisories?: unknown;
     };
 
     const targetLanguageRaw = typeof body.targetLanguage === 'string' ? body.targetLanguage.trim() : 'en';
@@ -406,6 +880,106 @@ Preserve any [REDACTED_*] tokens verbatim if referenced.`;
     const targetLanguagePrompt = getLanguagePromptName(targetLanguageRaw);
     const targetLanguageLabel = `${targetOption.nativeLabel} (${targetOption.label})`;
 
+    if (body.mode === 'ui') {
+      try {
+        const bundle = await getOrTranslateUiBundle(targetLanguageRaw);
+        res.json({ language: targetLanguageRaw, catalogHash: EN_CATALOG_HASH, bundle });
+      } catch (err) {
+        const mapped = mapGeminiHttpError(err);
+        res.status(mapped.status).json({ error: mapped.message });
+      }
+      return;
+    }
+
+    if (body.mode === 'guide') {
+      try {
+        const bundle = await getOrTranslateGuideBundle(targetLanguageRaw);
+        res.json({ language: targetLanguageRaw, bundle });
+      } catch (err) {
+        const mapped = mapGeminiHttpError(err);
+        res.status(mapped.status).json({ error: mapped.message });
+      }
+      return;
+    }
+
+    if (body.mode === 'advisories') {
+      const rawAdvisories = Array.isArray(body.advisories) ? body.advisories : [];
+      if (rawAdvisories.length === 0) {
+        res.json({ language: targetLanguageRaw, advisories: [] });
+        return;
+      }
+
+      const sanitizedInput: LocalizedAdvisoryText[] = rawAdvisories
+        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+        .slice(0, 30)
+        .map((item, idx) => ({
+          id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `adv_${idx}`,
+          title: redactSensitiveInfo(String(item.title ?? '')).redactedText.slice(0, 140),
+          description: redactSensitiveInfo(String(item.description ?? '')).redactedText.slice(0, 620),
+          indicator: redactSensitiveInfo(String(item.indicator ?? '')).redactedText.slice(0, 300),
+        }));
+
+      const advCacheKey = `${targetLanguageRaw}:${computeCatalogHash(sanitizedInput)}`;
+      const cachedAdvs = advisoriesCache.get(advCacheKey);
+      if (cachedAdvs) {
+        res.json({ language: targetLanguageRaw, advisories: cachedAdvs });
+        return;
+      }
+
+      const systemInstruction = `You are CyberKavach's multilingual scam advisory translator.
+Translate each item's "title", "description", and plain-text "indicator" into ${targetLanguagePrompt}, keeping every "id" identical.
+If an "indicator" is a URL (http:// or https://) or UPI URI (upi://), keep that indicator URL/URI unchanged.
+${buildTranslationQualityRules(targetLanguagePrompt)}`;
+
+      try {
+        const translatedRaw = await enqueueBundleJob(() =>
+          runGeminiJsonInteraction({
+            systemInstruction,
+            primaryTimeoutMs: 35000,
+            prompt: JSON.stringify({
+              targetLanguage: targetLanguagePrompt,
+              advisories: sanitizedInput,
+            }),
+            schema: ADVISORIES_TRANSLATION_SCHEMA,
+          })
+        );
+
+        const list = Array.isArray(translatedRaw.advisories) ? translatedRaw.advisories : [];
+        const byId = new Map<string, Record<string, unknown>>();
+        list.forEach((entry) => {
+          if (entry && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string') {
+            byId.set((entry as Record<string, unknown>).id as string, entry as Record<string, unknown>);
+          }
+        });
+
+        const mergedAdvisories = sanitizedInput.map((orig, idx) => {
+          const cand = byId.get(orig.id) ?? (list[idx] as Record<string, unknown> | undefined);
+          if (!cand || typeof cand !== 'object') return orig;
+          const isUriIndicator = /^(https?|upi|paytmmp|phonepe|gpay):\/\//i.test(orig.indicator.trim());
+          return {
+            id: orig.id,
+            title: typeof cand.title === 'string' && cand.title.trim() ? cand.title.trim() : orig.title,
+            description:
+              typeof cand.description === 'string' && cand.description.trim()
+                ? cand.description.trim()
+                : orig.description,
+            indicator: isUriIndicator
+              ? orig.indicator
+              : typeof cand.indicator === 'string' && cand.indicator.trim()
+                ? cand.indicator.trim()
+                : orig.indicator,
+          };
+        });
+
+        advisoriesCache.set(advCacheKey, mergedAdvisories);
+        res.json({ language: targetLanguageRaw, advisories: mergedAdvisories });
+      } catch (err) {
+        const mapped = mapGeminiHttpError(err);
+        res.status(mapped.status).json({ error: mapped.message });
+      }
+      return;
+    }
+
     if (body.mode === 'report') {
       const report = body.report as Record<string, unknown> | undefined;
       if (!report || typeof report !== 'object') {
@@ -413,10 +987,9 @@ Preserve any [REDACTED_*] tokens verbatim if referenced.`;
         return;
       }
 
-      const systemInstruction = `You are CYBERKAVACH's multilingual security translator.
+      const systemInstruction = `You are CyberKavach's multilingual security translator.
 Translate all fields of this security analysis report accurately into ${targetLanguagePrompt} while keeping technical terms clear for everyday users.
-Preserve any URLs, UPI IDs, and [REDACTED_*] tokens untouched.
-Return ONLY valid JSON matching the schema.`;
+${buildTranslationQualityRules(targetLanguagePrompt)}`;
 
       try {
         const translatedReport = await runGeminiJsonInteraction({
@@ -430,6 +1003,9 @@ Return ONLY valid JSON matching the schema.`;
               redFlags: Array.isArray(report.redFlags) ? report.redFlags : [],
               recommendedActions: Array.isArray(report.recommendedActions)
                 ? report.recommendedActions
+                : [],
+              heuristicSignals: Array.isArray(report.heuristicSignals)
+                ? report.heuristicSignals
                 : [],
             },
           }),
@@ -464,11 +1040,10 @@ Return ONLY valid JSON matching the schema.`;
         ? getLanguagePromptName(body.sourceLanguage)
         : 'Auto-detect';
 
-    const systemInstruction = `You are CYBERKAVACH's multilingual safety translator.
+    const systemInstruction = `You are CyberKavach's multilingual safety translator.
 Translate the provided message accurately into ${targetLanguagePrompt}.
-Preserve URLs, domain names, UPI IDs, and any [REDACTED_OTP], [REDACTED_PHONE], [REDACTED_EMAIL], [REDACTED_CARD], [REDACTED_PAN], or [REDACTED_ID] placeholders verbatim without translating or altering them.
 In "safetyToneNote", write one concise sentence in ${targetLanguagePrompt} noting whether the message uses urgency, reward lures, payment pressure, or neutral informational tone.
-Respond ONLY in valid JSON matching the schema.`;
+${buildTranslationQualityRules(targetLanguagePrompt)}`;
 
     try {
       const aiTranslation = await runGeminiJsonInteraction({
@@ -511,6 +1086,44 @@ Respond ONLY in valid JSON matching the schema.`;
     }
   });
 
+  app.post('/api/translate-ui', async (req, res) => {
+    const body = (req.body ?? {}) as { targetLanguage?: unknown };
+    const targetLanguageRaw =
+      typeof body.targetLanguage === 'string' ? body.targetLanguage.trim() : 'en';
+
+    if (!isSupportedTranslationLanguage(targetLanguageRaw)) {
+      res.status(400).json({ error: 'Unsupported target UI language.' });
+      return;
+    }
+
+    try {
+      const bundle = await getOrTranslateUiBundle(targetLanguageRaw);
+      res.json({ language: targetLanguageRaw, catalogHash: EN_CATALOG_HASH, bundle });
+    } catch (err) {
+      const mapped = mapGeminiHttpError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post('/api/translate-guide', async (req, res) => {
+    const body = (req.body ?? {}) as { targetLanguage?: unknown };
+    const targetLanguageRaw =
+      typeof body.targetLanguage === 'string' ? body.targetLanguage.trim() : 'en';
+
+    if (!isSupportedTranslationLanguage(targetLanguageRaw)) {
+      res.status(400).json({ error: 'Unsupported target guide language.' });
+      return;
+    }
+
+    try {
+      const bundle = await getOrTranslateGuideBundle(targetLanguageRaw);
+      res.json({ language: targetLanguageRaw, bundle });
+    } catch (err) {
+      const mapped = mapGeminiHttpError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -526,11 +1139,11 @@ Respond ONLY in valid JSON matching the schema.`;
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CYBERKAVACH server listening on http://0.0.0.0:${PORT}`);
+    console.log(`CyberKavach server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start CYBERKAVACH server:', err);
+  console.error('Failed to start CyberKavach server:', err);
   process.exit(1);
 });

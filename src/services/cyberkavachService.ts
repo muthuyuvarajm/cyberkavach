@@ -49,9 +49,34 @@ import {
   safeStorageRemove,
   safeStorageSet,
 } from '../utils/browserCompat';
+import {
+  mergeCommunityReports,
+  mergeScanHistoryItems,
+  mergeTranslationHistoryItems,
+  normalizeIndicatorKey,
+} from '../utils/dedupeHelpers';
+import { computeCatalogHash } from '../data/en';
+import {
+  EN_CATALOG_HASH,
+  ENGLISH_EXTENDED_UI_BUNDLE,
+  getStaticExtendedUiBundle,
+  mergeExtendedUiBundle,
+  type ExtendedUiBundle,
+  type LocalizedAdvisoryText,
+} from '../data/uiBundle';
+import {
+  ENGLISH_GUIDE_BUNDLE,
+  getStaticGuideBundle,
+  mergeGuideBundle,
+  type GuideUiBundle,
+} from '../data/guideBundle';
 
 const LOCAL_HISTORY_KEY = 'cyberkavach_local_scan_history_v1';
 const LOCAL_TRANSLATIONS_KEY = 'cyberkavach_local_translation_history_v1';
+const LOCAL_REPORTS_KEY = 'cyberkavach_local_community_reports_v1';
+const LOCAL_UI_BUNDLE_PREFIX = `cyberkavach_ui_catalog_${EN_CATALOG_HASH}_`;
+const LOCAL_GUIDE_BUNDLE_PREFIX = 'cyberkavach_guide_bundle_v2_';
+const LOCAL_ADVISORIES_PREFIX = `cyberkavach_advisories_${EN_CATALOG_HASH}_`;
 export const ADMIN_EMAIL = 'yuvimyuvarajyuva@gmail.com';
 
 export function isAdminUser(user: User | null): boolean {
@@ -250,6 +275,11 @@ export async function translateAnalysisReport(params: {
           summary: params.report.summary,
           redFlags: params.report.redFlags,
           recommendedActions: params.report.recommendedActions,
+          heuristicSignals: params.report.heuristicSignals.map((s) => ({
+            id: s.id,
+            title: s.title,
+            detail: s.detail,
+          })),
         },
       }),
     });
@@ -278,6 +308,212 @@ export async function translateAnalysisReport(params: {
   };
 }
 
+export type UiTranslationFallbackReason = 'local_only_uncached' | 'error' | null;
+
+export interface TranslatedUiFetchResult {
+  bundle: ExtendedUiBundle;
+  fromCache: boolean;
+  fallbackReason: UiTranslationFallbackReason;
+}
+
+export function getCachedTranslatedUiBundle(
+  targetLanguage: SupportedLanguage
+): ExtendedUiBundle | null {
+  if (targetLanguage === 'en' || targetLanguage === 'ta') {
+    return getStaticExtendedUiBundle(targetLanguage);
+  }
+  const cacheKey = `${LOCAL_UI_BUNDLE_PREFIX}${targetLanguage}`;
+  try {
+    const cachedRaw = safeStorageGet(cacheKey);
+    if (!cachedRaw) return null;
+    const parsed = JSON.parse(cachedRaw) as Record<string, unknown>;
+    const hasAllKeys = Object.keys(ENGLISH_EXTENDED_UI_BUNDLE).every((key) => key in parsed);
+    if (!hasAllKeys) return null;
+    return mergeExtendedUiBundle(ENGLISH_EXTENDED_UI_BUNDLE, parsed);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchTranslatedUiBundle(
+  targetLanguage: SupportedLanguage,
+  options?: { localOnly?: boolean }
+): Promise<TranslatedUiFetchResult> {
+  if (targetLanguage === 'en' || targetLanguage === 'ta') {
+    return {
+      bundle: getStaticExtendedUiBundle(targetLanguage),
+      fromCache: true,
+      fallbackReason: null,
+    };
+  }
+
+  const cached = getCachedTranslatedUiBundle(targetLanguage);
+  if (cached) {
+    return {
+      bundle: cached,
+      fromCache: true,
+      fallbackReason: null,
+    };
+  }
+
+  if (options?.localOnly) {
+    return {
+      bundle: ENGLISH_EXTENDED_UI_BUNDLE,
+      fromCache: false,
+      fallbackReason: 'local_only_uncached',
+    };
+  }
+
+  const cacheKey = `${LOCAL_UI_BUNDLE_PREFIX}${targetLanguage}`;
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'ui',
+          targetLanguage,
+          catalogHash: EN_CATALOG_HASH,
+        }),
+      });
+      if ((response.status === 429 || response.status === 503) && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 1800));
+        continue;
+      }
+      const payload = (await response.json().catch(() => ({}))) as { bundle?: unknown };
+      if (response.ok && payload.bundle && typeof payload.bundle === 'object') {
+        const merged = mergeExtendedUiBundle(ENGLISH_EXTENDED_UI_BUNDLE, payload.bundle);
+        safeStorageSet(cacheKey, JSON.stringify(merged));
+        return {
+          bundle: merged,
+          fromCache: false,
+          fallbackReason: null,
+        };
+      }
+      break;
+    }
+  } catch {
+    // Graceful fallback below
+  }
+
+  return {
+    bundle: ENGLISH_EXTENDED_UI_BUNDLE,
+    fromCache: false,
+    fallbackReason: 'error',
+  };
+}
+
+export async function fetchTranslatedGuideBundle(
+  targetLanguage: SupportedLanguage,
+  options?: { localOnly?: boolean }
+): Promise<GuideUiBundle> {
+  if (targetLanguage === 'en' || targetLanguage === 'ta') {
+    return getStaticGuideBundle(targetLanguage);
+  }
+
+  const cacheKey = `${LOCAL_GUIDE_BUNDLE_PREFIX}${targetLanguage}`;
+  try {
+    const cachedRaw = safeStorageGet(cacheKey);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw) as Record<string, unknown>;
+      const hasAllKeys = Object.keys(ENGLISH_GUIDE_BUNDLE).every(
+        (key) => key in parsed
+      );
+      if (hasAllKeys) {
+        return mergeGuideBundle(ENGLISH_GUIDE_BUNDLE, parsed);
+      }
+    }
+  } catch {
+    // Ignore invalid cached guide bundle
+  }
+
+  if (options?.localOnly) {
+    return getStaticGuideBundle(targetLanguage);
+  }
+
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'guide', targetLanguage }),
+      });
+      if ((response.status === 429 || response.status === 503) && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 1800));
+        continue;
+      }
+      const payload = (await response.json().catch(() => ({}))) as { bundle?: unknown };
+      if (response.ok && payload.bundle && typeof payload.bundle === 'object') {
+        const merged = mergeGuideBundle(ENGLISH_GUIDE_BUNDLE, payload.bundle);
+        safeStorageSet(cacheKey, JSON.stringify(merged));
+        return merged;
+      }
+      break;
+    }
+  } catch {
+    // Graceful fallback below
+  }
+
+  return getStaticGuideBundle(targetLanguage);
+}
+
+export async function fetchTranslatedAdvisories(
+  targetLanguage: SupportedLanguage,
+  advisories: LocalizedAdvisoryText[],
+  options?: { localOnly?: boolean }
+): Promise<LocalizedAdvisoryText[]> {
+  if (targetLanguage === 'en' || advisories.length === 0) {
+    return advisories;
+  }
+
+  const redacted = advisories.map((adv) => ({
+    id: adv.id,
+    title: redactSensitiveInfo(adv.title).redactedText,
+    description: redactSensitiveInfo(adv.description).redactedText,
+    indicator: redactSensitiveInfo(adv.indicator).redactedText,
+  }));
+
+  const cacheKey = `${LOCAL_ADVISORIES_PREFIX}${targetLanguage}_${computeCatalogHash(redacted)}`;
+  try {
+    const cachedRaw = safeStorageGet(cacheKey);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw) as unknown;
+      if (Array.isArray(parsed)) {
+        return parsed as LocalizedAdvisoryText[];
+      }
+    }
+  } catch {
+    // Ignore invalid advisory cache
+  }
+
+  if (options?.localOnly) {
+    return advisories;
+  }
+
+  try {
+    const response = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'advisories',
+        targetLanguage,
+        advisories: redacted,
+      }),
+    });
+    const payload = (await response.json().catch(() => ({}))) as {
+      advisories?: LocalizedAdvisoryText[];
+    };
+    if (response.ok && Array.isArray(payload.advisories)) {
+      safeStorageSet(cacheKey, JSON.stringify(payload.advisories));
+      return payload.advisories;
+    }
+  } catch {
+    // Keep original advisories gracefully
+  }
+
+  return advisories;
+}
+
 // --- Local Scan History (Privacy-first browser fallback when signed out) ---
 export function loadLocalScanHistory(): ScanHistoryItem[] {
   try {
@@ -285,18 +521,17 @@ export function loadLocalScanHistory(): ScanHistoryItem[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item): item is ScanHistoryItem =>
-          Boolean(
-            item &&
-              typeof item === 'object' &&
-              typeof item.id === 'string' &&
-              typeof item.scanType === 'string' &&
-              typeof item.riskScore === 'number'
-          )
-      )
-      .slice(0, 20);
+    const valid = parsed.filter(
+      (item): item is ScanHistoryItem =>
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            typeof item.id === 'string' &&
+            typeof item.scanType === 'string' &&
+            typeof item.riskScore === 'number'
+        )
+    );
+    return mergeScanHistoryItems(valid, 20);
   } catch {
     return [];
   }
@@ -304,7 +539,7 @@ export function loadLocalScanHistory(): ScanHistoryItem[] {
 
 export function saveLocalScanHistory(item: ScanHistoryItem): ScanHistoryItem[] {
   const existing = loadLocalScanHistory();
-  const updated = [item, ...existing.filter((x) => x.id !== item.id)].slice(0, 20);
+  const updated = mergeScanHistoryItems([item, ...existing], 20);
   safeStorageSet(LOCAL_HISTORY_KEY, JSON.stringify(updated));
   return updated;
 }
@@ -320,18 +555,17 @@ export function loadLocalTranslationHistory(): TranslationHistoryItem[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item): item is TranslationHistoryItem =>
-          Boolean(
-            item &&
-              typeof item === 'object' &&
-              typeof item.id === 'string' &&
-              typeof item.translatedSnippet === 'string' &&
-              typeof item.targetLanguage === 'string'
-          )
-      )
-      .slice(0, 20);
+    const valid = parsed.filter(
+      (item): item is TranslationHistoryItem =>
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            typeof item.id === 'string' &&
+            typeof item.translatedSnippet === 'string' &&
+            typeof item.targetLanguage === 'string'
+        )
+    );
+    return mergeTranslationHistoryItems(valid, 20);
   } catch {
     return [];
   }
@@ -339,13 +573,99 @@ export function loadLocalTranslationHistory(): TranslationHistoryItem[] {
 
 export function saveLocalTranslationHistory(item: TranslationHistoryItem): TranslationHistoryItem[] {
   const existing = loadLocalTranslationHistory();
-  const updated = [item, ...existing.filter((x) => x.id !== item.id)].slice(0, 20);
+  const updated = mergeTranslationHistoryItems([item, ...existing], 20);
   safeStorageSet(LOCAL_TRANSLATIONS_KEY, JSON.stringify(updated));
   return updated;
 }
 
 export function clearLocalTranslationHistory(): void {
   safeStorageRemove(LOCAL_TRANSLATIONS_KEY);
+}
+
+// --- Local Community Scam Reports (in-memory + localStorage with zero PII) ---
+export function loadLocalCommunityReports(): CommunityScamReport[] {
+  try {
+    const raw = safeStorageGet(LOCAL_REPORTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const valid = parsed.filter(
+      (item): item is CommunityScamReport =>
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            typeof item.id === 'string' &&
+            typeof item.indicator === 'string' &&
+            typeof item.title === 'string'
+        )
+    );
+    return mergeCommunityReports(valid).slice(0, 40);
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalCommunityReport(input: {
+  title: string;
+  category: ScamReportCategory;
+  indicator: string;
+  description: string;
+  riskLevel: RiskLevel;
+  reporterAlias?: string;
+}): {
+  report: CommunityScamReport;
+  reports: CommunityScamReport[];
+  wasIncremented: boolean;
+} {
+  const cleanTitle = redactSensitiveInfo(input.title.trim()).redactedText.trim().slice(0, 120) || 'Reported Scam';
+  const cleanIndicator = redactSensitiveInfo(input.indicator.trim()).redactedText.trim().slice(0, 280);
+  const cleanDescription =
+    redactSensitiveInfo(input.description.trim()).redactedText.trim().slice(0, 600) ||
+    'Flagged via CyberKavach safety check.';
+
+  const existing = loadLocalCommunityReports();
+  const normalizedTarget = normalizeIndicatorKey(cleanIndicator);
+  const existingMatch = existing.find(
+    (item) => normalizeIndicatorKey(item.indicator) === normalizedTarget
+  );
+
+  const candidate: CommunityScamReport = {
+    id: makeCleanId('local_rpt'),
+    title: cleanTitle,
+    category: input.category,
+    indicator: cleanIndicator,
+    description: cleanDescription,
+    riskLevel: input.riskLevel,
+    status: 'pending_review',
+    visibility: 'public',
+    reporterId: 'local-device',
+    reporterAlias: input.reporterAlias?.trim().slice(0, 60) || 'Community Member',
+    confirmCount: 1,
+    createdAt: new Date().toISOString(),
+  };
+
+  const nextList = mergeCommunityReports([candidate, ...existing]).slice(0, 40);
+  const mergedReport =
+    nextList.find((item) => normalizeIndicatorKey(item.indicator) === normalizedTarget) ??
+    candidate;
+
+  safeStorageSet(LOCAL_REPORTS_KEY, JSON.stringify(nextList));
+  return {
+    report: mergedReport,
+    reports: nextList,
+    wasIncremented: Boolean(existingMatch),
+  };
+}
+
+export function incrementLocalCommunityReportCount(reportId: string): CommunityScamReport[] {
+  const existing = loadLocalCommunityReports();
+  const next = existing.map((item) =>
+    item.id === reportId
+      ? { ...item, confirmCount: item.confirmCount + 1 }
+      : item
+  );
+  safeStorageSet(LOCAL_REPORTS_KEY, JSON.stringify(next));
+  return next;
 }
 
 // --- Firestore User Profile & Preferences ---

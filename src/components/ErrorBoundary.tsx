@@ -19,30 +19,30 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('CYBERKAVACH ErrorBoundary caught:', error, info);
+    console.error('CyberKavach ErrorBoundary caught:', error, info);
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#f4f5f3] dark:bg-[#0b0f0e] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white dark:bg-[#131917] border border-stone-200 dark:border-[#24302c] rounded-2xl p-6 space-y-4">
+        <div className="min-h-screen bg-[#f8fafc] dark:bg-[#09111e] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-6 space-y-4">
             <div className="flex items-center gap-3 text-red-700 dark:text-red-300">
               <ShieldAlert className="w-6 h-6 shrink-0" aria-hidden="true" />
-              <h1 className="font-display text-lg font-bold text-[#111815] dark:text-[#eef4f1]">
+              <h1 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#eef4fb]">
                 Something went wrong
               </h1>
             </div>
-            <p className="text-sm text-stone-600 dark:text-[#a6bab2] leading-relaxed">
-              CYBERKAVACH ran into an unexpected display error. Reloading restores the workspace safely.
+            <p className="text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+              CyberKavach ran into an unexpected display error. Reloading restores the workspace safely.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#061a14] bg-emerald-700 dark:bg-emerald-400 hover:bg-emerald-800 dark:hover:bg-emerald-300 rounded-xl transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-xl transition-colors"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              Reload CYBERKAVACH
+              Reload CyberKavach
             </button>
           </div>
         </div>

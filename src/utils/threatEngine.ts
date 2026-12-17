@@ -98,8 +98,9 @@ const BRAND_TARGETS: Array<{ keyword: string; officialDomains: string[]; display
 ];
 
 const HIGH_RISK_TLDS = new Set([
-  'xyz', 'top', 'click', 'tk', 'ml', 'ga', 'cf', 'gq', 'buzz',
-  'loan', 'work', 'support', 'club', 'icu', 'vip', 'shop', 'online', 'site', 'cc', 'pw',
+  'xyz', 'top', 'click', 'live', 'tk', 'ml', 'ga', 'cf', 'gq', 'buzz',
+  'loan', 'work', 'support', 'club', 'icu', 'vip', 'shop', 'online', 'site',
+  'cc', 'pw', 'info', 'win', 'bid', 'stream', 'download',
 ]);
 
 const URL_SHORTENERS = new Set([
@@ -109,9 +110,21 @@ const URL_SHORTENERS = new Set([
 
 const PHISHING_URL_KEYWORDS = [
   'kyc', 'verify', 'verification', 'update', 'suspended', 'blocked',
-  'unlock', 'login', 'signin', 'secure-account', 'refund', 'claim',
+  'unlock', 'login', 'signin', 'secure', 'free', 'refund', 'claim',
   'reward', 'prize', 'cashback', 'wallet', 'bonus', 'banking', 'pan-link',
 ];
+
+export type ThreeTierGaugeStatus = 'Safe' | 'Suspicious' | 'Dangerous';
+
+export function getThreeTierGaugeBand(score: number): {
+  status: ThreeTierGaugeStatus;
+  label: string;
+} {
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  if (clamped >= 65) return { status: 'Dangerous', label: 'Dangerous' };
+  if (clamped >= 30) return { status: 'Suspicious', label: 'Suspicious' };
+  return { status: 'Safe', label: 'Safe' };
+}
 
 export function classifyRiskLevel(score: number): RiskLevel {
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
@@ -304,6 +317,18 @@ export function analyzeUrlHeuristics(rawInput: string): UrlInspectionResult {
     });
   }
 
+  // 10. Very long URL masking true host or carrying tracking/phishing tokens
+  if (!isTrustedDomain && (trimmed.length > 80 || parsed.pathname.length + parsed.search.length > 60)) {
+    score += 14;
+    signals.push({
+      id: 'very-long-url',
+      title: 'Unusually Long Web Address',
+      detail: `At ${trimmed.length} characters, this long URL can hide the real domain name or disguise a fake login path.`,
+      severity: 'medium',
+      weight: 14,
+    });
+  }
+
   // Trusted domain baseline reassurance
   if (isTrustedDomain && signals.length === 0) {
     signals.push({
@@ -392,6 +417,44 @@ export function analyzeMessageHeuristics(text: string): MessageHeuristicResult {
     });
   }
 
+  // Parcel / Delivery / Customs scams
+  const parcelTerms = [
+    'parcel', 'courier', 'customs', 'delivery failed', 'package held', 'redelivery',
+    'customs duty', 'fedex', 'dhl', 'india post', 'warehouse fee', 'seized',
+  ];
+  const matchedParcel = parcelTerms.filter((t) => lower.includes(t));
+  if (matchedParcel.length > 0 && (matchedUrgency.length > 0 || rawUrls.length > 0 || lower.includes('fee') || lower.includes('customs'))) {
+    const weight = Math.min(28, 16 + matchedParcel.length * 6);
+    score += weight;
+    detectedCategory = 'Parcel/delivery scam';
+    signals.push({
+      id: 'parcel-delivery-scam',
+      title: 'Suspicious Parcel or Customs Payment Claim',
+      detail: `Claims a package or courier needs urgent action (${matchedParcel.slice(0, 3).join(', ')}). Genuine couriers do not ask for small fee links over random SMS.`,
+      severity: 'high',
+      weight,
+    });
+  }
+
+  // UPI collect / PIN-to-receive fraud
+  const upiTerms = [
+    'upi collect', 'collect request', 'approve request', 'enter upi pin', 'enter pin to receive',
+    'scan qr to receive', 'receive cashback', 'upi://pay', 'payment request',
+  ];
+  const matchedUpi = upiTerms.filter((t) => lower.includes(t));
+  if (matchedUpi.length > 0 || (lower.includes('upi') && (lower.includes('pin') || lower.includes('collect') || lower.includes('receive')))) {
+    const weight = Math.min(34, 22 + matchedUpi.length * 6);
+    score += weight;
+    detectedCategory = 'UPI collect fraud';
+    signals.push({
+      id: 'upi-collect-fraud',
+      title: 'UPI Collect / PIN-to-Receive Fraud',
+      detail: 'Pressures you to approve a UPI request or enter your PIN to claim money. Entering a UPI PIN always sends money out.',
+      severity: 'critical',
+      weight,
+    });
+  }
+
   // Sensitive credential / remote access harvesting
   const credentialTerms = [
     'otp', 'cvv', 'atm pin', 'upi pin', 'password', 'kyc', 'pan card', 'aadhaar',
@@ -402,11 +465,9 @@ export function analyzeMessageHeuristics(text: string): MessageHeuristicResult {
     const weight = Math.min(35, 18 + matchedCreds.length * 7);
     score += weight;
     if (lower.includes('kyc') || lower.includes('pan') || lower.includes('aadhaar')) {
-      detectedCategory = 'Fake KYC / Banking Fraud';
-    } else if (lower.includes('anydesk') || lower.includes('teamviewer') || lower.includes('quicksupport')) {
-      detectedCategory = 'Remote Access Tech Support Scam';
-    } else {
-      detectedCategory = 'Credential & OTP Harvesting';
+      detectedCategory = 'KYC scam';
+    } else if (detectedCategory === 'General Communication') {
+      detectedCategory = 'KYC scam';
     }
     signals.push({
       id: 'credential-request',
@@ -427,10 +488,10 @@ export function analyzeMessageHeuristics(text: string): MessageHeuristicResult {
   if (matchedLures.length > 0) {
     const weight = Math.min(30, 16 + matchedLures.length * 6);
     score += weight;
-    if (detectedCategory === 'General Communication') {
-      detectedCategory = lower.includes('job') || lower.includes('earn daily')
-        ? 'Fake Job / Task Scam'
-        : 'Lottery / Cashback Lure';
+    if (detectedCategory === 'General Communication' || detectedCategory === 'Phishing Link Scam') {
+      detectedCategory = lower.includes('job') || lower.includes('earn daily') || lower.includes('work from home')
+        ? 'Fake job offer'
+        : 'Lottery/prize scam';
     }
     signals.push({
       id: 'financial-lure',
@@ -457,7 +518,7 @@ export function analyzeMessageHeuristics(text: string): MessageHeuristicResult {
   return {
     riskScore: finalScore,
     riskLevel: classifyRiskLevel(finalScore),
-    detectedCategory: finalScore < 20 ? 'Likely Legitimate Message' : detectedCategory,
+    detectedCategory: finalScore < 20 ? 'Legitimate' : detectedCategory,
     signals,
     extractedUrls,
   };
@@ -717,14 +778,14 @@ export function buildOfflineHeuristicReport(
       severity: s.severity,
     })),
     recommendedActions:
-      score >= 35
+      score >= 30
         ? [
-            'Do not share OTPs, PINs, passwords, or card details.',
-            'Verify the request through an independently obtained official phone number or app.',
-            'Do not open links or scan payment QR codes sent by unverified contacts.',
+            'Do not click the link, reply, or share OTPs, PINs, or passwords.',
+            'Verify the request directly through the official bank app or website you open yourself.',
+            'If you lost money or shared OTPs, call 1930 immediately or report at cybercrime.gov.in.',
           ]
         : [
-            'A low local indicator score does not guarantee safety—always verify unexpected requests independently.',
+            'CyberKavach gives guidance, not a guarantee. Always confirm unexpected payment requests directly.',
             'Never enter your UPI PIN or share an OTP to receive money, refunds, or prizes.',
           ],
     heuristicSignals: signals,
