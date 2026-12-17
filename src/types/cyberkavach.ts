@@ -5,10 +5,10 @@ import type {
   ScanType,
   ThreatSignal,
   UrlInspectionResult,
-} from '../utils/threatEngine';
-import type { RedactionResult } from '../utils/privacy';
+} from '../utils/threatEngine.ts';
+import type { RedactionResult } from '../utils/privacy.ts';
 
-import type { TranslationLanguageCode, UiLanguageCode } from '../utils/translationHelpers';
+import type { TranslationLanguageCode, UiLanguageCode } from '../utils/translationHelpers.ts';
 
 export type { ScanType };
 export type SupportedLanguage = UiLanguageCode;

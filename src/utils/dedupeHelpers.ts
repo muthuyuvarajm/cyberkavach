@@ -3,8 +3,8 @@ import type {
   ScamReportStatus,
   ScanHistoryItem,
   TranslationHistoryItem,
-} from '../types/cyberkavach';
-import type { RiskLevel } from './threatEngine';
+} from '../types/cyberkavach.ts';
+import type { RiskLevel } from './threatEngine.ts';
 
 const RISK_PRIORITY: Record<RiskLevel, number> = {
   Critical: 5,

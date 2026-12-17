@@ -1,4 +1,4 @@
-import type { SupportedLanguage, ScanType } from '../types/cyberkavach';
+import type { SupportedLanguage, ScanType } from '../types/cyberkavach.ts';
 
 export interface AwarenessScamExample {
   id: string;

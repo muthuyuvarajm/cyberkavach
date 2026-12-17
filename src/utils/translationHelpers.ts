@@ -1,4 +1,4 @@
-import type { AiRedFlag, AnalysisReport } from '../types/cyberkavach';
+import type { AiRedFlag, AnalysisReport } from '../types/cyberkavach.ts';
 
 export type UiLanguageCode =
   // India & South Asia (15)

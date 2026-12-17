@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from '../types/cyberkavach';
+import type { SupportedLanguage } from '../types/cyberkavach.ts';
 import {
   ARCHITECTURE_LAYERS,
   ARCHITECTURE_STAGES,
@@ -7,7 +7,7 @@ import {
   GUIDE_TOOL_WALKTHROUGHS,
   RISK_SCORE_BANDS,
   type GuideToolId,
-} from '../utils/howToUseGuide';
+} from '../utils/howToUseGuide.ts';
 
 export interface GuideQuickStepText {
   num: string;

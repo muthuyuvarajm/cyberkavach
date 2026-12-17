@@ -1,4 +1,4 @@
-import { INDIAN_AWARENESS_SCAMS } from './awarenessScams';
+import { INDIAN_AWARENESS_SCAMS } from './awarenessScams.ts';
 
 export interface LocalizedAwarenessCardText {
   id: string;

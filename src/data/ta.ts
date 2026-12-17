@@ -1,5 +1,5 @@
-import { INDIAN_AWARENESS_SCAMS } from './awarenessScams';
-import type { ExtendedUiBundle } from './en';
+import { INDIAN_AWARENESS_SCAMS } from './awarenessScams.ts';
+import type { ExtendedUiBundle } from './en.ts';
 
 export const TA_UI_CATALOG: ExtendedUiBundle = {
   howToUseBtn: 'வழிகாட்டி',

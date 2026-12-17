@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from '../types/cyberkavach';
+import type { SupportedLanguage } from '../types/cyberkavach.ts';
 import {
   EN_CATALOG_HASH,
   EN_UI_CATALOG,
@@ -6,8 +6,8 @@ import {
   type ExtendedUiBundle,
   type LocalizedAdvisoryText,
   type LocalizedAwarenessCardText,
-} from './en';
-import { TA_UI_CATALOG } from './ta';
+} from './en.ts';
+import { TA_UI_CATALOG } from './ta.ts';
 
 export type { ExtendedUiBundle, LocalizedAdvisoryText, LocalizedAwarenessCardText };
 export { EN_CATALOG_HASH, EN_UI_CATALOG, getUiText, TA_UI_CATALOG };

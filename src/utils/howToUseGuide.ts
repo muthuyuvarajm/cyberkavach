@@ -1,5 +1,5 @@
-import type { ActiveModule, ScanType } from '../types/cyberkavach';
-import type { RiskLevel } from './threatEngine';
+import type { ActiveModule, ScanType } from '../types/cyberkavach.ts';
+import type { RiskLevel } from './threatEngine.ts';
 
 export type GuideToolId =
   | 'quick_check'
