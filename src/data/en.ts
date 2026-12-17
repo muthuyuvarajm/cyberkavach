@@ -345,6 +345,168 @@ export interface ExtendedUiBundle {
   pickerNoMatchLabel: string;
   pickerShowAllBtn: string;
   pickerLanguagesCountLabel: string;
+  // Audit Additions: Errors, ARIA Labels, Alt Text, Presets & Picker
+  errorBoundaryTitle: string;
+  errorBoundaryMessage: string;
+  errorBoundaryReloadBtn: string;
+  accountMenuAriaLabel: string;
+  accountOptionsAriaLabel: string;
+  qrInspectFailedError: string;
+  qrInvalidDimensionsError: string;
+  qrDecoderInitError: string;
+  qrPixelDecodeError: string;
+  qrImageLoadError: string;
+  qrNotImageFileError: string;
+  qrFileTooLargeError: string;
+  qrFileReadError: string;
+  qrSampleRenderError: string;
+  qrPreviewAlt: string;
+  qrDeskGuideAlt: string;
+  qrDefaultTitle: string;
+  messageAnalyzeFailedError: string;
+  urlInspectFailedError: string;
+  urlDefaultTitle: string;
+  trnDisableLocalOnlyError: string;
+  trnEmptyTextError: string;
+  trnFailedError: string;
+  trnSwapAriaLabel: string;
+  trnSwapTitle: string;
+  trnOutputAriaLabel: string;
+  deleteTranslationAriaLabel: string;
+  trnSampleHindiKyc: string;
+  trnSampleTamilReward: string;
+  trnSampleEnglishPower: string;
+  trnSampleSpanishBank: string;
+  trnSampleUrduBank: string;
+  trnSampleJapaneseParcel: string;
+  trnSampleKannadaKyc: string;
+  trnSampleArabicBank: string;
+  trnSampleSwahiliMoney: string;
+  trnSampleKoreanParcel: string;
+  reportLocalOnlyError: string;
+  reportTranslateFailedError: string;
+  riskReportAriaLabel: string;
+  reportSelectLangAriaLabel: string;
+  reportTranslateLocalDisabledTitle: string;
+  reportTranslateWaitAiTitle: string;
+  shareAlertPrefix: string;
+  shareNextStepsHeading: string;
+  shareVerifiedFooter: string;
+  overviewMetricsAriaLabel: string;
+  exportReportAriaLabel: string;
+  filterHistoryAriaLabel: string;
+  deleteScanAriaLabel: string;
+  recentDateFallback: string;
+  communityMemberAlias: string;
+  countUpdatedLocallyMsg: string;
+  moderationUpdatedMsg: string;
+  moderationFailedMsg: string;
+  cloudDeleteScanError: string;
+  cloudDeleteTranslationError: string;
+  authModeTablistAriaLabel: string;
+  authFullNamePlaceholder: string;
+  showPasswordAriaLabel: string;
+  hidePasswordAriaLabel: string;
+  archPathPreviewAriaLabel: string;
+  pickerDialogAriaLabel: string;
+  pickerSearchAriaLabel: string;
+  pickerClearSearchAriaLabel: string;
+  pickerRegionFilterAriaLabel: string;
+  pickerListboxAriaLabel: string;
+  // Offline Verdicts, Rule Checklists & Auth/Service Notices
+  highRiskThreatPattern: string;
+  suspiciousPatternLabel: string;
+  noStructuralRedFlags: string;
+  offlineHighVerdict: string;
+  offlineMediumVerdict: string;
+  offlineLowVerdict: string;
+  localOnlyReportSummary: string;
+  aiUnavailableFallbackSummary: string;
+  offlineRuleSummary: string;
+  offlineRuleLowSummary: string;
+  offlineActionRisky1: string;
+  offlineActionRisky2: string;
+  offlineActionRisky3: string;
+  offlineActionSafe1: string;
+  offlineActionSafe2: string;
+  aiServiceUnavailableNotice: string;
+  sigTitleInvalidUrl: string;
+  sigDetailInvalidUrl: string;
+  sigTitleInsecureHttp: string;
+  sigDetailInsecureHttp: string;
+  sigTitleIpHost: string;
+  sigDetailIpHost: string;
+  sigTitlePunycode: string;
+  sigDetailPunycode: string;
+  sigTitleAtObfuscation: string;
+  sigDetailAtObfuscation: string;
+  sigTitleUrlShortener: string;
+  sigDetailUrlShortener: string;
+  sigTitleSuspiciousTld: string;
+  sigDetailSuspiciousTld: string;
+  sigTitleBrandImpersonation: string;
+  sigDetailBrandImpersonation: string;
+  sigTitlePhishingKeywords: string;
+  sigDetailPhishingKeywords: string;
+  sigTitleExcessiveSubdomains: string;
+  sigDetailExcessiveSubdomains: string;
+  sigTitleHyphenatedDomain: string;
+  sigDetailHyphenatedDomain: string;
+  sigTitleVeryLongUrl: string;
+  sigDetailVeryLongUrl: string;
+  sigTitleTrustedDomain: string;
+  sigDetailTrustedDomain: string;
+  sigTitleEmbeddedUrl: string;
+  sigDetailEmbeddedUrl: string;
+  sigTitleEmbeddedHttp: string;
+  sigDetailEmbeddedHttp: string;
+  sigTitleUrgencyPressure: string;
+  sigDetailUrgencyPressure: string;
+  sigTitleParcelScam: string;
+  sigDetailParcelScam: string;
+  sigTitleUpiCollect: string;
+  sigDetailUpiCollect: string;
+  sigTitleCredentialRequest: string;
+  sigDetailCredentialRequest: string;
+  sigTitleFinancialLure: string;
+  sigDetailFinancialLure: string;
+  sigTitleUnverifiedCallback: string;
+  sigDetailUnverifiedCallback: string;
+  sigTitleUpiRefundScam: string;
+  sigDetailUpiRefundScam: string;
+  sigTitleUpiPresetAmount: string;
+  sigDetailUpiPresetAmount: string;
+  sigTitleUpiImpersonationVpa: string;
+  sigDetailUpiImpersonationVpa: string;
+  sigTitleUpiMerchantCode: string;
+  sigDetailUpiMerchantCode: string;
+  sigTitleQrTelSms: string;
+  sigDetailQrTelSms: string;
+  sigTitleQrWifi: string;
+  sigDetailQrWifi: string;
+  sigTitleQrPlainText: string;
+  sigDetailQrPlainText: string;
+  authSignupVerifyNotice: string;
+  authResetSentNotice: string;
+  authGuestSignedInNotice: string;
+  authVerificationSentNotice: string;
+  authEmailVerifiedNotice: string;
+  authEmailStillUnverifiedNotice: string;
+  errTranslationUnreachable: string;
+  errTranslationEmpty: string;
+  errReportTitleTooShort: string;
+  errReportIndicatorTooShort: string;
+  errReportDescTooShort: string;
+  errAlreadyConfirmedSighting: string;
+  errValEmailEmpty: string;
+  errValEmailInvalid: string;
+  errValPasswordEmpty: string;
+  errValPasswordShort: string;
+  errValPasswordWeak: string;
+  errValNameEmpty: string;
+  errValNameShort: string;
+  errValNameLong: string;
+  errAuthGeneric: string;
 }
 
 export const EN_UI_CATALOG: ExtendedUiBundle = {
@@ -720,6 +882,215 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
   pickerNoMatchLabel: 'No matching languages',
   pickerShowAllBtn: 'Show all languages',
   pickerLanguagesCountLabel: 'languages',
+  errorBoundaryTitle: 'Something went wrong',
+  errorBoundaryMessage:
+    'CyberKavach ran into an unexpected display error. Reloading restores the workspace safely.',
+  errorBoundaryReloadBtn: 'Reload CyberKavach',
+  accountMenuAriaLabel: 'Account menu for {name}',
+  accountOptionsAriaLabel: 'Account options',
+  qrInspectFailedError: 'Unable to inspect this QR payload right now. Please try again.',
+  qrInvalidDimensionsError: 'The selected image has invalid dimensions and could not be decoded.',
+  qrDecoderInitError: 'Unable to initialize image decoder.',
+  qrPixelDecodeError:
+    'Could not decode pixels from that image. Please try a standard PNG or JPG screenshot.',
+  qrImageLoadError: 'Could not load the selected image file.',
+  qrNotImageFileError:
+    'Please upload an image file (PNG, JPG, WebP, or screenshot of a QR code).',
+  qrFileTooLargeError:
+    'Image file is too large (maximum 10 MB). Please choose a smaller screenshot.',
+  qrFileReadError: 'Could not read the selected image file.',
+  qrSampleRenderError: 'Could not render sample QR code.',
+  qrPreviewAlt: 'Scanned QR code bitmap preview',
+  qrDeskGuideAlt: 'Smartphone inspecting a QR payment card safely on a desk',
+  qrDefaultTitle: 'Fraudulent QR',
+  messageAnalyzeFailedError: 'Unable to analyze this message right now. Please try again.',
+  urlInspectFailedError: 'Unable to inspect this URL right now. Please try again.',
+  urlDefaultTitle: 'Suspicious Link',
+  trnDisableLocalOnlyError:
+    'Turn off Local-Only Mode to translate messages using AI translation.',
+  trnEmptyTextError: 'Please enter text to translate.',
+  trnFailedError: 'Unable to translate this message right now. Please try again.',
+  trnSwapAriaLabel: 'Swap source and target languages',
+  trnSwapTitle: 'Swap languages',
+  trnOutputAriaLabel: 'Translated text output',
+  deleteTranslationAriaLabel: 'Delete translation to {language}',
+  trnSampleHindiKyc: 'Hindi Fake KYC SMS',
+  trnSampleTamilReward: 'Tamil Prize Scam SMS',
+  trnSampleEnglishPower: 'English Utility Threat → Hindi',
+  trnSampleSpanishBank: 'Spanish Phishing Alert',
+  trnSampleUrduBank: 'Urdu Bank Alert (RTL)',
+  trnSampleJapaneseParcel: 'Japanese Parcel Scam',
+  trnSampleKannadaKyc: 'Kannada Bank KYC Alert',
+  trnSampleArabicBank: 'Arabic Bank Alert (RTL)',
+  trnSampleSwahiliMoney: 'Swahili Mobile Money Scam',
+  trnSampleKoreanParcel: 'Korean Parcel Smishing',
+  reportLocalOnlyError: 'Turn off Local-Only Mode to translate this report using AI.',
+  reportTranslateFailedError: 'Unable to translate this report right now.',
+  riskReportAriaLabel: 'Threat analysis report',
+  reportSelectLangAriaLabel: 'Select language to translate report',
+  reportTranslateLocalDisabledTitle: 'Disable Local-Only Mode to translate reports',
+  reportTranslateWaitAiTitle: 'Waiting for AI explanation before translating',
+  shareAlertPrefix: 'CyberKavach Safety Alert',
+  shareNextStepsHeading: 'Recommended Next Steps:',
+  shareVerifiedFooter: 'Verified via CyberKavach — Always confirm through official channels.',
+  overviewMetricsAriaLabel: 'Protection overview metrics',
+  exportReportAriaLabel: 'Export scan history and risk summary as text report',
+  filterHistoryAriaLabel: 'Filter scan history by channel',
+  deleteScanAriaLabel: 'Delete scan {scamType}',
+  recentDateFallback: 'Recent',
+  communityMemberAlias: 'Community Member',
+  countUpdatedLocallyMsg: 'Count updated locally on this device.',
+  moderationUpdatedMsg: 'Updated status for "{title}" to {status}.',
+  moderationFailedMsg: 'Moderation update failed.',
+  cloudDeleteScanError: 'Could not delete cloud record. Item restored.',
+  cloudDeleteTranslationError: 'Could not remove cloud translation. Restored.',
+  authModeTablistAriaLabel: 'Email authentication mode',
+  authFullNamePlaceholder: 'Priya Sharma',
+  showPasswordAriaLabel: 'Show password',
+  hidePasswordAriaLabel: 'Hide password',
+  archPathPreviewAriaLabel: 'Preview architecture data path',
+  pickerDialogAriaLabel: 'Select language',
+  pickerSearchAriaLabel: 'Search languages by name, script, or region',
+  pickerClearSearchAriaLabel: 'Clear language search',
+  pickerRegionFilterAriaLabel: 'Filter languages by world region',
+  pickerListboxAriaLabel: 'Available languages',
+  highRiskThreatPattern: 'High-Risk Threat Pattern',
+  suspiciousPatternLabel: 'Suspicious Pattern',
+  noStructuralRedFlags: 'No Structural Red Flags',
+  offlineHighVerdict: 'High-Risk Signals Detected — Do Not Proceed',
+  offlineMediumVerdict: 'Suspicious Indicators Found — Verify Independently',
+  offlineLowVerdict: 'No Rule-Based Threats Detected',
+  localOnlyReportSummary:
+    'Local-Only Mode is active. Analyzed strictly on this device without external AI requests. A low score does not establish safety.',
+  aiUnavailableFallbackSummary:
+    'Local rule-based inspection completed. AI explanation service was unavailable for this request.',
+  offlineRuleSummary:
+    'Analyzed entirely on your device using deterministic rules with zero network or AI transmission. A low score does not establish safety.',
+  offlineRuleLowSummary:
+    'No known scam patterns were triggered on your device. Still verify the sender independently before acting.',
+  offlineActionRisky1: 'Do not click links, scan payment QRs, install apps, or share OTP or UPI PIN codes.',
+  offlineActionRisky2:
+    'Verify the request directly through the official bank app, courier portal, or official website.',
+  offlineActionRisky3:
+    'If you face suspicious demands or financial loss, report at cybercrime.gov.in or call 1930.',
+  offlineActionSafe1:
+    'Verify unexpected requests directly through official websites or printed helpline numbers.',
+  offlineActionSafe2:
+    'Remember: you never need to enter an OTP or UPI PIN to receive money or refunds.',
+  aiServiceUnavailableNotice:
+    'Unable to reach the AI explanation service. Showing local rule-based structural analysis instead.',
+  sigTitleInvalidUrl: 'Malformed or Obfuscated Web Address',
+  sigDetailInvalidUrl:
+    'The entered address could not be parsed as a standard website URL. Scammers sometimes obfuscate links to bypass filters.',
+  sigTitleInsecureHttp: 'Unencrypted Connection (HTTP)',
+  sigDetailInsecureHttp:
+    'This link uses plain HTTP instead of HTTPS encryption. Legitimate banks and payment portals always use HTTPS.',
+  sigTitleIpHost: 'Direct IP Address Hosting',
+  sigDetailIpHost:
+    'The link points directly to an IP address rather than a registered official domain—a strong sign of a temporary scam page.',
+  sigTitlePunycode: 'Lookalike Character Encoding (Punycode)',
+  sigDetailPunycode:
+    'The domain uses internationalized punycode encoding (xn--), often used to mimic trusted brand names with lookalike letters.',
+  sigTitleAtObfuscation: 'Address Redirection Trick (@)',
+  sigDetailAtObfuscation:
+    'The URL contains an "@" symbol, which browsers use to disguise the true destination website.',
+  sigTitleUrlShortener: 'Hidden Destination (URL Shortener)',
+  sigDetailUrlShortener:
+    'Shortened links hide the real destination website until after you click.',
+  sigTitleSuspiciousTld: 'High-Abuse Top-Level Domain',
+  sigDetailSuspiciousTld:
+    'This domain ending is frequently used for disposable scam pages and rarely used by official banks or government agencies.',
+  sigTitleBrandImpersonation: 'Possible Brand Impersonation',
+  sigDetailBrandImpersonation:
+    'The link references a known bank, wallet, or shopping brand on an unofficial domain.',
+  sigTitlePhishingKeywords: 'Credential or Urgency Keywords in Link',
+  sigDetailPhishingKeywords:
+    'Contains common login, KYC, verify, or reward terms designed to pressure fast clicks.',
+  sigTitleExcessiveSubdomains: 'Deeply Nested Subdomains',
+  sigDetailExcessiveSubdomains:
+    'Multiple sub-segments push the real untrusted domain out of view on phone screens.',
+  sigTitleHyphenatedDomain: 'Multiple Hyphens in Domain Name',
+  sigDetailHyphenatedDomain:
+    'Legitimate institutions rarely register multi-hyphenated domain names.',
+  sigTitleVeryLongUrl: 'Unusually Long Web Address',
+  sigDetailVeryLongUrl:
+    'Very long web addresses are often used to hide the true domain or disguise a fake login path.',
+  sigTitleTrustedDomain: 'Recognized Official Domain',
+  sigDetailTrustedDomain:
+    'Matches a known legitimate institution domain with HTTPS encryption enabled.',
+  sigTitleEmbeddedUrl: 'Suspicious Link Embedded in Message',
+  sigDetailEmbeddedUrl:
+    'The message contains a suspicious or risky link. Avoid tapping links inside unexpected messages.',
+  sigTitleEmbeddedHttp: 'Unencrypted HTTP Link in Message',
+  sigDetailEmbeddedHttp:
+    'Contains a plain HTTP link without HTTPS encryption. Official portals always use HTTPS.',
+  sigTitleUrgencyPressure: 'Artificial Urgency & Fear Tactics',
+  sigDetailUrgencyPressure:
+    'Uses pressure phrases like urgent, blocked, or KYC update to rush you before verifying independently.',
+  sigTitleParcelScam: 'Suspicious Parcel or Customs Payment Claim',
+  sigDetailParcelScam:
+    'Claims a courier or parcel needs urgent action or a fee link via SMS.',
+  sigTitleUpiCollect: 'UPI Collect / PIN-to-Receive Fraud',
+  sigDetailUpiCollect:
+    'Pressures you to approve a UPI request or enter your UPI PIN to claim money. Entering your PIN always sends money out.',
+  sigTitleCredentialRequest: 'Requests Sensitive Credentials or Remote Control',
+  sigDetailCredentialRequest:
+    'Asks for OTP, PIN, Aadhaar, PAN, or remote-access apps. Official banks and agents never ask for these.',
+  sigTitleFinancialLure: 'Unsolicited Reward or Easy-Income Lure',
+  sigDetailFinancialLure:
+    'Offers unexpected prizes, lottery wins, or easy daily income to entice quick action.',
+  sigTitleUnverifiedCallback: 'Directs You to Call an Unverified Number',
+  sigDetailUnverifiedCallback:
+    'Includes personal mobile numbers pretending to be customer care. Always call the official number on your card or bank website.',
+  sigTitleUpiRefundScam: 'Classic UPI "Receive Money" QR Fraud',
+  sigDetailUpiRefundScam:
+    'This QR code initiates an OUTGOING payment while claiming cashback or refund. Entering your UPI PIN will deduct money from your account.',
+  sigTitleUpiPresetAmount: 'Pre-Filled Debit Amount in QR',
+  sigDetailUpiPresetAmount:
+    'This QR code automatically requests a fixed amount to be debited. Always verify the exact amount before approving.',
+  sigTitleUpiImpersonationVpa: 'Suspicious Impersonation UPI Address',
+  sigDetailUpiImpersonationVpa:
+    'The UPI address uses official-sounding words without a verified merchant category code.',
+  sigTitleUpiMerchantCode: 'Registered Merchant Code Present',
+  sigDetailUpiMerchantCode:
+    'Includes a merchant category code. Always verify the shop name inside your UPI app before paying.',
+  sigTitleQrTelSms: 'Triggers Automated Call or SMS',
+  sigDetailQrTelSms:
+    'This QR code tries to launch your dialer or pre-fill an SMS. Do not send verification messages from unknown QR codes.',
+  sigTitleQrWifi: 'Wi-Fi Network Configuration',
+  sigDetailQrWifi:
+    'Connects your device to a Wi-Fi network. Avoid banking or entering passwords on unknown public Wi-Fi.',
+  sigTitleQrPlainText: 'Plain Text Content',
+  sigDetailQrPlainText:
+    'This QR code contains plain text without a payment command or active web link.',
+  authSignupVerifyNotice:
+    'Account created. Check your inbox to verify your email address and unlock Cloud Sync and Community Watch reporting.',
+  authResetSentNotice:
+    'Password reset link sent. Check your inbox or spam folder to set a new password.',
+  authGuestSignedInNotice:
+    'Signed in as an Anonymous Guest. Sign in with Google or a verified email anytime to enable Cloud Sync.',
+  authVerificationSentNotice:
+    'Verification email sent. Open the link in your inbox, then click "Refresh Status".',
+  authEmailVerifiedNotice:
+    'Email verified. Private Cloud Sync and Community Watch reporting are now enabled.',
+  authEmailStillUnverifiedNotice:
+    'Email is still unverified. Click the verification link in your inbox, then refresh again.',
+  errTranslationUnreachable:
+    'Unable to reach the translation service. Check your connection and try again.',
+  errTranslationEmpty: 'Translation service returned an empty result. Please try again.',
+  errReportTitleTooShort: 'Scam report title must be at least 5 characters after privacy masking.',
+  errReportIndicatorTooShort: 'Suspicious indicator must be at least 4 characters after privacy masking.',
+  errReportDescTooShort: 'Scam description must be at least 10 characters after privacy masking.',
+  errAlreadyConfirmedSighting: 'You have already confirmed this scam sighting.',
+  errValEmailEmpty: 'Enter your email address.',
+  errValEmailInvalid: 'Enter a valid email address (for example, name@example.com).',
+  errValPasswordEmpty: 'Enter your password.',
+  errValPasswordShort: 'Use at least 8 characters for your password.',
+  errValPasswordWeak: 'Include at least one letter and one number in your password.',
+  errValNameEmpty: 'Enter your full name.',
+  errValNameShort: 'Name must be at least 2 characters.',
+  errValNameLong: 'Name must be 100 characters or fewer.',
+  errAuthGeneric: 'Unable to complete sign-in right now. Check your details or connection and try again.',
 };
 
 export function computeCatalogHash(catalog: unknown): string {
@@ -760,8 +1131,9 @@ export function getUiText<K extends keyof ExtendedUiBundle>(
   const fallback = (EN_UI_CATALOG as unknown as Record<string, unknown>)[key];
   if (typeof raw !== 'string' || !raw.trim()) {
     const isDev =
-      typeof import.meta !== 'undefined' &&
-      Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+      (typeof import.meta !== 'undefined' &&
+        Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV)) ||
+      (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production');
     if (isDev && !warnedMissingKeys.has(String(key))) {
       warnedMissingKeys.add(String(key));
       console.warn(`[CyberKavach i18n] Missing UI translation key: "${String(key)}"`);

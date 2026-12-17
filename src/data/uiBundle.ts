@@ -1,4 +1,5 @@
-import type { SupportedLanguage } from '../types/cyberkavach.ts';
+import type { AnalysisReport, SupportedLanguage } from '../types/cyberkavach.ts';
+import type { ThreatSignal } from '../utils/threatEngine.ts';
 import {
   EN_CATALOG_HASH,
   EN_UI_CATALOG,
@@ -213,3 +214,220 @@ export function localizeQrSampleText(
       return { label: fallbackLabel, caption: fallbackCaption };
   }
 }
+
+const SIGNAL_KEY_MAP: Record<
+  string,
+  { titleKey: keyof ExtendedUiBundle; detailKey: keyof ExtendedUiBundle }
+> = {
+  'invalid-url': { titleKey: 'sigTitleInvalidUrl', detailKey: 'sigDetailInvalidUrl' },
+  'insecure-http': { titleKey: 'sigTitleInsecureHttp', detailKey: 'sigDetailInsecureHttp' },
+  'ip-address-host': { titleKey: 'sigTitleIpHost', detailKey: 'sigDetailIpHost' },
+  'punycode-homograph': { titleKey: 'sigTitlePunycode', detailKey: 'sigDetailPunycode' },
+  'at-symbol-obfuscation': { titleKey: 'sigTitleAtObfuscation', detailKey: 'sigDetailAtObfuscation' },
+  'url-shortener': { titleKey: 'sigTitleUrlShortener', detailKey: 'sigDetailUrlShortener' },
+  'suspicious-tld': { titleKey: 'sigTitleSuspiciousTld', detailKey: 'sigDetailSuspiciousTld' },
+  'phishing-keywords': { titleKey: 'sigTitlePhishingKeywords', detailKey: 'sigDetailPhishingKeywords' },
+  'excessive-subdomains': {
+    titleKey: 'sigTitleExcessiveSubdomains',
+    detailKey: 'sigDetailExcessiveSubdomains',
+  },
+  'hyphenated-domain': { titleKey: 'sigTitleHyphenatedDomain', detailKey: 'sigDetailHyphenatedDomain' },
+  'very-long-url': { titleKey: 'sigTitleVeryLongUrl', detailKey: 'sigDetailVeryLongUrl' },
+  'trusted-domain': { titleKey: 'sigTitleTrustedDomain', detailKey: 'sigDetailTrustedDomain' },
+  'embedded-risky-url': { titleKey: 'sigTitleEmbeddedUrl', detailKey: 'sigDetailEmbeddedUrl' },
+  'embedded-insecure-http': { titleKey: 'sigTitleEmbeddedHttp', detailKey: 'sigDetailEmbeddedHttp' },
+  'urgency-pressure': { titleKey: 'sigTitleUrgencyPressure', detailKey: 'sigDetailUrgencyPressure' },
+  'parcel-delivery-scam': { titleKey: 'sigTitleParcelScam', detailKey: 'sigDetailParcelScam' },
+  'upi-collect-fraud': { titleKey: 'sigTitleUpiCollect', detailKey: 'sigDetailUpiCollect' },
+  'credential-request': { titleKey: 'sigTitleCredentialRequest', detailKey: 'sigDetailCredentialRequest' },
+  'financial-lure': { titleKey: 'sigTitleFinancialLure', detailKey: 'sigDetailFinancialLure' },
+  'unverified-callback': {
+    titleKey: 'sigTitleUnverifiedCallback',
+    detailKey: 'sigDetailUnverifiedCallback',
+  },
+  'upi-refund-scam': { titleKey: 'sigTitleUpiRefundScam', detailKey: 'sigDetailUpiRefundScam' },
+  'upi-preset-amount': { titleKey: 'sigTitleUpiPresetAmount', detailKey: 'sigDetailUpiPresetAmount' },
+  'upi-impersonation-vpa': {
+    titleKey: 'sigTitleUpiImpersonationVpa',
+    detailKey: 'sigDetailUpiImpersonationVpa',
+  },
+  'upi-merchant-code': { titleKey: 'sigTitleUpiMerchantCode', detailKey: 'sigDetailUpiMerchantCode' },
+  'qr-tel-sms': { titleKey: 'sigTitleQrTelSms', detailKey: 'sigDetailQrTelSms' },
+  'qr-wifi': { titleKey: 'sigTitleQrWifi', detailKey: 'sigDetailQrWifi' },
+  'qr-plain-text': { titleKey: 'sigTitleQrPlainText', detailKey: 'sigDetailQrPlainText' },
+};
+
+export function localizeHeuristicSignal(
+  sig: ThreatSignal,
+  bundle: ExtendedUiBundle
+): ThreatSignal {
+  const mapping = sig.id.startsWith('brand-impersonation-')
+    ? { titleKey: 'sigTitleBrandImpersonation' as const, detailKey: 'sigDetailBrandImpersonation' as const }
+    : SIGNAL_KEY_MAP[sig.id];
+  if (!mapping) return sig;
+  return {
+    ...sig,
+    title: getUiText(bundle, mapping.titleKey),
+    detail: getUiText(bundle, mapping.detailKey),
+  };
+}
+
+export function localizeOfflineScamCategory(
+  raw: string,
+  bundle: ExtendedUiBundle,
+  score: number
+): string {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'high-risk threat pattern') return bundle.highRiskThreatPattern;
+  if (normalized === 'suspicious pattern') return bundle.suspiciousPatternLabel;
+  if (normalized === 'no structural red flags') return bundle.noStructuralRedFlags;
+  if (normalized.includes('phishing link') || normalized.includes('phishing url')) return bundle.catPhishing;
+  if (normalized.includes('upi') || normalized.includes('qr')) return bundle.catQr;
+  if (normalized.includes('job')) return bundle.catJob;
+  if (normalized.includes('extortion') || normalized.includes('suspension')) return bundle.catCall;
+  if (normalized.includes('kyc') || normalized.includes('parcel') || normalized.includes('lottery')) {
+    return bundle.catSms;
+  }
+  if (normalized === 'legitimate' || normalized === 'general communication') {
+    return score >= 60
+      ? bundle.highRiskThreatPattern
+      : score >= 35
+        ? bundle.suspiciousPatternLabel
+        : bundle.noStructuralRedFlags;
+  }
+  return raw;
+}
+
+export function localizeServiceMessage(message: string, bundle: ExtendedUiBundle): string {
+  const msg = message.trim();
+  if (!msg) return msg;
+  if (msg === 'Enter your email address.') return bundle.errValEmailEmpty;
+  if (msg.startsWith('Enter a valid email address')) return bundle.errValEmailInvalid;
+  if (msg === 'Enter your password.') return bundle.errValPasswordEmpty;
+  if (msg.startsWith('Use at least 8 characters for your password')) return bundle.errValPasswordShort;
+  if (msg.startsWith('Include at least one letter and one number')) return bundle.errValPasswordWeak;
+  if (msg === 'Enter your full name.') return bundle.errValNameEmpty;
+  if (msg.startsWith('Name must be at least 2')) return bundle.errValNameShort;
+  if (msg.startsWith('Name must be 100 characters')) return bundle.errValNameLong;
+  if (msg.startsWith('Account created. Check your inbox to verify')) return bundle.authSignupVerifyNotice;
+  if (msg.startsWith('Password reset link sent to ')) return bundle.authResetSentNotice;
+  if (msg.startsWith('Signed in as an Anonymous Guest.')) return bundle.authGuestSignedInNotice;
+  if (msg.startsWith('Verification email sent.')) return bundle.authVerificationSentNotice;
+  if (msg.startsWith('Email verified. Private Cloud Sync')) return bundle.authEmailVerifiedNotice;
+  if (msg.startsWith('Email is still unverified.')) return bundle.authEmailStillUnverifiedNotice;
+  if (msg.startsWith('Unable to reach the translation service.')) return bundle.errTranslationUnreachable;
+  if (msg.startsWith('Translation service returned an empty result.')) return bundle.errTranslationEmpty;
+  if (msg.startsWith('Unable to translate this text right now.')) return bundle.trnFailedError;
+  if (msg.startsWith('Unable to translate this security report right now.')) {
+    return bundle.reportTranslateFailedError;
+  }
+  if (
+    msg.startsWith('Unable to reach the AI analysis server.') ||
+    msg.startsWith('AI explanation service is not configured') ||
+    msg.startsWith('AI analysis is temporarily rate-limited') ||
+    msg.startsWith('AI explanation service timed out') ||
+    msg.startsWith('Unable to complete AI explanation right now.') ||
+    msg.startsWith('AI explanation service returned an error.')
+  ) {
+    return bundle.aiServiceUnavailableNotice;
+  }
+  if (msg.startsWith('Scam report title must be at least 5')) return bundle.errReportTitleTooShort;
+  if (msg.startsWith('Suspicious indicator must be at least 4')) return bundle.errReportIndicatorTooShort;
+  if (msg.startsWith('Scam description must be at least 10')) return bundle.errReportDescTooShort;
+  if (msg.startsWith('You have already confirmed this scam sighting')) {
+    return bundle.errAlreadyConfirmedSighting;
+  }
+  if (
+    msg.startsWith('Sign-in window was closed') ||
+    msg.startsWith('Your browser blocked the Google') ||
+    msg.startsWith('A sign-in request is already open') ||
+    msg.startsWith('Unable to reach Firebase Authentication') ||
+    msg.startsWith('This domain is not yet authorized') ||
+    msg.startsWith('Email/Password sign-in is not enabled') ||
+    msg.startsWith('Anonymous guest sign-in is not enabled') ||
+    msg.startsWith('Google sign-in is currently disabled') ||
+    msg.startsWith('That email address format') ||
+    msg.startsWith('Incorrect email or password') ||
+    msg.startsWith('An account with this email already exists') ||
+    msg.startsWith('Choose a stronger password') ||
+    msg.startsWith('Enter your password to continue') ||
+    msg.startsWith('Too many authentication attempts') ||
+    msg.startsWith('This account has been disabled') ||
+    msg.startsWith('This sign-in method is restricted') ||
+    msg.startsWith('The Google sign-in popup') ||
+    msg.startsWith('Unable to complete email sign-in') ||
+    msg.startsWith('Unable to start an anonymous guest') ||
+    msg.startsWith('Unable to complete sign-in right now')
+  ) {
+    return bundle.errAuthGeneric;
+  }
+  return message;
+}
+
+export function localizeAnalysisReport(
+  report: AnalysisReport,
+  bundle: ExtendedUiBundle,
+  targetLanguage: SupportedLanguage
+): AnalysisReport {
+  if (targetLanguage === 'en') return report;
+
+  if (report.analysisMode !== 'local_only') {
+    const needsSignalLocalization = report.heuristicSignals.some(
+      (s) =>
+        s.id in SIGNAL_KEY_MAP &&
+        /^[A-Za-z0-9\s().,'"@/-]+$/.test(s.title) &&
+        report.language === targetLanguage
+    );
+    if (!needsSignalLocalization && !report.aiNotice) {
+      return report;
+    }
+    return {
+      ...report,
+      aiNotice: report.aiNotice ? localizeServiceMessage(report.aiNotice, bundle) : report.aiNotice,
+      heuristicSignals: needsSignalLocalization
+        ? report.heuristicSignals.map((s) => localizeHeuristicSignal(s, bundle))
+        : report.heuristicSignals,
+    };
+  }
+
+  const localizedSignals = report.heuristicSignals.map((s) => localizeHeuristicSignal(s, bundle));
+  const localizedVerdict =
+    report.riskScore >= 60
+      ? bundle.offlineHighVerdict
+      : report.riskScore >= 35
+        ? bundle.offlineMediumVerdict
+        : bundle.offlineLowVerdict;
+
+  const localizedSummary = report.aiNotice
+    ? bundle.aiUnavailableFallbackSummary
+    : report.summary.includes('Local-Only Mode is active')
+      ? bundle.localOnlyReportSummary
+      : localizedSignals.length > 0
+        ? bundle.offlineRuleSummary
+        : bundle.offlineRuleLowSummary;
+
+  const localizedActions =
+    report.riskScore >= 35
+      ? [bundle.offlineActionRisky1, bundle.offlineActionRisky2, bundle.offlineActionRisky3]
+      : [bundle.offlineActionSafe1, bundle.offlineActionSafe2];
+
+  const localizedRedFlags = localizedSignals
+    .filter((s) => s.weight > 0)
+    .map((s) => ({
+      title: s.title,
+      explanation: s.detail,
+      severity: s.severity,
+    }));
+
+  return {
+    ...report,
+    scamType: localizeOfflineScamCategory(report.scamType, bundle, report.riskScore),
+    verdictHeadline: localizedVerdict,
+    summary: localizedSummary,
+    redFlags: localizedRedFlags.length > 0 ? localizedRedFlags : report.redFlags,
+    recommendedActions: localizedActions,
+    heuristicSignals: localizedSignals,
+    aiNotice: report.aiNotice ? localizeServiceMessage(report.aiNotice, bundle) : report.aiNotice,
+  };
+}
+

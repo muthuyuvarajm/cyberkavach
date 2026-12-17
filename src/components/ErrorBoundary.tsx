@@ -1,8 +1,40 @@
 import React from 'react';
 import { RotateCcw, ShieldAlert } from 'lucide-react';
+import { EN_CATALOG_HASH, EN_UI_CATALOG, getUiText } from '../data/en';
+import { getStaticExtendedUiBundle, mergeExtendedUiBundle } from '../data/uiBundle';
+import { getDocumentDirection, safeStorageGet } from '../utils/browserCompat';
+import { detectBrowserUiLanguage, isSupportedUiLanguage } from '../utils/translationHelpers';
 
 interface ErrorBoundaryState {
   hasError: boolean;
+}
+
+function getFallbackErrorBundle() {
+  let lang = detectBrowserUiLanguage();
+  try {
+    const rawPrefs = safeStorageGet('cyberkavach_preferences_v1');
+    if (rawPrefs) {
+      const parsed = JSON.parse(rawPrefs) as { preferredLanguage?: unknown };
+      if (typeof parsed.preferredLanguage === 'string' && isSupportedUiLanguage(parsed.preferredLanguage)) {
+        lang = parsed.preferredLanguage;
+      }
+    }
+    if (lang !== 'en' && lang !== 'ta') {
+      const cached = safeStorageGet(`cyberkavach_ui_catalog_${EN_CATALOG_HASH}_${lang}`);
+      if (cached) {
+        return {
+          dir: getDocumentDirection(lang),
+          bundle: mergeExtendedUiBundle(EN_UI_CATALOG, JSON.parse(cached)),
+        };
+      }
+    }
+  } catch {
+    // Fall back safely to static bundle
+  }
+  return {
+    dir: getDocumentDirection(lang),
+    bundle: getStaticExtendedUiBundle(lang),
+  };
 }
 
 export class ErrorBoundary extends React.Component<
@@ -24,25 +56,29 @@ export class ErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
+      const { dir, bundle } = getFallbackErrorBundle();
       return (
-        <div className="min-h-screen bg-[#f8fafc] dark:bg-[#09111e] flex items-center justify-center p-6">
+        <div
+          dir={dir}
+          className="min-h-screen bg-[#f8fafc] dark:bg-[#09111e] flex items-center justify-center p-6"
+        >
           <div className="max-w-md w-full bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-6 space-y-4">
             <div className="flex items-center gap-3 text-red-700 dark:text-red-300">
               <ShieldAlert className="w-6 h-6 shrink-0" aria-hidden="true" />
               <h1 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#eef4fb]">
-                Something went wrong
+                {getUiText(bundle, 'errorBoundaryTitle')}
               </h1>
             </div>
             <p className="text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
-              CyberKavach ran into an unexpected display error. Reloading restores the workspace safely.
+              {getUiText(bundle, 'errorBoundaryMessage')}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-xl transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-xl transition-colors text-center"
             >
-              <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              Reload CyberKavach
+              <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{getUiText(bundle, 'errorBoundaryReloadBtn')}</span>
             </button>
           </div>
         </div>

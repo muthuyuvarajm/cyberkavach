@@ -44,8 +44,22 @@ import {
 } from './src/data/guideBundle.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
-const PRIMARY_MODEL = 'gemini-4-hydrogen';
-const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-4-hydrogen';
+let fallbackQuotaExhaustedUntil = 0;
+
+function markFallbackQuotaIfNeeded(err: unknown): void {
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err ?? '').toLowerCase();
+  const classified = classifyGeminiError(err);
+  if (
+    classified.isRateLimited ||
+    classified.isQuotaExhausted ||
+    msg.includes('per day') ||
+    msg.includes('rate limit')
+  ) {
+    fallbackQuotaExhaustedUntil = Date.now() + 60 * 60 * 1000;
+  }
+}
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -133,32 +147,6 @@ async function runGeminiJsonInteraction(params: {
 }): Promise<Record<string, unknown>> {
   const ai = getGeminiClient();
 
-  if (params.preferFastModel) {
-    try {
-      return await runSingleInteraction({
-        ai,
-        model: FALLBACK_MODEL,
-        systemInstruction: params.systemInstruction,
-        prompt: params.prompt,
-        schema: params.schema,
-        timeoutMs: Math.max(25000, params.primaryTimeoutMs ?? 45000),
-        allowRetry: true,
-      });
-    } catch (fastErr) {
-      const classified = classifyGeminiError(fastErr);
-      if (!classified.shouldFailover) throw fastErr;
-      return await runSingleInteraction({
-        ai,
-        model: PRIMARY_MODEL,
-        systemInstruction: params.systemInstruction,
-        prompt: params.prompt,
-        schema: params.schema,
-        timeoutMs: Math.max(25000, params.primaryTimeoutMs ?? 45000),
-        allowRetry: false,
-      });
-    }
-  }
-
   try {
     return await runSingleInteraction({
       ai,
@@ -166,29 +154,62 @@ async function runGeminiJsonInteraction(params: {
       systemInstruction: params.systemInstruction,
       prompt: params.prompt,
       schema: params.schema,
-      timeoutMs: params.primaryTimeoutMs ?? 18000,
+      timeoutMs: params.primaryTimeoutMs ?? 20000,
       allowRetry: false,
     });
   } catch (primaryErr) {
     const classified = classifyGeminiError(primaryErr);
-    console.warn(
-      `[CyberKavach] Primary model (${PRIMARY_MODEL}) failed (failover=${classified.shouldFailover}):`,
-      primaryErr instanceof Error ? primaryErr.message : String(primaryErr)
-    );
-    if (!classified.shouldFailover) {
+    if (
+      params.preferFastModel ||
+      !classified.shouldFailover ||
+      Date.now() < fallbackQuotaExhaustedUntil
+    ) {
       throw primaryErr;
     }
 
-    return await runSingleInteraction({
-      ai,
-      model: FALLBACK_MODEL,
-      systemInstruction: params.systemInstruction,
-      prompt: params.prompt,
-      schema: params.schema,
-      timeoutMs: Math.max(22000, params.primaryTimeoutMs ?? 22000),
-      allowRetry: true,
-    });
+    try {
+      return await runSingleInteraction({
+        ai,
+        model: FALLBACK_MODEL,
+        systemInstruction: params.systemInstruction,
+        prompt: params.prompt,
+        schema: params.schema,
+        timeoutMs: Math.max(18000, params.primaryTimeoutMs ?? 18000),
+        allowRetry: false,
+      });
+    } catch (fallbackErr) {
+      markFallbackQuotaIfNeeded(fallbackErr);
+      throw primaryErr;
+    }
   }
+}
+
+async function runGeminiJsonWithRetry(
+  params: Parameters<typeof runGeminiJsonInteraction>[0],
+  maxAttempts = 3
+): Promise<Record<string, unknown>> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await runGeminiJsonInteraction(params);
+    } catch (err) {
+      lastErr = err;
+      const rawMessage = err instanceof Error ? err.message : String(err ?? '');
+      if (rawMessage === 'GEMINI_API_KEY_MISSING') {
+        throw err;
+      }
+      const classified = classifyGeminiError(err);
+      const isParseOrEmpty =
+        rawMessage.includes('Empty response') || rawMessage.includes('Invalid JSON') || err instanceof SyntaxError;
+      if (attempt < maxAttempts - 1 && (classified.isTransient || classified.isRateLimited || isParseOrEmpty)) {
+        const delayMs = classified.isRateLimited ? 3500 * (attempt + 1) : 1200 * (attempt + 1);
+        await new Promise((r) => setTimeout(r, delayMs));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
 }
 
 function mapGeminiHttpError(error: unknown): { status: number; message: string } {
@@ -314,7 +335,7 @@ const REPORT_TRANSLATION_SCHEMA = {
   required: ['scamType', 'verdictHeadline', 'summary', 'redFlags', 'recommendedActions'],
 };
 
-const UI_TRANSLATION_SCHEMA = {
+const UI_ENTRIES_CHUNK_SCHEMA = {
   type: 'object',
   properties: {
     entries: {
@@ -328,6 +349,24 @@ const UI_TRANSLATION_SCHEMA = {
         required: ['key', 'value'],
       },
     },
+  },
+  required: ['entries'],
+};
+
+const UI_TRANSLATIONS_ARRAY_SCHEMA = {
+  type: 'object',
+  properties: {
+    translations: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+  },
+  required: ['translations'],
+};
+
+const UI_ARRAYS_SCHEMA = {
+  type: 'object',
+  properties: {
     awarenessCards: {
       type: 'array',
       items: {
@@ -357,8 +396,10 @@ const UI_TRANSLATION_SCHEMA = {
       },
     },
   },
-  required: ['entries', 'awarenessCards', 'seededAdvisories'],
+  required: ['awarenessCards', 'seededAdvisories'],
 };
+
+const UI_KEY_CHUNK_SIZE = 60;
 
 const ADVISORIES_TRANSLATION_SCHEMA = {
   type: 'object',
@@ -483,6 +524,7 @@ const uiBundleCache = new Map<string, ReturnType<typeof mergeExtendedUiBundle>>(
   [`ta:${EN_CATALOG_HASH}`, TA_UI_CATALOG],
 ]);
 const uiBundleInFlight = new Map<string, Promise<ReturnType<typeof mergeExtendedUiBundle>>>();
+const uiPartialCache = new Map<string, Record<string, unknown>>();
 const guideBundleCache = new Map<string, ReturnType<typeof mergeGuideBundle>>([
   ['en', ENGLISH_GUIDE_BUNDLE],
   ['ta', TAMIL_GUIDE_BUNDLE],
@@ -535,50 +577,127 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
     .filter(([k]) => k !== 'awarenessCards' && k !== 'seededAdvisories')
     .map(([key, value]) => ({ key, value }));
 
-  const job = enqueueBundleJob(async () => {
-    const translatedRaw = await runGeminiJsonInteraction({
-      systemInstruction,
-      primaryTimeoutMs: 55000,
-      prompt: JSON.stringify({
-        targetLanguage: targetLanguagePrompt,
-        entries: stringEntries,
-        awarenessCards: EN_UI_CATALOG.awarenessCards,
-        seededAdvisories: EN_UI_CATALOG.seededAdvisories,
-      }),
-      schema: UI_TRANSLATION_SCHEMA,
-    });
+  const validateTranslatedString = (englishVal: unknown, translatedVal: string): string => {
+    if (typeof englishVal === 'string') {
+      const expectedPh = extractPlaceholders(englishVal);
+      const actualPh = extractPlaceholders(translatedVal);
+      const matchesPlaceholders =
+        expectedPh.length === actualPh.length &&
+        expectedPh.every((p, idx) => actualPh[idx] === p);
+      if (!matchesPlaceholders) {
+        return englishVal;
+      }
+    }
+    return translatedVal;
+  };
 
-    const flat: Record<string, unknown> = {};
-    if (Array.isArray(translatedRaw.entries)) {
-      translatedRaw.entries.forEach((entry) => {
-        if (entry && typeof entry === 'object') {
-          const rec = entry as Record<string, unknown>;
-          if (typeof rec.key === 'string' && typeof rec.value === 'string') {
-            const englishVal = (EN_UI_CATALOG as unknown as Record<string, unknown>)[rec.key];
-            if (typeof englishVal === 'string') {
-              const expectedPh = extractPlaceholders(englishVal);
-              const actualPh = extractPlaceholders(rec.value);
-              const matchesPlaceholders =
-                expectedPh.length === actualPh.length &&
-                expectedPh.every((p, idx) => actualPh[idx] === p);
-              if (!matchesPlaceholders) {
-                flat[rec.key] = englishVal;
-                return;
-              }
+  const compactSystemInstruction = `You are CyberKavach's localization specialist.
+Translate every string in the "texts" array into natural ${targetLanguagePrompt} and return them in the "translations" array in the EXACT SAME ORDER and EXACT SAME ARRAY LENGTH (${targetLanguagePrompt} ONLY).
+${buildTranslationQualityRules(targetLanguagePrompt)}`;
+
+  const job = enqueueBundleJob(async () => {
+    const flat: Record<string, unknown> = uiPartialCache.get(cacheKey) ?? {};
+    uiPartialCache.set(cacheKey, flat);
+
+    const chunks: Array<Array<{ key: string; value: string }>> = [];
+    for (let i = 0; i < stringEntries.length; i += UI_KEY_CHUNK_SIZE) {
+      chunks.push(stringEntries.slice(i, i + UI_KEY_CHUNK_SIZE));
+    }
+
+    const translateChunk = async (chunk: Array<{ key: string; value: string }>) => {
+      const missingInChunk = chunk.filter((entry) => typeof flat[entry.key] !== 'string');
+      if (missingInChunk.length === 0) return;
+
+      const compactRaw = await runGeminiJsonWithRetry(
+        {
+          systemInstruction: compactSystemInstruction,
+          preferFastModel: true,
+          primaryTimeoutMs: 24000,
+          prompt: JSON.stringify({
+            targetLanguage: targetLanguagePrompt,
+            count: missingInChunk.length,
+            texts: missingInChunk.map((entry) => entry.value),
+          }),
+          schema: UI_TRANSLATIONS_ARRAY_SCHEMA,
+        },
+        3
+      );
+
+      if (
+        Array.isArray(compactRaw.translations) &&
+        compactRaw.translations.length === missingInChunk.length &&
+        compactRaw.translations.every((item) => typeof item === 'string')
+      ) {
+        missingInChunk.forEach((entry, idx) => {
+          const translated = (compactRaw.translations as string[])[idx];
+          flat[entry.key] = validateTranslatedString(entry.value, translated);
+        });
+        return;
+      }
+
+      // Fallback to keyed entries schema only if positional array length differed
+      const chunkRaw = await runGeminiJsonWithRetry(
+        {
+          systemInstruction,
+          preferFastModel: true,
+          primaryTimeoutMs: 24000,
+          prompt: JSON.stringify({
+            targetLanguage: targetLanguagePrompt,
+            entries: missingInChunk,
+          }),
+          schema: UI_ENTRIES_CHUNK_SCHEMA,
+        },
+        3
+      );
+
+      if (Array.isArray(chunkRaw.entries)) {
+        chunkRaw.entries.forEach((entry) => {
+          if (entry && typeof entry === 'object') {
+            const rec = entry as Record<string, unknown>;
+            if (typeof rec.key === 'string' && typeof rec.value === 'string') {
+              const englishVal = (EN_UI_CATALOG as unknown as Record<string, unknown>)[rec.key];
+              flat[rec.key] = validateTranslatedString(englishVal, rec.value);
             }
-            flat[rec.key] = rec.value;
           }
-        }
-      });
+        });
+      }
+    };
+
+    const BATCH_CONCURRENCY = 2;
+    for (let i = 0; i < chunks.length; i += BATCH_CONCURRENCY) {
+      if (i > 0) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      await Promise.all(chunks.slice(i, i + BATCH_CONCURRENCY).map((chunk) => translateChunk(chunk)));
     }
-    if (Array.isArray(translatedRaw.awarenessCards)) {
-      flat.awarenessCards = translatedRaw.awarenessCards;
-    }
-    if (Array.isArray(translatedRaw.seededAdvisories)) {
-      flat.seededAdvisories = translatedRaw.seededAdvisories;
+
+    if (!Array.isArray(flat.awarenessCards) || !Array.isArray(flat.seededAdvisories)) {
+      await new Promise((r) => setTimeout(r, 250));
+      const arraysRaw = await runGeminiJsonWithRetry(
+        {
+          systemInstruction,
+          preferFastModel: true,
+          primaryTimeoutMs: 25000,
+          prompt: JSON.stringify({
+            targetLanguage: targetLanguagePrompt,
+            awarenessCards: EN_UI_CATALOG.awarenessCards,
+            seededAdvisories: EN_UI_CATALOG.seededAdvisories,
+          }),
+          schema: UI_ARRAYS_SCHEMA,
+        },
+        3
+      );
+
+      if (Array.isArray(arraysRaw.awarenessCards)) {
+        flat.awarenessCards = arraysRaw.awarenessCards;
+      }
+      if (Array.isArray(arraysRaw.seededAdvisories)) {
+        flat.seededAdvisories = arraysRaw.seededAdvisories;
+      }
     }
 
     const merged = mergeExtendedUiBundle(EN_UI_CATALOG, flat);
+    uiPartialCache.delete(cacheKey);
     uiBundleCache.set(cacheKey, merged);
     return merged;
   });
@@ -612,9 +731,10 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
     .map(([key, value]) => ({ key, value }));
 
   const job = enqueueBundleJob(async () => {
-    const translatedRaw = await runGeminiJsonInteraction({
+    const translatedRaw = await runGeminiJsonWithRetry({
       systemInstruction,
-      primaryTimeoutMs: 55000,
+      preferFastModel: true,
+      primaryTimeoutMs: 35000,
       prompt: JSON.stringify({
         targetLanguage: targetLanguagePrompt,
         entries: stringEntries,
@@ -750,11 +870,15 @@ ${buildTranslationQualityRules(languageName)}`;
     });
 
     try {
-      const aiData = await runGeminiJsonInteraction({
-        systemInstruction,
-        prompt,
-        schema: ANALYSIS_RESPONSE_SCHEMA,
-      });
+      const aiData = await runGeminiJsonWithRetry(
+        {
+          systemInstruction,
+          prompt,
+          schema: ANALYSIS_RESPONSE_SCHEMA,
+          primaryTimeoutMs: 20000,
+        },
+        2
+      );
 
       const rawAiScore =
         typeof aiData.riskScore === 'number' && Number.isFinite(aiData.riskScore)
@@ -880,6 +1004,7 @@ ${buildTranslationQualityRules(languageName)}`;
     const targetLanguageLabel = `${targetOption.nativeLabel} (${targetOption.label})`;
 
     if (body.mode === 'ui') {
+      res.setTimeout?.(120000);
       try {
         const bundle = await getOrTranslateUiBundle(targetLanguageRaw);
         res.json({ language: targetLanguageRaw, catalogHash: EN_CATALOG_HASH, bundle });
@@ -891,6 +1016,7 @@ ${buildTranslationQualityRules(languageName)}`;
     }
 
     if (body.mode === 'guide') {
+      res.setTimeout?.(120000);
       try {
         const bundle = await getOrTranslateGuideBundle(targetLanguageRaw);
         res.json({ language: targetLanguageRaw, bundle });
@@ -932,9 +1058,10 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
 
       try {
         const translatedRaw = await enqueueBundleJob(() =>
-          runGeminiJsonInteraction({
+          runGeminiJsonWithRetry({
             systemInstruction,
-            primaryTimeoutMs: 35000,
+            preferFastModel: true,
+            primaryTimeoutMs: 30000,
             prompt: JSON.stringify({
               targetLanguage: targetLanguagePrompt,
               advisories: sanitizedInput,
@@ -991,25 +1118,30 @@ Translate all fields of this security analysis report accurately into ${targetLa
 ${buildTranslationQualityRules(targetLanguagePrompt)}`;
 
       try {
-        const translatedReport = await runGeminiJsonInteraction({
-          systemInstruction,
-          prompt: JSON.stringify({
-            targetLanguage: targetLanguagePrompt,
-            report: {
-              scamType: report.scamType ?? '',
-              verdictHeadline: report.verdictHeadline ?? '',
-              summary: report.summary ?? '',
-              redFlags: Array.isArray(report.redFlags) ? report.redFlags : [],
-              recommendedActions: Array.isArray(report.recommendedActions)
-                ? report.recommendedActions
-                : [],
-              heuristicSignals: Array.isArray(report.heuristicSignals)
-                ? report.heuristicSignals
-                : [],
-            },
-          }),
-          schema: REPORT_TRANSLATION_SCHEMA,
-        });
+        const translatedReport = await runGeminiJsonWithRetry(
+          {
+            systemInstruction,
+            preferFastModel: true,
+            primaryTimeoutMs: 22000,
+            prompt: JSON.stringify({
+              targetLanguage: targetLanguagePrompt,
+              report: {
+                scamType: report.scamType ?? '',
+                verdictHeadline: report.verdictHeadline ?? '',
+                summary: report.summary ?? '',
+                redFlags: Array.isArray(report.redFlags) ? report.redFlags : [],
+                recommendedActions: Array.isArray(report.recommendedActions)
+                  ? report.recommendedActions
+                  : [],
+                heuristicSignals: Array.isArray(report.heuristicSignals)
+                  ? report.heuristicSignals
+                  : [],
+              },
+            }),
+            schema: REPORT_TRANSLATION_SCHEMA,
+          },
+          2
+        );
 
         res.json({
           translatedReport,
@@ -1045,15 +1177,20 @@ In "safetyToneNote", write one concise sentence in ${targetLanguagePrompt} notin
 ${buildTranslationQualityRules(targetLanguagePrompt)}`;
 
     try {
-      const aiTranslation = await runGeminiJsonInteraction({
-        systemInstruction,
-        prompt: JSON.stringify({
-          sourceLanguageHint: sourceHint,
-          targetLanguage: targetLanguagePrompt,
-          text: redaction.redactedText,
-        }),
-        schema: TEXT_TRANSLATION_SCHEMA,
-      });
+      const aiTranslation = await runGeminiJsonWithRetry(
+        {
+          systemInstruction,
+          preferFastModel: true,
+          primaryTimeoutMs: 20000,
+          prompt: JSON.stringify({
+            sourceLanguageHint: sourceHint,
+            targetLanguage: targetLanguagePrompt,
+            text: redaction.redactedText,
+          }),
+          schema: TEXT_TRANSLATION_SCHEMA,
+        },
+        2
+      );
 
       const translatedText =
         typeof aiTranslation.translatedText === 'string' ? aiTranslation.translatedText.trim() : '';

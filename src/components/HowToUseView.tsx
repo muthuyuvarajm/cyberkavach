@@ -37,6 +37,7 @@ import type { RiskLevel } from '../utils/threatEngine';
 import { ENGLISH_GUIDE_BUNDLE, type GuideUiBundle } from '../data/guideBundle';
 import {
   ENGLISH_EXTENDED_UI_BUNDLE,
+  getUiText,
   localizeRiskLevel,
   type ExtendedUiBundle,
 } from '../data/uiBundle';
@@ -161,15 +162,15 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
             onClick={() =>
               onQuickCheck('url', 'http://sbi-kyc-verify-update.xyz/pan-login')
             }
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors text-center"
           >
-            <Play className="w-4 h-4" aria-hidden="true" />
-            {bundle.trySafeDemoBtn}
+            <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{bundle.trySafeDemoBtn}</span>
           </button>
           <button
             type="button"
             onClick={() => onNavigate('overview')}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center"
           >
             {bundle.backOverviewBtn}
           </button>
@@ -206,7 +207,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
 
       {/* Section 2: Simple Architecture Diagram */}
       <section
-        aria-label="Simple system architecture diagram"
+        aria-label={bundle.archTitle}
         data-testid="architecture-diagram-section"
         className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,41,74,0.04)]"
       >
@@ -223,7 +224,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
 
           <div
             role="group"
-            aria-label="Preview architecture data path"
+            aria-label={getUiText(uiBundle, 'archPathPreviewAriaLabel')}
             className="inline-flex items-center p-1 bg-slate-100 dark:bg-[#0b1320] rounded-xl self-start md:self-auto"
           >
             <button
@@ -428,7 +429,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
           {ARCHITECTURE_LAYERS.map((layer, index) => {
             const localizedLayer = bundle.archLayers[index] ?? layer;
             const isPausedServer =
-              previewOffline && layer.name.startsWith('Server Layer');
+              previewOffline && (index === 2 || layer.name.startsWith('Server Layer'));
             return (
               <div key={layer.name} className="p-5 space-y-1.5">
                 <div className="text-xs font-semibold text-[#0F294A] dark:text-[#eef4fb]">
@@ -478,7 +479,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                   aria-selected={isSelected}
                   data-testid={`guide-tab-${tool.id}`}
                   onClick={() => setSelectedToolId(tool.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors text-center ${
                     isSelected
                       ? 'bg-white dark:bg-[#162236] text-[#0F294A] dark:text-[#38BDF8] shadow-xs font-semibold'
                       : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
@@ -562,20 +563,20 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                       activeToolBase.liveDemo!.payload
                     )
                   }
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors text-center"
                 >
-                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  {activeToolText.liveDemoLabel || activeToolBase.liveDemo.label}
+                  <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{activeToolText.liveDemoLabel || activeToolBase.liveDemo.label}</span>
                 </button>
               )}
               <button
                 type="button"
                 data-testid="guide-open-module-btn"
                 onClick={() => onNavigate(activeToolBase.targetModule)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center"
               >
-                {bundle.openPrefix} {activeToolText.label}
-                <ArrowRight className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+                <span>{bundle.openPrefix} {activeToolText.label}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0 rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -669,24 +670,24 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                 type="button"
                 onClick={onToggleLocalOnly}
                 aria-pressed={localOnlyMode}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border transition-colors text-center ${
                   localOnlyMode
                     ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
                     : 'bg-[#f8fafc] dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47]'
                 }`}
               >
-                <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
-                {localOnlyMode ? bundle.offlineActiveBtn : bundle.offlineTryBtn}
+                <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{localOnlyMode ? bundle.offlineActiveBtn : bundle.offlineTryBtn}</span>
               </button>
               {onDownloadOfflineDemo && (
                 <button
                   type="button"
                   data-testid="guide-download-offline-demo-btn"
                   onClick={onDownloadOfflineDemo}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47] transition-colors text-center"
                 >
-                  <Download className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
-                  {uiBundle.offlineDemoBtn}
+                  <Download className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+                  <span>{uiBundle.offlineDemoBtn}</span>
                 </button>
               )}
             </div>
@@ -711,36 +712,36 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                 type="button"
                 onClick={onToggleDarkMode}
                 aria-pressed={darkMode}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47] transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47] transition-colors text-center"
               >
-                {darkMode ? <Sun className="w-3.5 h-3.5" aria-hidden="true" /> : <Moon className="w-3.5 h-3.5" aria-hidden="true" />}
-                {darkMode ? bundle.switchLightBtn : bundle.switchDarkBtn}
+                {darkMode ? <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                <span>{darkMode ? bundle.switchLightBtn : bundle.switchDarkBtn}</span>
               </button>
               <button
                 type="button"
                 onClick={onToggleLargeText}
                 aria-pressed={largeTextMode}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border transition-colors text-center ${
                   largeTextMode
                     ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
                     : 'bg-[#f8fafc] dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47]'
                 }`}
               >
-                <TypeIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                {largeTextMode ? bundle.textPlusOnBtn : bundle.textPlusBtn}
+                <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{largeTextMode ? bundle.textPlusOnBtn : bundle.textPlusBtn}</span>
               </button>
               <button
                 type="button"
                 onClick={onToggleHighContrast}
                 aria-pressed={highContrastMode}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border transition-colors text-center ${
                   highContrastMode
                     ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
                     : 'bg-[#f8fafc] dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#1d2d47]'
                 }`}
               >
-                <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
-                {highContrastMode ? bundle.contrastOnBtn : bundle.contrastBtn}
+                <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{highContrastMode ? bundle.contrastOnBtn : bundle.contrastBtn}</span>
               </button>
             </div>
           </div>

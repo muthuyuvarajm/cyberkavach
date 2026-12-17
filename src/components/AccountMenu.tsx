@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { UiCopy } from '../data/translations';
 import type { ExtendedUiBundle } from '../data/uiBundle';
+import { getUiText } from '../data/en';
 import { getAuthSessionSummary } from '../utils/authHelpers';
 
 interface AccountMenuProps {
@@ -141,7 +142,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
         type="button"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        aria-label={`Account menu for ${session.displayName}`}
+        aria-label={getUiText(bundle, 'accountMenuAriaLabel', { name: localizedDisplayName })}
         data-testid="account-menu-trigger"
         onClick={() => setMenuOpen((prev) => !prev)}
         className="inline-flex items-center gap-2 ps-1.5 pe-2.5 py-1 rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#111b2b] hover:bg-slate-50 dark:hover:bg-[#162236] transition-colors whitespace-nowrap shrink-0"
@@ -176,7 +177,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
       {menuOpen && (
         <div
           role="menu"
-          aria-label="Account options"
+          aria-label={getUiText(bundle, 'accountOptionsAriaLabel')}
           data-testid="account-menu-dropdown"
           className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] shadow-xl overflow-hidden z-50"
         >

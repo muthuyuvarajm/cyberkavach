@@ -81,21 +81,38 @@ export function filterLanguageGroups<T extends LanguagePickerItem>(
     .filter((group) => group.languages.length > 0);
 }
 
-export function formatRiskSummaryForShare(report: AnalysisReport): string {
+export function formatRiskSummaryForShare(
+  report: AnalysisReport,
+  labels?: {
+    alertPrefix?: string;
+    nextStepsHeading?: string;
+    verifiedFooter?: string;
+    riskLevelLabel?: string;
+    riskSuffix?: string;
+  }
+): string {
+  const prefix = labels?.alertPrefix || 'CyberKavach Safety Alert';
+  const nextSteps = labels?.nextStepsHeading || 'Recommended Next Steps:';
+  const footer =
+    labels?.verifiedFooter ||
+    'Verified via CyberKavach — Always confirm through official channels.';
+  const riskLevelText = labels?.riskLevelLabel || report.riskLevel;
+  const riskSuffixText = labels?.riskSuffix || 'Risk';
+
   const lines: string[] = [
-    `CYBERKAVACH Safety Alert — ${report.riskLevel} Risk (${report.riskScore}/100)`,
+    `${prefix} — ${riskLevelText} ${riskSuffixText} (${report.riskScore}/100)`,
     `${report.scamType}: ${report.verdictHeadline}`,
     '',
     report.summary,
   ];
 
   if (report.recommendedActions.length > 0) {
-    lines.push('', 'Recommended Next Steps:');
+    lines.push('', nextSteps);
     report.recommendedActions.slice(0, 4).forEach((step, idx) => {
       lines.push(`${idx + 1}. ${step}`);
     });
   }
 
-  lines.push('', 'Verified via CYBERKAVACH — Always confirm through official channels.');
+  lines.push('', footer);
   return lines.join('\n');
 }

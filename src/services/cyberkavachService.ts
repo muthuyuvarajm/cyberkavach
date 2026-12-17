@@ -366,7 +366,7 @@ export async function fetchTranslatedUiBundle(
 
   const cacheKey = `${LOCAL_UI_BUNDLE_PREFIX}${targetLanguage}`;
   try {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const response = await fetch('/api/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -376,8 +376,14 @@ export async function fetchTranslatedUiBundle(
           catalogHash: EN_CATALOG_HASH,
         }),
       });
-      if ((response.status === 429 || response.status === 503) && attempt === 0) {
-        await new Promise((r) => setTimeout(r, 1800));
+      if (
+        (response.status === 429 ||
+          response.status === 502 ||
+          response.status === 503 ||
+          response.status === 504) &&
+        attempt < 2
+      ) {
+        await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
         continue;
       }
       const payload = (await response.json().catch(() => ({}))) as { bundle?: unknown };
@@ -438,7 +444,13 @@ export async function fetchTranslatedGuideBundle(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'guide', targetLanguage }),
       });
-      if ((response.status === 429 || response.status === 503) && attempt === 0) {
+      if (
+        (response.status === 429 ||
+          response.status === 502 ||
+          response.status === 503 ||
+          response.status === 504) &&
+        attempt === 0
+      ) {
         await new Promise((r) => setTimeout(r, 1800));
         continue;
       }

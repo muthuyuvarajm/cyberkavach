@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   AFRICA_TRANSLATION_LANGUAGES,
   AMERICAS_OCEANIA_TRANSLATION_LANGUAGES,
@@ -22,6 +24,7 @@ import {
   validateTranslationText,
 } from './translationHelpers';
 import { getDocumentDirection } from './browserCompat';
+import { formatRiskSummaryForShare } from './languageSearch';
 import { SUPPORTED_LANGUAGES, UI_REGION_GROUPS, UI_TRANSLATIONS } from '../data/translations';
 import {
   computeCatalogHash,
@@ -34,10 +37,13 @@ import {
 import { TA_UI_CATALOG } from '../data/ta';
 import {
   ENGLISH_EXTENDED_UI_BUNDLE,
+  localizeAnalysisReport,
   localizeConfidence,
   localizeMessageSampleLabel,
+  localizeOfflineScamCategory,
   localizeQrSampleText,
   localizeRiskLevel,
+  localizeServiceMessage,
   localizeSeverity,
   localizeUrlSampleLabel,
   mergeExtendedUiBundle,
@@ -375,4 +381,148 @@ test('guide bundles have full parity and mergeGuideBundle preserves IDs and fall
   const offlineFaq = merged.faqs.find((f) => f.id === 'offline-mode');
   assert.equal(offlineFaq?.question, 'ऑफ़लाइन मोड क्या करता है?');
   assert.equal(mergeGuideBundle(ENGLISH_GUIDE_BUNDLE, null), ENGLISH_GUIDE_BUNDLE);
+});
+
+test('README documents exact language counts and translation modes accurately', () => {
+  const readme = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
+  assert.match(readme, /57 UI languages.*6 regional groups/);
+  assert.match(readme, /115 translation languages.*7 world regions/);
+  assert.match(readme, /mode: "ui"/);
+  assert.match(readme, /60-key/);
+});
+
+test('formatRiskSummaryForShare supports localized share labels and getUiText warns once in dev', () => {
+  const report: AnalysisReport = {
+    scanType: 'url',
+    language: 'ta',
+    riskScore: 90,
+    heuristicScore: 90,
+    riskLevel: 'Critical',
+    scamType: 'Fake KYC',
+    verdictHeadline: 'ஆபத்தான இணைப்பு',
+    summary: 'போலி வங்கி தளம்.',
+    confidence: 'High',
+    redFlags: [],
+    recommendedActions: ['கிளிக் செய்யாதீர்கள்'],
+    heuristicSignals: [],
+    redaction: { redactedText: 'http://fake.xyz', redactionCount: 0, detectedTypes: [] },
+    analyzedAt: '2026-12-17T00:00:00.000Z',
+    analysisMode: 'local_only',
+  };
+
+  const formatted = formatRiskSummaryForShare(report, {
+    alertPrefix: TA_UI_CATALOG.shareAlertPrefix,
+    nextStepsHeading: TA_UI_CATALOG.shareNextStepsHeading,
+    verifiedFooter: TA_UI_CATALOG.shareVerifiedFooter,
+    riskLevelLabel: localizeRiskLevel(report.riskLevel, TA_UI_CATALOG),
+    riskSuffix: TA_UI_CATALOG.riskSuffix,
+  });
+  assert.match(formatted, /CyberKavach பாதுகாப்பு எச்சரிக்கை/);
+  assert.match(formatted, new RegExp(TA_UI_CATALOG.shareNextStepsHeading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(formatted, /CyberKavach மூலம் சரிபார்க்கப்பட்டது/);
+
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = (msg: unknown) => {
+    warnings.push(String(msg));
+  };
+  try {
+    const resolved = getUiText({ ...EN_UI_CATALOG, qrDefaultTitle: '' }, 'qrDefaultTitle');
+    assert.equal(resolved, EN_UI_CATALOG.qrDefaultTitle);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /qrDefaultTitle/);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('localizeAnalysisReport and localizeServiceMessage translate offline reports, signals, and notices into Tamil', () => {
+  const offlineUrlReport: AnalysisReport = {
+    scanType: 'url',
+    language: 'en',
+    riskScore: 85,
+    heuristicScore: 85,
+    riskLevel: 'Critical',
+    scamType: 'High-Risk Threat Pattern',
+    verdictHeadline: 'High-Risk Signals Detected — Do Not Proceed',
+    summary:
+      'Local-Only Mode is active. Analyzed strictly on this device without external AI requests. A low score does not establish safety.',
+    confidence: 'High',
+    redFlags: [
+      {
+        title: 'Unencrypted Connection (HTTP)',
+        explanation: 'This link uses plain HTTP instead of HTTPS encryption.',
+        severity: 'high',
+      },
+    ],
+    recommendedActions: [
+      'Do not click links, scan payment QRs, install apps, or share OTP or UPI PIN codes.',
+    ],
+    heuristicSignals: [
+      {
+        id: 'insecure-http',
+        title: 'Unencrypted Connection (HTTP)',
+        detail: 'Plain HTTP link',
+        severity: 'high',
+        weight: 20,
+      },
+      {
+        id: 'brand-impersonation-sbi',
+        title: 'Possible Brand Impersonation (sbi)',
+        detail: 'Lookalike SBI domain',
+        severity: 'critical',
+        weight: 35,
+      },
+    ],
+    redaction: { redactedText: 'http://sbi-kyc.xyz', redactionCount: 0, detectedTypes: [] },
+    analyzedAt: '2026-12-17T00:00:00.000Z',
+    analysisMode: 'local_only',
+  };
+
+  const localized = localizeAnalysisReport(offlineUrlReport, TAMIL_EXTENDED_UI_BUNDLE, 'ta');
+  assert.equal(localized.scamType, TAMIL_EXTENDED_UI_BUNDLE.highRiskThreatPattern);
+  assert.equal(localized.verdictHeadline, TAMIL_EXTENDED_UI_BUNDLE.offlineHighVerdict);
+  assert.equal(localized.summary, TAMIL_EXTENDED_UI_BUNDLE.localOnlyReportSummary);
+  assert.equal(localized.heuristicSignals[0].title, TAMIL_EXTENDED_UI_BUNDLE.sigTitleInsecureHttp);
+  assert.equal(
+    localized.heuristicSignals[1].title,
+    TAMIL_EXTENDED_UI_BUNDLE.sigTitleBrandImpersonation
+  );
+  assert.equal(localized.redFlags[0].title, TAMIL_EXTENDED_UI_BUNDLE.sigTitleInsecureHttp);
+  assert.equal(localized.recommendedActions[0], TAMIL_EXTENDED_UI_BUNDLE.offlineActionRisky1);
+
+  const fallbackReport = localizeAnalysisReport(
+    {
+      ...offlineUrlReport,
+      aiNotice:
+        'Unable to reach the AI analysis server. Showing local rule-based structural analysis instead.',
+    },
+    TAMIL_EXTENDED_UI_BUNDLE,
+    'ta'
+  );
+  assert.equal(fallbackReport.summary, TAMIL_EXTENDED_UI_BUNDLE.aiUnavailableFallbackSummary);
+  assert.equal(fallbackReport.aiNotice, TAMIL_EXTENDED_UI_BUNDLE.aiServiceUnavailableNotice);
+
+  assert.equal(
+    localizeOfflineScamCategory('Phishing URL', TAMIL_EXTENDED_UI_BUNDLE, 75),
+    TAMIL_EXTENDED_UI_BUNDLE.catPhishing
+  );
+  assert.equal(
+    localizeServiceMessage('Enter your email address.', TAMIL_EXTENDED_UI_BUNDLE),
+    TAMIL_EXTENDED_UI_BUNDLE.errValEmailEmpty
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'Unable to reach the translation service. Check your connection and try again.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.errTranslationUnreachable
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'Account created. Check your inbox to verify your email address and unlock Cloud Sync and Community Watch reporting.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.authSignupVerifyNotice
+  );
 });

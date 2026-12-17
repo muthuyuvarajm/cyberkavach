@@ -17,8 +17,10 @@ import {
 } from '../utils/authHelpers';
 import {
   ENGLISH_EXTENDED_UI_BUNDLE,
+  localizeServiceMessage,
   type ExtendedUiBundle,
 } from '../data/uiBundle';
+import { getUiText } from '../data/en';
 import { CyberkavachLogo } from './CyberkavachLogo';
 
 interface SignInModalProps {
@@ -275,7 +277,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
           {/* Method 2: Email & Password Tabs */}
           <div
             role="tablist"
-            aria-label="Email authentication mode"
+            aria-label={getUiText(bundle, 'authModeTablistAriaLabel')}
             className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-[#0b1320] rounded-xl"
           >
             <button
@@ -315,7 +317,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
               data-testid="signin-modal-error"
               className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-xs text-red-800 dark:text-red-200 leading-relaxed"
             >
-              {combinedError}
+              {localizeServiceMessage(combinedError, bundle)}
             </div>
           )}
 
@@ -325,7 +327,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
               data-testid="signin-modal-notice"
               className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/70 text-xs text-[#0F294A] dark:text-blue-200 leading-relaxed"
             >
-              {authNotice}
+              {localizeServiceMessage(authNotice, bundle)}
             </div>
           )}
 
@@ -351,7 +353,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                     maxLength={100}
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Priya Sharma"
+                    placeholder={getUiText(bundle, 'authFullNamePlaceholder')}
                     className="w-full rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] ps-9 pe-3 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f99b8] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/20 dark:focus:ring-[#38BDF8]/25"
                   />
                 </div>
@@ -426,7 +428,11 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={
+                      showPassword
+                        ? getUiText(bundle, 'hidePasswordAriaLabel')
+                        : getUiText(bundle, 'showPasswordAriaLabel')
+                    }
                     className="p-1.5 text-slate-400 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb] absolute end-1.5 top-1/2 -translate-y-1/2"
                   >
                     {showPassword ? (

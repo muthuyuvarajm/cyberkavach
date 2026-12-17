@@ -16,7 +16,9 @@ import type {
 } from '../types/cyberkavach';
 import type { RiskLevel } from '../utils/threatEngine';
 import {
+  getUiText,
   localizeRiskLevel,
+  localizeServiceMessage,
   type ExtendedUiBundle,
   type LocalizedAdvisoryText,
 } from '../data/uiBundle';
@@ -96,10 +98,10 @@ function statusLabel(
   return { text: bundle.communityReportBadge, color: 'text-orange-600 dark:text-orange-400 font-semibold' };
 }
 
-function formatSafeDate(value: string): string {
+function formatSafeDate(value: string, fallbackLabel: string): string {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
-    ? 'Recent'
+    ? fallbackLabel
     : parsed.toLocaleString(undefined, {
         month: 'short',
         day: 'numeric',
@@ -280,7 +282,9 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
         description,
         riskLevel,
         reporterAlias:
-          user?.displayName || user?.email?.split('@')[0] || 'Community Member',
+          user?.displayName ||
+          user?.email?.split('@')[0] ||
+          getUiText(bundle, 'communityMemberAlias'),
       });
 
       // Optionally sync to Firestore when signed in with a verified account
@@ -344,8 +348,8 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
     } catch (err: unknown) {
       const errMsg =
         err instanceof Error && err.message.includes('already confirmed')
-          ? err.message
-          : 'Count updated locally on this device.';
+          ? localizeServiceMessage(err.message, bundle)
+          : getUiText(bundle, 'countUpdatedLocallyMsg');
       notifyOrSet(errMsg, 'info', setActionMessage);
     }
   };
@@ -359,12 +363,15 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       await moderateCommunityScamReport(report.id, nextStatus, report.riskLevel);
       onReportUpdated(report.id, { status: nextStatus });
       notifyOrSet(
-        `Updated status for "${report.title}" to ${statusLabel(nextStatus, bundle).text}.`,
+        getUiText(bundle, 'moderationUpdatedMsg', {
+          title: report.title,
+          status: statusLabel(nextStatus, bundle).text,
+        }),
         'info',
         setActionMessage
       );
     } catch {
-      notifyOrSet('Moderation update failed.', 'error', setActionMessage);
+      notifyOrSet(getUiText(bundle, 'moderationFailedMsg'), 'error', setActionMessage);
     }
   };
 
@@ -519,14 +526,14 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap"
+                className="px-5 py-2 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-60 rounded-xl transition-colors text-center"
               >
                 {submitting ? bundle.savingLabel : bundle.saveReportBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="px-4 py-2 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap"
+                className="px-4 py-2 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center"
               >
                 {bundle.cancelBtn}
               </button>
@@ -567,7 +574,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors text-center ${
                     active
                       ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526] font-semibold'
                       : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
@@ -653,7 +660,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                       <div className="text-xs text-slate-500 dark:text-[#8fa5c2]">
                         {bundle.reportedByLabel} {item.reporterAlias} ·{' '}
                         <span className="font-mono tabular-nums">
-                          {formatSafeDate(item.createdAt)}
+                          {formatSafeDate(item.createdAt, getUiText(bundle, 'recentDateFallback'))}
                         </span>
                       </div>
                     </div>
@@ -686,9 +693,9 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                             <button
                               type="button"
                               onClick={() => void handleModerate(item, 'verified_threat')}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:text-[#071526] bg-emerald-50 dark:bg-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-300 rounded-lg whitespace-nowrap"
+                              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:text-[#071526] bg-emerald-50 dark:bg-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-300 rounded-lg text-center"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                               {bundle.verifyModerationBtn}
                             </button>
                           )}
@@ -696,9 +703,9 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
                             <button
                               type="button"
                               onClick={() => void handleModerate(item, 'dismissed')}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#c7d6e8] bg-slate-100 dark:bg-[#162236] hover:bg-slate-200 dark:hover:bg-[#1d2d47] rounded-lg whitespace-nowrap"
+                              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#c7d6e8] bg-slate-100 dark:bg-[#162236] hover:bg-slate-200 dark:hover:bg-[#1d2d47] rounded-lg text-center"
                             >
-                              <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                               {bundle.dismissLabel}
                             </button>
                           )}

@@ -29,6 +29,11 @@ interface LanguagePickerProps<T extends LanguagePickerItem> {
     noMatchLabel?: string;
     showAllBtn?: string;
     languagesCountLabel?: string;
+    dialogAriaLabel?: string;
+    searchAriaLabel?: string;
+    clearSearchAriaLabel?: string;
+    regionFilterAriaLabel?: string;
+    listboxAriaLabel?: string;
   };
 }
 
@@ -243,7 +248,7 @@ export function LanguagePicker<T extends LanguagePickerItem>({
       {open && (
         <div
           role="dialog"
-          aria-label={ariaLabel || 'Select language'}
+          aria-label={ariaLabel || labels?.dialogAriaLabel || 'Select language'}
           data-testid={testId ? `${testId}-popover` : undefined}
           className={`absolute z-50 ${placementClasses} ${alignClasses} ${popoverWidthClassName} max-w-[calc(100vw-2rem)] bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#2d405e] ring-1 ring-black/5 dark:ring-white/10 rounded-xl shadow-2xl overflow-hidden animate-fade-in`}
         >
@@ -266,13 +271,13 @@ export function LanguagePicker<T extends LanguagePickerItem>({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
                 placeholder={labels?.searchPlaceholder || `Search ${allLanguages.length} languages or regions…`}
-                aria-label={labels?.searchPlaceholder || 'Search languages by name, script, or region'}
+                aria-label={labels?.searchAriaLabel || labels?.searchPlaceholder || 'Search languages by name, script, or region'}
                 className="w-full rounded-lg border border-slate-200 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#0b1320] ps-8 pe-7 py-1.5 text-xs text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f99b8] focus:bg-white dark:focus:bg-[#0b1320] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
-                  aria-label="Clear language search"
+                  aria-label={labels?.clearSearchAriaLabel || 'Clear language search'}
                   onClick={() => setSearchQuery('')}
                   className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F294A] dark:hover:text-[#eef4fb]"
                 >
@@ -284,7 +289,7 @@ export function LanguagePicker<T extends LanguagePickerItem>({
             {/* World Region Quick Filter Tabs */}
             <div
               role="tablist"
-              aria-label="Filter languages by world region"
+              aria-label={labels?.regionFilterAriaLabel || 'Filter languages by world region'}
               className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar"
             >
               <button
@@ -326,7 +331,7 @@ export function LanguagePicker<T extends LanguagePickerItem>({
           <div
             id={listboxId}
             role="listbox"
-            aria-label="Available languages"
+            aria-label={labels?.listboxAriaLabel || 'Available languages'}
             className="max-h-72 overflow-y-auto p-1.5 space-y-2"
           >
             {showAutoOption && (

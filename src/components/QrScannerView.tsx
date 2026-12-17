@@ -4,7 +4,12 @@ import QRCode from 'qrcode';
 import { Camera, CameraOff, QrCode, ShieldCheck, Upload, WifiOff } from 'lucide-react';
 import type { AnalysisReport, SupportedLanguage } from '../types/cyberkavach';
 import { SAMPLE_QR_PAYLOADS, type UiCopy } from '../data/translations';
-import { localizeQrSampleText, type ExtendedUiBundle } from '../data/uiBundle';
+import {
+  getUiText,
+  localizeQrSampleText,
+  localizeServiceMessage,
+  type ExtendedUiBundle,
+} from '../data/uiBundle';
 import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
@@ -137,8 +142,8 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setDecodeError(
         err instanceof Error
-          ? err.message
-          : 'Unable to inspect this QR payload right now. Please try again.'
+          ? localizeServiceMessage(err.message, bundle)
+          : getUiText(bundle, 'qrInspectFailedError')
       );
     } finally {
       if (mountedRef.current && reqId === requestIdRef.current) {
@@ -155,7 +160,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     img.onload = () => {
       if (!mountedRef.current) return;
       if (!img.width || !img.height) {
-        setDecodeError('The selected image has invalid dimensions and could not be decoded.');
+        setDecodeError(getUiText(bundle, 'qrInvalidDimensionsError'));
         return;
       }
       const maxDim = 1200;
@@ -165,7 +170,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       canvas.height = Math.max(1, Math.round(img.height * scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        setDecodeError('Unable to initialize image decoder.');
+        setDecodeError(getUiText(bundle, 'qrDecoderInitError'));
         return;
       }
       try {
@@ -183,13 +188,13 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         setDecodeStatus(`${bundle.qrDecodedSafeStatus} (${sourceLabel})`);
         void inspectDecodedPayload(qrResult.data);
       } catch {
-        setDecodeError('Could not decode pixels from that image. Please try a standard PNG or JPG screenshot.');
+        setDecodeError(getUiText(bundle, 'qrPixelDecodeError'));
         setDecodeStatus(null);
       }
     };
     img.onerror = () => {
       if (!mountedRef.current) return;
-      setDecodeError('Could not load the selected image file.');
+      setDecodeError(getUiText(bundle, 'qrImageLoadError'));
     };
     img.src = dataUrl;
   };
@@ -200,11 +205,11 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     e.target.value = '';
     if (!file) return;
     if (file.type && !file.type.startsWith('image/')) {
-      setDecodeError('Please upload an image file (PNG, JPG, WebP, or screenshot of a QR code).');
+      setDecodeError(getUiText(bundle, 'qrNotImageFileError'));
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setDecodeError('Image file is too large (maximum 10 MB). Please choose a smaller screenshot.');
+      setDecodeError(getUiText(bundle, 'qrFileTooLargeError'));
       return;
     }
     const reader = new FileReader();
@@ -216,7 +221,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     };
     reader.onerror = () => {
       if (!mountedRef.current) return;
-      setDecodeError('Could not read the selected image file.');
+      setDecodeError(getUiText(bundle, 'qrFileReadError'));
     };
     reader.readAsDataURL(file);
   };
@@ -235,7 +240,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       decodeImageDataUrl(dataUrl, localized.label);
     } catch {
       if (!mountedRef.current) return;
-      setDecodeError('Could not render sample QR code.');
+      setDecodeError(getUiText(bundle, 'qrSampleRenderError'));
     }
   };
 
@@ -339,15 +344,15 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-xl transition-colors text-center"
             >
-              <Upload className="w-4 h-4" aria-hidden="true" />
-              {bundle.qrUploadBtn}
+              <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{bundle.qrUploadBtn}</span>
             </button>
             <button
               type="button"
               onClick={() => (cameraActive ? stopCamera() : void startCamera())}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center"
             >
               {cameraActive ? (
                 <>
@@ -414,7 +419,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
               {qrPreviewDataUrl && (
                 <img
                   src={qrPreviewDataUrl}
-                  alt="Scanned QR code bitmap preview"
+                  alt={getUiText(bundle, 'qrPreviewAlt')}
                   referrerPolicy="no-referrer"
                   className="w-28 h-28 object-contain bg-white border border-slate-200 dark:border-[#24344d] rounded-lg p-1.5 shrink-0"
                 />
@@ -459,10 +464,10 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
               <button
                 type="submit"
                 disabled={isAnalyzing}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] hover:bg-slate-100 dark:hover:bg-[#1d2d47] border border-slate-300 dark:border-[#2d405e] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] hover:bg-slate-100 dark:hover:bg-[#1d2d47] border border-slate-300 dark:border-[#2d405e] rounded-xl transition-colors text-center shrink-0"
               >
-                <QrCode className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
-                {bundle.qrInspectBtn}
+                <QrCode className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+                <span>{bundle.qrInspectBtn}</span>
               </button>
             </div>
           </form>
@@ -480,7 +485,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
             {!guideImgFailed ? (
               <img
                 src={qrDeskVerifyImg}
-                alt="Smartphone inspecting a QR payment card safely on a desk"
+                alt={getUiText(bundle, 'qrDeskGuideAlt')}
                 referrerPolicy="no-referrer"
                 onError={() => setGuideImgFailed(true)}
                 className="w-full h-full object-cover object-center"
@@ -520,7 +525,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
           onQuickReport={() => {
             setReportedRunId(scanRunId);
             onQuickReportScam({
-              title: `${report.scamType}: ${report.qrHeuristic?.upiDetails?.payeeVpa || 'Fraudulent QR'}`.slice(0, 115),
+              title: `${report.scamType}: ${report.qrHeuristic?.upiDetails?.payeeVpa || getUiText(bundle, 'qrDefaultTitle')}`.slice(0, 115),
               category: 'QR / UPI Fraud',
               indicator: decodedPayload.slice(0, 260),
               description: report.summary.slice(0, 550),

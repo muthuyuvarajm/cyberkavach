@@ -61,6 +61,8 @@ import {
 } from './data/translations';
 import {
   getStaticExtendedUiBundle,
+  getUiText,
+  localizeServiceMessage,
   type ExtendedUiBundle,
 } from './data/uiBundle';
 import { interpolateTemplate } from './data/en';
@@ -214,7 +216,7 @@ function CyberkavachWorkspace() {
   const [uiTranslationNotice, setUiTranslationNotice] =
     useState<UiTranslationFallbackReason>(null);
   const effectiveDisplayLanguage: SupportedLanguage =
-    uiTranslationNotice &&
+    (uiTranslationNotice || isTranslatingUi) &&
     preferences.preferredLanguage !== 'en' &&
     preferences.preferredLanguage !== 'ta'
       ? 'en'
@@ -492,7 +494,9 @@ function CyberkavachWorkspace() {
       const saved = saveLocalCommunityReport({
         ...input,
         reporterAlias:
-          user?.displayName || user?.email?.split('@')[0] || 'Community Member',
+          user?.displayName ||
+          user?.email?.split('@')[0] ||
+          getUiText(uiBundle, 'communityMemberAlias'),
       });
 
       setCommunityReports((prev) => mergeCommunityReports([saved.report, ...prev]));
@@ -610,12 +614,12 @@ function CyberkavachWorkspace() {
           if (undone) return;
           void deleteCloudScanRecord(user.uid, removedItem.id).catch(() => {
             setScanHistory((curr) => restoreRemovedItem(curr, removedItem, removedIndex));
-            showToast('Could not delete cloud record. Item restored.', 'error');
+            showToast(getUiText(uiBundle, 'cloudDeleteScanError'), 'error');
           });
         }, 400);
       }
     },
-    [scanHistory, user, showToast, uiBundle.toastUndoBtn]
+    [scanHistory, user, showToast, uiBundle]
   );
 
   const handleClearLocalHistory = useCallback(() => {
@@ -714,12 +718,12 @@ function CyberkavachWorkspace() {
             setTranslationHistory((curr) =>
               restoreRemovedItem(curr, removedItem, removedIndex)
             );
-            showToast('Could not remove cloud translation. Restored.', 'error');
+            showToast(getUiText(uiBundle, 'cloudDeleteTranslationError'), 'error');
           });
         }, 400);
       }
     },
-    [translationHistory, user, showToast, uiBundle.toastUndoBtn]
+    [translationHistory, user, showToast, uiBundle]
   );
 
   const handleClearLocalTranslations = useCallback(() => {
@@ -861,6 +865,11 @@ function CyberkavachWorkspace() {
                     noMatchLabel: uiBundle.pickerNoMatchLabel,
                     showAllBtn: uiBundle.pickerShowAllBtn,
                     languagesCountLabel: uiBundle.pickerLanguagesCountLabel,
+                    dialogAriaLabel: getUiText(uiBundle, 'pickerDialogAriaLabel'),
+                    searchAriaLabel: getUiText(uiBundle, 'pickerSearchAriaLabel'),
+                    clearSearchAriaLabel: getUiText(uiBundle, 'pickerClearSearchAriaLabel'),
+                    regionFilterAriaLabel: getUiText(uiBundle, 'pickerRegionFilterAriaLabel'),
+                    listboxAriaLabel: getUiText(uiBundle, 'pickerListboxAriaLabel'),
                   }}
                 />
               </div>
@@ -1045,7 +1054,7 @@ function CyberkavachWorkspace() {
             role="status"
             className="no-print p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0F294A] dark:text-blue-100"
           >
-            <span>{authNotice}</span>
+            <span>{localizeServiceMessage(authNotice, uiBundle)}</span>
             <button
               type="button"
               onClick={clearAuthNotice}
@@ -1072,7 +1081,7 @@ function CyberkavachWorkspace() {
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void resendVerification()}
-                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#162236] border border-amber-300 dark:border-amber-700/70 font-semibold hover:bg-amber-100/60 transition-colors whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#162236] border border-amber-300 dark:border-amber-700/70 font-semibold hover:bg-amber-100/60 transition-colors text-center"
               >
                 {uiBundle.resendEmailShortBtn}
               </button>
@@ -1080,7 +1089,7 @@ function CyberkavachWorkspace() {
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void refreshSession()}
-                className="px-2.5 py-1 rounded-lg bg-orange-600 text-white font-semibold hover:bg-orange-700 transition-colors whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg bg-orange-600 text-white font-semibold hover:bg-orange-700 transition-colors text-center"
               >
                 {uiBundle.refreshStatusShortBtn}
               </button>
@@ -1278,19 +1287,19 @@ function CyberkavachWorkspace() {
             <button
               type="button"
               onClick={() => handleNavigate('guide')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-100 dark:hover:bg-[#1d2d47] rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-100 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
-              {uiBundle.howToUseBtn}
+              <HelpCircle className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+              <span>{uiBundle.howToUseBtn}</span>
             </button>
             <button
               type="button"
               data-testid="footer-download-offline-demo-btn"
               onClick={handleDownloadOfflineDemo}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors text-center"
             >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              {uiBundle.offlineDemoBtn}
+              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{uiBundle.offlineDemoBtn}</span>
             </button>
           </div>
         </div>

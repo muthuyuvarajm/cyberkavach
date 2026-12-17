@@ -11,8 +11,8 @@
 - **Phishing URL Scanner**: Flags lookalike domains, punycode/IDN tricks, suspicious TLDs, raw IP hosts, and unencrypted credential links without ever visiting the target website.
 - **Safe QR Code & UPI Inspector**: Decodes uploaded QR images or live camera frames inside the browser via `jsQR` without opening destinations, detecting malicious links and fraudulent `upi://pay` refund/collect requests.
 - **Multilingual Safety & Translator**:
-  - **57 UI languages** across 7 world regions (including RTL layout support).
-  - **115 translation languages** to translate suspicious messages or full threat reports for family members with automatic PII preservation.
+  - **57 UI languages** across 6 regional groups (including RTL layout support).
+  - **115 translation languages** across 7 world regions to translate suspicious messages or full threat reports with automatic PII preservation.
 - **Community Watch**: Search regional scam advisories, report newly spotted fraud indicators (automatically PII-masked before saving), and confirm sightings backed by Firebase Authentication and Cloud Firestore.
 - **Built-in Accessibility & Offline Support**:
   - Light & Dark themes, Larger Text (`Text+`) toggle, High-Contrast mode, keyboard navigation, and screen-reader announcements.
@@ -86,7 +86,7 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 - `GET /api/health` — Returns `{ "status": "ok" }` for liveness checks.
 - `GET /api/offline-demo` — Serves a self-contained downloadable HTML demo (`CYBERKAVACH_Offline_Demo.html`).
 - `POST /api/analyze` — Redacts PII, runs deterministic heuristics, and requests structured multilingual AI explanations. Falls back to heuristic metadata if `GEMINI_API_KEY` is unconfigured.
-- `POST /api/translate` — Translates suspicious messages (`mode: "text"`) or structured threat reports (`mode: "report"`) across 115 supported languages while preserving `[REDACTED_*]` tokens.
+- `POST /api/translate` — Translates suspicious messages (`mode: "text"`), threat reports (`mode: "report"`), dynamic Community Watch advisories (`mode: "advisories"`), How to Use walkthroughs (`mode: "guide"`), or the full UI catalog (`mode: "ui"`, chunked into 60-key batches and cached by catalog hash) while preserving `[REDACTED_*]` tokens and `{placeholders}`.
 
 ---
 

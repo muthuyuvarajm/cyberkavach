@@ -23,7 +23,12 @@ import type {
   SupportedLanguage,
 } from '../types/cyberkavach';
 import type { UiCopy } from '../data/translations';
-import { localizeRiskLevel, type ExtendedUiBundle } from '../data/uiBundle';
+import {
+  getUiText,
+  localizeOfflineScamCategory,
+  localizeRiskLevel,
+  type ExtendedUiBundle,
+} from '../data/uiBundle';
 import { getTranslationLanguageOption } from '../utils/translationHelpers';
 import {
   buildScanHistoryTextReport,
@@ -273,10 +278,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="submit"
                   data-testid="quick-check-submit"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors text-center shrink-0"
                 >
                   {bundle.checkSafelyBtn}
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
                 </button>
               </div>
 
@@ -314,14 +319,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 type="button"
                 onClick={onToggleLocalOnly}
                 aria-pressed={localOnlyMode}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors text-center ${
                   localOnlyMode
                     ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700/70 text-orange-800 dark:text-orange-300'
                     : 'bg-white dark:bg-[#162236] border-slate-200 dark:border-[#2d405e] text-slate-600 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
                 }`}
               >
                 <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                {localOnlyMode ? bundle.localOnlyActiveBtn : bundle.localOnlyModeBtn}
+                <span>{localOnlyMode ? bundle.localOnlyActiveBtn : bundle.localOnlyModeBtn}</span>
               </button>
             </div>
           </div>
@@ -364,7 +369,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Full-Width 4-Column Operational Ledger */}
       <section
-        aria-label="Protection overview metrics"
+        aria-label={getUiText(bundle, 'overviewMetricsAriaLabel')}
         className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl shadow-[0_1px_2px_rgba(15,41,74,0.04)] divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-[#24344d] overflow-hidden"
       >
         <a
@@ -428,10 +433,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('guide')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline text-end"
           >
             {bundle.howToUseWebsiteBtn}
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowRight className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
           </button>
         </div>
 
@@ -464,7 +469,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="text-xs font-semibold text-[#0F294A] dark:text-[#38BDF8] inline-flex items-center gap-1">
                 {cta}
                 <ArrowRight
-                  className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                  className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 shrink-0"
                   aria-hidden="true"
                 />
               </span>
@@ -492,7 +497,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-100 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center shrink-0"
             >
               {bundle.cardQrCta}
-              <ArrowRight className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+              <ArrowRight className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0 rtl:rotate-180" aria-hidden="true" />
             </button>
           </div>
 
@@ -514,7 +519,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-100 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center shrink-0"
             >
               {copy.translateBtn}
-              <ArrowRight className="w-4 h-4 text-[#0F294A] dark:text-[#38BDF8] shrink-0" aria-hidden="true" />
+              <ArrowRight className="w-4 h-4 text-[#0F294A] dark:text-[#38BDF8] shrink-0 rtl:rotate-180" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -540,8 +545,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 type="button"
                 disabled={scanHistory.length === 0}
                 onClick={handleExportReport}
-                aria-label="Export scan history and risk summary as text report"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0"
+                aria-label={getUiText(bundle, 'exportReportAriaLabel')}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-colors text-center"
               >
                 {exportedRecently ? (
                   <>
@@ -586,7 +591,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
               <div
                 role="tablist"
-                aria-label="Filter scan history by channel"
+                aria-label={getUiText(bundle, 'filterHistoryAriaLabel')}
                 className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0b1320] rounded-lg self-start"
               >
                 {(
@@ -669,15 +674,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   onClick={() =>
                     onQuickCheck('url', 'http://sbi-kyc-verify-update.xyz/pan-login')
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 bg-orange-600 hover:bg-orange-700 dark:bg-orange-400 dark:hover:bg-orange-300 rounded-lg transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 bg-orange-600 hover:bg-orange-700 dark:bg-orange-400 dark:hover:bg-orange-300 rounded-lg transition-colors text-center"
                 >
                   {bundle.tryExampleBtn}
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('message')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
                 >
                   {bundle.openModulePrefix} {copy.navMessage}
                 </button>
@@ -735,7 +740,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-xs text-slate-600 dark:text-[#b2c4da]">
-                        {item.scamType}
+                        {localizeOfflineScamCategory(item.scamType, bundle, item.riskScore)}
                       </td>
                       <td className="py-3 px-4 text-end whitespace-nowrap font-mono tabular-nums text-xs">
                         <div className="inline-flex items-center justify-end gap-2.5">
@@ -763,7 +768,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteHistoryItem(item)}
-                          aria-label={`Delete scan ${item.scamType}`}
+                          aria-label={getUiText(bundle, 'deleteScanAriaLabel', {
+                            scamType: localizeOfflineScamCategory(item.scamType, bundle, item.riskScore),
+                          })}
                           className="p-1.5 text-slate-400 dark:text-[#7f94b0] hover:text-red-700 dark:hover:text-red-300 rounded transition-colors"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />

@@ -18,7 +18,7 @@ import type {
   TranslationHistoryItem,
 } from '../types/cyberkavach';
 import type { UiCopy } from '../data/translations';
-import type { ExtendedUiBundle } from '../data/uiBundle';
+import { getUiText, localizeServiceMessage, type ExtendedUiBundle } from '../data/uiBundle';
 import { redactSensitiveInfo } from '../utils/privacy';
 import {
   getTranslationLanguageOption,
@@ -47,77 +47,87 @@ interface TranslatorViewProps {
 
 const SAMPLE_MULTILINGUAL_TEXTS: Array<{
   id: string;
-  label: string;
+  labelKey:
+    | 'trnSampleHindiKyc'
+    | 'trnSampleTamilReward'
+    | 'trnSampleEnglishPower'
+    | 'trnSampleSpanishBank'
+    | 'trnSampleUrduBank'
+    | 'trnSampleJapaneseParcel'
+    | 'trnSampleKannadaKyc'
+    | 'trnSampleArabicBank'
+    | 'trnSampleSwahiliMoney'
+    | 'trnSampleKoreanParcel';
   source: TranslationLanguageCode | 'auto';
   suggestedTarget: TranslationLanguageCode;
   text: string;
 }> = [
   {
     id: 'hindi-kyc',
-    label: 'Hindi Fake KYC SMS',
+    labelKey: 'trnSampleHindiKyc',
     source: 'hi',
     suggestedTarget: 'en',
     text: 'तत्काल सूचना: प्रिय SBI ग्राहक, आपका PAN KYC अपडेट न होने के कारण आज रात 9 बजे आपका खाता बंद हो जाएगा। अभी http://sbi-kyc-verify-update.xyz पर जाएं और अपना OTP 482910 दर्ज करें।',
   },
   {
     id: 'tamil-reward',
-    label: 'Tamil Prize Scam SMS',
+    labelKey: 'trnSampleTamilReward',
     source: 'ta',
     suggestedTarget: 'en',
     text: 'வாழ்த்துகள்! உங்களுக்கு ₹25,000 கேஷ்பேக் பரிசு கிடைத்துள்ளது. உடனே பெற https://bit.ly/claim-cashback-reward-2026 இணைப்பைத் திறந்து உங்கள் UPI PIN ஐ உள்ளிடவும்.',
   },
   {
     id: 'english-electricity',
-    label: 'English Utility Threat → Hindi',
+    labelKey: 'trnSampleEnglishPower',
     source: 'en',
     suggestedTarget: 'hi',
     text: 'Final Notice: Your electricity power will be disconnected tonight at 9:30 PM because your bill was not updated. Immediately install QuickSupport app and call +91 9123456780.',
   },
   {
     id: 'spanish-bank',
-    label: 'Spanish Phishing Alert',
+    labelKey: 'trnSampleSpanishBank',
     source: 'es',
     suggestedTarget: 'en',
     text: 'Aviso urgente: Su cuenta bancaria ha sido bloqueada temporalmente. Verifique su identidad ahora en http://banco-seguro-verificar.xyz o perderá el acceso en 2 horas.',
   },
   {
     id: 'urdu-kyc',
-    label: 'Urdu Bank Alert (RTL)',
+    labelKey: 'trnSampleUrduBank',
     source: 'ur',
     suggestedTarget: 'en',
     text: 'فوری اطلاع: آپ کا بینک اکاؤنٹ آج رات بند کر دیا جائے گا۔ فوری طور پر http://bank-verify-update.xyz پر جائیں اور اپنا OTP 593021 درج کریں۔',
   },
   {
     id: 'japanese-phish',
-    label: 'Japanese Parcel Scam',
+    labelKey: 'trnSampleJapaneseParcel',
     source: 'ja',
     suggestedTarget: 'en',
     text: '【重要】お荷物の住所不明により配達できませんでした。24時間以内に http://jp-delivery-check.xyz から確認してください。',
   },
   {
     id: 'kannada-kyc',
-    label: 'Kannada Bank KYC Alert',
+    labelKey: 'trnSampleKannadaKyc',
     source: 'kn',
     suggestedTarget: 'en',
     text: 'ತುರ್ತು ಸೂಚನೆ: ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಯ KYC ಅವಧಿ ಮುಗಿದಿದೆ. ಇಂದೇ http://bank-kyc-verify-now.xyz ಲಿಂಕ್ ತೆರೆದು ನಿಮ್ಮ OTP 742819 ನಮೂದಿಸಿ.',
   },
   {
     id: 'arabic-phish',
-    label: 'Arabic Bank Alert (RTL)',
+    labelKey: 'trnSampleArabicBank',
     source: 'ar',
     suggestedTarget: 'en',
     text: 'تنبيه عاجل: سيتم إيقاف حسابك البنكي اليوم ما لم تقم بتحديث بياناتك فوراً عبر الرابط http://secure-bank-check.xyz وإدخال رمز التحقق 619402.',
   },
   {
     id: 'swahili-mobile-money',
-    label: 'Swahili Mobile Money Scam',
+    labelKey: 'trnSampleSwahiliMoney',
     source: 'sw',
     suggestedTarget: 'en',
     text: 'TAHADHARI: Akaunti yako ya pesa kwa simu itafungwa leo saa 3 usiku. Ingia sasa http://mobile-wallet-verify.xyz na weka namba yako ya siri 842109.',
   },
   {
     id: 'korean-delivery',
-    label: 'Korean Parcel Smishing',
+    labelKey: 'trnSampleKoreanParcel',
     source: 'ko',
     suggestedTarget: 'en',
     text: '[긴급] 주소 불명으로 택배가 반송 예정입니다. 24시간 내에 http://kr-parcel-confirm.xyz 에서 주소를 확인하세요.',
@@ -219,13 +229,13 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
 
   const runTranslation = async () => {
     if (localOnlyMode) {
-      setError('Turn off Local-Only Mode to translate messages using AI translation.');
+      setError(getUiText(bundle, 'trnDisableLocalOnlyError'));
       return;
     }
 
     const validation = validateTranslationText(sourceText);
     if (!validation.valid) {
-      setError(validation.error ?? 'Please enter text to translate.');
+      setError(getUiText(bundle, 'trnEmptyTextError'));
       return;
     }
 
@@ -249,8 +259,8 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
       if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setError(
         err instanceof Error
-          ? err.message
-          : 'Unable to translate this message right now. Please try again.'
+          ? localizeServiceMessage(err.message, bundle)
+          : getUiText(bundle, 'trnFailedError')
       );
     } finally {
       if (mountedRef.current && reqId === requestIdRef.current) {
@@ -294,7 +304,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             <button
               type="button"
               onClick={onDisableLocalOnly}
-              className="px-3 py-1.5 font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors text-center"
             >
               {bundle.translatorEnableOnlineBtn}
             </button>
@@ -321,9 +331,9 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                   setResult(null);
                   setCopied(false);
                 }}
-                className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#c7d6e8] bg-[#f8fafc] dark:bg-[#162236] hover:bg-slate-200/80 dark:hover:bg-[#1d2d47] border border-slate-200/90 dark:border-[#2d405e] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#c7d6e8] bg-[#f8fafc] dark:bg-[#162236] hover:bg-slate-200/80 dark:hover:bg-[#1d2d47] border border-slate-200/90 dark:border-[#2d405e] rounded-lg transition-colors text-start"
               >
-                {sample.label}
+                {getUiText(bundle, sample.labelKey)}
               </button>
             ))}
           </div>
@@ -358,6 +368,11 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                   noMatchLabel: bundle.pickerNoMatchLabel,
                   showAllBtn: bundle.pickerShowAllBtn,
                   languagesCountLabel: bundle.pickerLanguagesCountLabel,
+                  dialogAriaLabel: getUiText(bundle, 'pickerDialogAriaLabel'),
+                  searchAriaLabel: getUiText(bundle, 'pickerSearchAriaLabel'),
+                  clearSearchAriaLabel: getUiText(bundle, 'pickerClearSearchAriaLabel'),
+                  regionFilterAriaLabel: getUiText(bundle, 'pickerRegionFilterAriaLabel'),
+                  listboxAriaLabel: getUiText(bundle, 'pickerListboxAriaLabel'),
                 }}
               />
             </div>
@@ -366,8 +381,8 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               type="button"
               onClick={handleSwapLanguages}
               disabled={sourceLanguage === 'auto'}
-              aria-label="Swap source and target languages"
-              title="Swap languages"
+              aria-label={getUiText(bundle, 'trnSwapAriaLabel')}
+              title={getUiText(bundle, 'trnSwapTitle')}
               className="h-[44px] px-3 inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#162236] text-slate-600 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ArrowLeftRight className="w-4 h-4" aria-hidden="true" />
@@ -399,6 +414,11 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                   noMatchLabel: bundle.pickerNoMatchLabel,
                   showAllBtn: bundle.pickerShowAllBtn,
                   languagesCountLabel: bundle.pickerLanguagesCountLabel,
+                  dialogAriaLabel: getUiText(bundle, 'pickerDialogAriaLabel'),
+                  searchAriaLabel: getUiText(bundle, 'pickerSearchAriaLabel'),
+                  clearSearchAriaLabel: getUiText(bundle, 'pickerClearSearchAriaLabel'),
+                  regionFilterAriaLabel: getUiText(bundle, 'pickerRegionFilterAriaLabel'),
+                  listboxAriaLabel: getUiText(bundle, 'pickerListboxAriaLabel'),
                 }}
               />
             </div>
@@ -490,10 +510,10 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             <button
               type="submit"
               disabled={isTranslating || localOnlyMode}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-55 rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-55 rounded-xl transition-colors text-center"
             >
-              <Languages className="w-4 h-4" aria-hidden="true" />
-              {isTranslating ? copy.translatingLabel : copy.translateBtn}
+              <Languages className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{isTranslating ? copy.translatingLabel : copy.translateBtn}</span>
             </button>
             {sourceText.length > 0 && (
               <button
@@ -506,10 +526,10 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                   setError(null);
                   setCopied(false);
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center"
               >
-                <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                {bundle.clearBtn}
+                <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{bundle.clearBtn}</span>
               </button>
             )}
             <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#7f99b8] ms-auto">
@@ -531,7 +551,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
 
       {!isTranslating && result && (
         <section
-          aria-label="Translated text output"
+          aria-label={getUiText(bundle, 'trnOutputAriaLabel')}
           data-testid="translation-result-panel"
           className="bg-white dark:bg-[#111b2b] border border-slate-200/90 dark:border-[#24344d] rounded-2xl overflow-hidden animate-fade-in shadow-[0_1px_2px_rgba(15,41,74,0.04)]"
         >
@@ -550,28 +570,28 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               <button
                 type="button"
                 onClick={() => void handleCopyTranslation()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                    {bundle.translatorCopiedBtn}
+                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span>{bundle.translatorCopiedBtn}</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    {bundle.translatorCopyBtn}
+                    <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{bundle.translatorCopyBtn}</span>
                   </>
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => onSendToMessageScanner(result.translatedText)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors text-center"
               >
-                <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-                {bundle.translatorScanBtn}
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{bundle.translatorScanBtn}</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -674,15 +694,17 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSendToMessageScanner(item.translatedSnippet)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
                     >
-                      <ShieldAlert className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+                      <ShieldAlert className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
                       {bundle.translatorScanShortBtn}
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteTranslationItem(item)}
-                      aria-label={`Delete translation to ${targetMeta.label}`}
+                      aria-label={getUiText(bundle, 'deleteTranslationAriaLabel', {
+                        language: targetMeta.label,
+                      })}
                       className="p-1.5 text-slate-400 dark:text-[#7f99b8] hover:text-red-700 dark:hover:text-red-300 rounded transition-colors"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
