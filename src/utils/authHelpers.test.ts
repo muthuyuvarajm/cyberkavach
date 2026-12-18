@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOOTSTRAPPED_ADMIN_EMAIL,
   formatFirebaseAuthError,
   getAuthProviderLabel,
   getAuthSessionSummary,
@@ -117,26 +116,39 @@ test('getAuthSessionSummary accurately classifies guest, anonymous, verified ema
   const admin = getAuthSessionSummary(
     {
       uid: 'a1',
-      displayName: 'Yuvaraj',
-      email: BOOTSTRAPPED_ADMIN_EMAIL,
+      displayName: 'Moderator',
+      email: 'moderator@cyberkavach.in',
       emailVerified: true,
       providerData: [{ providerId: 'google.com' }],
     },
-    false
+    false,
+    true
   );
   assert.equal(admin.isAdmin, true);
   assert.match(admin.roleLabel, /Admin/i);
 
-  const unverifiedAdminEmail = getAuthSessionSummary(
+  const unverifiedAdmin = getAuthSessionSummary(
     {
       uid: 'a2',
       displayName: 'Spoofed',
-      email: BOOTSTRAPPED_ADMIN_EMAIL,
+      email: 'spoof@example.com',
       emailVerified: false,
       providerData: [{ providerId: 'password' }],
     },
-    false
+    false,
+    true
   );
-  assert.equal(unverifiedAdminEmail.isAdmin, false);
-  assert.equal(unverifiedAdminEmail.isVerified, false);
+  assert.equal(unverifiedAdmin.isAdmin, false);
+  assert.equal(unverifiedAdmin.isVerified, false);
+
+  const anonAdmin = getAuthSessionSummary(
+    {
+      uid: 'a3',
+      isAnonymous: true,
+      emailVerified: true,
+    },
+    false,
+    true
+  );
+  assert.equal(anonAdmin.isAdmin, false);
 });

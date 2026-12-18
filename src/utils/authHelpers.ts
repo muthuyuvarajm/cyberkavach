@@ -27,8 +27,6 @@ export interface AuthSessionSummary {
   syncLabel: string;
 }
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'yuvimyuvarajyuva@gmail.com';
-
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function validateEmailAddress(email: string): string | null {
@@ -177,7 +175,8 @@ export function getUserInitials(
 
 export function getAuthSessionSummary(
   user: AuthUserLike | null,
-  localOnlyMode: boolean
+  localOnlyMode: boolean,
+  isAdminRole = false
 ): AuthSessionSummary {
   if (!user) {
     return {
@@ -214,7 +213,7 @@ export function getAuthSessionSummary(
 
   const isVerified = Boolean(user.emailVerified);
   const email = (user.email ?? '').trim();
-  const isAdmin = isVerified && email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+  const isAdmin = isVerified && !isAnonymous && Boolean(isAdminRole);
   const displayName = (user.displayName ?? '').trim() || email.split('@')[0] || 'Member';
   const initials = getUserInitials(user.displayName, email, false);
 

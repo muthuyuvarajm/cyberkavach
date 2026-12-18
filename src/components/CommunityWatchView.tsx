@@ -27,7 +27,6 @@ import {
   confirmCommunityScamSighting,
   fetchTranslatedAdvisories,
   incrementLocalCommunityReportCount,
-  isAdminUser,
   moderateCommunityScamReport,
   saveLocalCommunityReport,
   submitCommunityScamReport,
@@ -44,6 +43,7 @@ export interface CommunityReportPrefill {
 
 interface CommunityWatchViewProps {
   user: User | null;
+  isAdmin?: boolean;
   language: SupportedLanguage;
   localOnlyMode: boolean;
   bundle: ExtendedUiBundle;
@@ -112,6 +112,7 @@ function formatSafeDate(value: string, fallbackLabel: string): string {
 
 export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
   user,
+  isAdmin = false,
   language,
   localOnlyMode,
   bundle,
@@ -143,7 +144,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
     Record<string, LocalizedAdvisoryText>
   >({});
 
-  const adminMode = isAdminUser(user);
+  const adminMode = Boolean(isAdmin && user && user.emailVerified && !user.isAnonymous);
 
   React.useEffect(() => {
     if (prefill) {
@@ -281,10 +282,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
         indicator,
         description,
         riskLevel,
-        reporterAlias:
-          user?.displayName ||
-          user?.email?.split('@')[0] ||
-          getUiText(bundle, 'communityMemberAlias'),
+        reporterAlias: getUiText(bundle, 'communityMemberAlias'),
       });
 
       // Optionally sync to Firestore when signed in with a verified account

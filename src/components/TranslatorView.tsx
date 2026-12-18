@@ -641,13 +641,16 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               {bundle.translatorHistorySub}
             </p>
           </div>
-          {translationHistory.some((item) => item.source === 'local') && (
+          {translationHistory.length > 0 && (
             <button
               type="button"
               onClick={onClearLocalTranslations}
+              data-testid="clear-translation-history-btn"
               className="text-xs font-medium text-slate-600 dark:text-[#96abc6] hover:text-red-700 dark:hover:text-red-300 transition-colors whitespace-nowrap shrink-0"
             >
-              {bundle.clearLocalHistoryBtn}
+              {translationHistory.some((item) => item.source === 'cloud')
+                ? bundle.clearAllHistoryBtn
+                : bundle.clearLocalHistoryBtn}
             </button>
           )}
         </div>

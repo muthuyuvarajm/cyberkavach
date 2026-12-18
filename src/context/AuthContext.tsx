@@ -12,11 +12,13 @@ import {
   signUpWithEmail,
 } from '../lib/firebase';
 import { formatFirebaseAuthError, type SignInMethodId } from '../utils/authHelpers';
+import { checkAdminRole } from '../services/cyberkavachService';
 
 export type SignInDialogMode = 'signin' | 'signup' | 'reset';
 
 interface AuthContextValue {
   user: User | null;
+  isAdmin: boolean;
   sessionRevision: number;
   authReady: boolean;
   isAuthenticating: boolean;
@@ -45,6 +47,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [sessionRevision, setSessionRevision] = useState(0);
   const [authReady, setAuthReady] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
@@ -55,11 +58,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [signInDialogMode, setSignInDialogMode] = useState<SignInDialogMode>('signin');
 
   useEffect(() => {
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
+      if (!nextUser || nextUser.isAnonymous || !nextUser.emailVerified) {
+        setIsAdmin(false);
+        return;
+      }
+      void checkAdminRole(nextUser)
+        .then((adminFlag) => {
+          if (active) setIsAdmin(adminFlag);
+        })
+        .catch(() => {
+          if (active) setIsAdmin(false);
+        });
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
@@ -219,6 +237,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Keep the genuine Firebase User instance intact and bump revision to re-render
         setUser(refreshed);
         setSessionRevision((prev) => prev + 1);
+        const adminFlag = await checkAdminRole(refreshed).catch(() => false);
+        setIsAdmin(adminFlag);
         if (refreshed.emailVerified) {
           setAuthNotice('Email verified. Private Cloud Sync and Community Watch reporting are now enabled.');
           return true;
@@ -252,6 +272,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         user,
+        isAdmin,
         sessionRevision,
         authReady,
         isAuthenticating,

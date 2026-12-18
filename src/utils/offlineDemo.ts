@@ -442,31 +442,57 @@ export function buildPortableOfflineDemoHtml(): string {
         return !suffix.includes('.') && (UPI_HANDLES.has(suffix) || suffix.startsWith('ok'));
       }
 
+      function normalizeLocalDigits(input) {
+        const bases = [0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0x0660, 0x06f0];
+        let out = '';
+        for (let i = 0; i < input.length; i++) {
+          const code = input.charCodeAt(i);
+          let mapped = input[i];
+          for (let b = 0; b < bases.length; b++) {
+            if (code >= bases[b] && code <= bases[b] + 9) {
+              mapped = String(code - bases[b]);
+              break;
+            }
+          }
+          out += mapped;
+        }
+        return out;
+      }
+
       function redactPii(text) {
-        let out = text;
+        let out = normalizeLocalDigits(text);
         let count = 0;
         const types = new Set();
         const apply = (re, repl, label) => {
           out = out.replace(re, (m) => {
+            if (m.indexOf('[REDACTED_') !== -1) return m;
             count++;
             types.add(label);
             return typeof repl === 'function' ? repl(m) : repl;
           });
         };
-        apply(/\\b(?:\\d[ -]*?){13,16}\\b/g, '[REDACTED_CARD]', 'Payment Card');
+        apply(/\\b(otp|code|pin|mpin|tpin|passcode|verification(?:\\s+code)?)\\s*(?:is|:|-)?\\s*(\\d{4,8})\\b/gi, (m) => m.replace(/\\d{4,8}$/, '[REDACTED_OTP]'), 'OTP/PIN');
+        apply(/\\b(?:\\d[ -]*?){13,19}\\b/g, '[REDACTED_CARD]', 'Payment Card');
+        apply(/\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b/g, '[REDACTED_EMAIL]', 'Email');
+        apply(/\\+\\d{1,3}[\\s-]?(?:\\d[\\s-]?){9,11}\\d/g, '[REDACTED_PHONE]', 'Phone');
         apply(/\\b\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}\\b/g, '[REDACTED_ID]', '12-Digit ID');
         apply(/\\b[A-Z]{5}\\d{4}[A-Z]\\b/g, '[REDACTED_PAN]', 'PAN');
-        apply(/\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b/g, '[REDACTED_EMAIL]', 'Email');
-        apply(/\\b(otp|code|pin|verification(?:\\s+code)?)\\s*(?:is|:|-)?\\s*(\\d{4,8})\\b/gi, (m) => m.replace(/\\d{4,8}$/, '[REDACTED_OTP]'), 'OTP/PIN');
-        apply(/(?:\\+?\\d{1,3}[\\s-]?)?(?:\\(?\\d{3,5}\\)?[\\s-]?)?\\d{5}[\\s-]?\\d{5}\\b/g, '[REDACTED_PHONE]', 'Phone');
+        apply(/(\\bpa=)([^&\\s#]+)/gi, (m) => 'pa=[REDACTED_UPI]', 'UPI ID');
+        apply(/([a-zA-Z0-9._-]{2,64})@(okaxis|okhdfcbank|okicici|oksbi|ybl|ibl|axl|paytm|upi|apl|fbl|sbi|hdfcbank|icici|barodampay|kotak)\\b/gi, '[REDACTED_UPI]', 'UPI ID');
+        apply(/(?:\\b[6-9]\\d{9}\\b|\\(\\d{3}\\)[\\s-]?\\d{3}[\\s-]?\\d{4})/g, '[REDACTED_PHONE]', 'Phone');
         return { text: out, count, types: Array.from(types) };
       }
 
       function inspectUrl(raw, signals) {
         let score = 0;
+        const compact = raw.replace(/[\\u0000-\\u001F\\s]+/g, '').toLowerCase();
+        if (/^(javascript|data|vbscript|file|intent|blob|ftp|about):/.test(compact)) {
+          signals.push(['Dangerous non-web URL scheme', 'Non-HTTPS scheme such as javascript:, data:, or intent: can trigger unsafe actions.', 'high', 92]);
+          return 92;
+        }
         const candidate = /^[a-z]+:\\/\\//i.test(raw) ? raw : 'https://' + raw;
         let parsed;
-        try { parsed = new URL(candidate); } catch { return 0; }
+        try { parsed = new URL(candidate); } catch { return 45; }
         const host = parsed.hostname.toLowerCase();
         const parts = host.split('.');
         const tld = parts.length > 1 ? parts[parts.length - 1] : '';
@@ -478,9 +504,9 @@ export function buildPortableOfflineDemoHtml(): string {
           score += 40;
           signals.push(['Direct IP address host', 'Links directly to an IP address rather than a registered domain.', 'high', 40]);
         }
-        if (host.includes('xn--')) {
-          score += 40;
-          signals.push(['Punycode lookalike domain', 'Uses xn-- encoding often abused to imitate trusted brands.', 'high', 40]);
+        if (host.includes('xn--') || /[^\\x00-\\x7F]/.test(raw.split('/')[2] || raw)) {
+          score += 42;
+          signals.push(['Unicode / Punycode lookalike domain', 'Uses non-ASCII or xn-- encoding often abused to imitate trusted brands.', 'high', 42]);
         }
         if (parsed.username || raw.includes('@')) {
           score += 35;
@@ -519,14 +545,13 @@ export function buildPortableOfflineDemoHtml(): string {
               : 'message';
 
         if (detectedMode === 'qr' && (/^upi:\\/\\/pay/i.test(text) || isVpa)) {
-          score += 15;
+          score += 10;
           const query = text.includes('?') ? (text.split('?')[1] || '') : '';
           const params = new URLSearchParams(query);
           const pa = isVpa ? text.trim() : (params.get('pa') || 'Unknown VPA');
           const pn = params.get('pn') || 'Unspecified Payee';
           const am = params.get('am');
           const tn = params.get('tn') || '';
-          const mc = params.get('mc');
           const combined = (pa + ' ' + pn + ' ' + tn).toLowerCase();
           if (/(refund|cashback|prize|reward|lottery|claim|receive|kyc)/i.test(combined)) {
             score += 65;
@@ -537,9 +562,9 @@ export function buildPortableOfflineDemoHtml(): string {
             score += w;
             signals.push(['Pre-filled debit amount (INR ' + am + ')', 'Requests an outgoing payment of INR ' + am + ' to ' + pn + ' (' + pa + ').', w >= 22 ? 'high' : 'med', w]);
           }
-          if (/(support|helpdesk|refund|kyc|sbi|hdfc|paytmcare)/i.test(pa) && !mc) {
+          if (/(support|helpdesk|refund|kyc|sbi|hdfc|paytmcare)/i.test(pa)) {
             score += 30;
-            signals.push(['Suspicious impersonation VPA handle', 'Payee VPA "' + pa + '" uses institutional or refund keywords without a verified merchant code.', 'high', 30]);
+            signals.push(['Suspicious impersonation VPA handle', 'Payee VPA "' + pa + '" uses institutional or refund keywords commonly abused by scammers.', 'high', 30]);
           }
         } else if (detectedMode === 'url') {
           score += inspectUrl(text, signals);
@@ -563,7 +588,7 @@ export function buildPortableOfflineDemoHtml(): string {
         }
 
         const finalScore = Math.min(100, Math.max(0, score));
-        const level = finalScore >= 65 ? 'Dangerous' : finalScore >= 30 ? 'Suspicious' : 'Safe';
+        const level = finalScore >= 65 ? 'Dangerous' : finalScore >= 30 ? 'Suspicious' : 'No Threat Detected';
         return { detectedMode, score: finalScore, level, signals };
       }
 

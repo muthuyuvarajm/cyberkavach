@@ -184,6 +184,12 @@
         "confirmCount": {
           "type": "integer"
         },
+        "indicatorHash": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -194,6 +200,22 @@
         }
       },
       "required": ["title", "category", "indicator", "description", "riskLevel", "status", "visibility", "reporterId", "reporterAlias", "confirmCount", "createdAt", "updatedAt"]
+    },
+    "AdminRegistryEntry": {
+      "title": "AdminRegistryEntry",
+      "description": "Out-of-band administrator registry document keyed by verified Firebase UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role"]
     },
     "ReportConfirmation": {
       "title": "ReportConfirmation",
@@ -235,11 +257,15 @@
     },
     "/scamReports/{reportId}": {
       "schema": { "$ref": "#/entities/CommunityScamReport" },
-      "description": "Publicly readable, sanitized community scam advisories with admin verification."
+      "description": "Verified public advisories, reporter-scoped pending reports, and admin-moderated scam records."
     },
     "/scamReports/{reportId}/confirmations/{confirmationId}": {
       "schema": { "$ref": "#/entities/ReportConfirmation" },
       "description": "Atomic sighting confirmation documents keyed by user UID."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRegistryEntry" },
+      "description": "Read-only RBAC admin allowlist keyed by verified Firebase UID."
     }
   }
 }

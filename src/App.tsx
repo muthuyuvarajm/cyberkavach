@@ -22,6 +22,8 @@ import { testFirestoreConnection } from './lib/firebase';
 import {
   clearLocalScanHistory,
   clearLocalTranslationHistory,
+  deleteAllCloudScanRecords,
+  deleteAllCloudTranslationRecords,
   deleteCloudScanRecord,
   deleteCloudTranslationRecord,
   fetchCloudScanHistory,
@@ -172,6 +174,7 @@ function makeUiId(prefix: string): string {
 function CyberkavachWorkspace() {
   const {
     user,
+    isAdmin,
     sessionRevision,
     authReady,
     isAuthenticating,
@@ -376,7 +379,7 @@ function CyberkavachWorkspace() {
     safeStorageSet(HIGH_CONTRAST_STORAGE_KEY, highContrastMode ? 'true' : 'false');
   }, [highContrastMode]);
 
-  // Initial Firestore connectivity & public Recent Reports load (merged with localStorage reports)
+  // Initial & auth-scoped Firestore public + own Community Watch report load
   useEffect(() => {
     let active = true;
     const loadReports = async () => {
@@ -386,7 +389,7 @@ function CyberkavachWorkspace() {
         if (!online || !active) {
           return;
         }
-        const live = await fetchCommunityScamReports();
+        const live = await fetchCommunityScamReports(user, isAdmin);
         if (!active) return;
         const local = loadLocalCommunityReports();
         setCommunityReports(
@@ -402,7 +405,7 @@ function CyberkavachWorkspace() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user, isAdmin]);
 
   // Hydrate cloud preferences & private scan/translation histories for verified accounts
   useEffect(() => {
@@ -493,10 +496,7 @@ function CyberkavachWorkspace() {
     }) => {
       const saved = saveLocalCommunityReport({
         ...input,
-        reporterAlias:
-          user?.displayName ||
-          user?.email?.split('@')[0] ||
-          getUiText(uiBundle, 'communityMemberAlias'),
+        reporterAlias: getUiText(uiBundle, 'communityMemberAlias'),
       });
 
       setCommunityReports((prev) => mergeCommunityReports([saved.report, ...prev]));
@@ -623,10 +623,17 @@ function CyberkavachWorkspace() {
   );
 
   const handleClearLocalHistory = useCallback(() => {
+    const previous = scanHistory;
     clearLocalScanHistory();
-    setScanHistory((prev) => prev.filter((item) => item.source !== 'local'));
+    setScanHistory([]);
+    if (user && user.emailVerified && previous.some((item) => item.source === 'cloud')) {
+      void deleteAllCloudScanRecords(user.uid).catch(() => {
+        setScanHistory(previous);
+        showToast(getUiText(uiBundle, 'cloudDeleteScanError'), 'error');
+      });
+    }
     showToast(uiBundle.toastClearedHistory, 'info');
-  }, [showToast, uiBundle.toastClearedHistory]);
+  }, [scanHistory, user, showToast, uiBundle]);
 
   const handleTranslationCompleted = useCallback(
     (rawSourceText: string, result: TextTranslationResult) => {
@@ -727,10 +734,17 @@ function CyberkavachWorkspace() {
   );
 
   const handleClearLocalTranslations = useCallback(() => {
+    const previous = translationHistory;
     clearLocalTranslationHistory();
-    setTranslationHistory((prev) => prev.filter((item) => item.source !== 'local'));
+    setTranslationHistory([]);
+    if (user && user.emailVerified && previous.some((item) => item.source === 'cloud')) {
+      void deleteAllCloudTranslationRecords(user.uid).catch(() => {
+        setTranslationHistory(previous);
+        showToast(getUiText(uiBundle, 'cloudDeleteTranslationError'), 'error');
+      });
+    }
     showToast(uiBundle.toastClearedHistory, 'info');
-  }, [showToast, uiBundle.toastClearedHistory]);
+  }, [translationHistory, user, showToast, uiBundle]);
 
   const handleDownloadOfflineDemo = useCallback(() => {
     try {
@@ -963,6 +977,7 @@ function CyberkavachWorkspace() {
 
               <AccountMenu
                 user={user}
+                isAdmin={isAdmin}
                 authReady={authReady}
                 isAuthenticating={isAuthenticating}
                 localOnlyMode={preferences.localOnlyMode}
@@ -1202,6 +1217,7 @@ function CyberkavachWorkspace() {
         {activeModule === 'community' && (
           <CommunityWatchView
             user={user}
+            isAdmin={isAdmin}
             language={preferences.preferredLanguage}
             localOnlyMode={preferences.localOnlyMode}
             bundle={uiBundle}

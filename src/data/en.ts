@@ -486,6 +486,19 @@ export interface ExtendedUiBundle {
   sigDetailQrWifi: string;
   sigTitleQrPlainText: string;
   sigDetailQrPlainText: string;
+  sigTitleDangerousScheme: string;
+  sigDetailDangerousScheme: string;
+  sigTitleZeroWidthObfuscation: string;
+  sigDetailZeroWidthObfuscation: string;
+  sigTitleOpenRedirect: string;
+  sigDetailOpenRedirect: string;
+  sigTitleUpiInvalidVpa: string;
+  sigDetailUpiInvalidVpa: string;
+  sigTitleUpiInvalidAmount: string;
+  sigDetailUpiInvalidAmount: string;
+  sigTitleUpiUnusualCurrency: string;
+  sigDetailUpiUnusualCurrency: string;
+  clearAllHistoryBtn: string;
   authSignupVerifyNotice: string;
   authResetSentNotice: string;
   authGuestSignedInNotice: string;
@@ -692,7 +705,7 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
   reportThisScamBtn: 'Report this scam',
   reportedSavedLabel: 'Saved to Recent Reports',
   disclaimerText: "CyberKavach gives guidance, not a guarantee. When in doubt, don't click.",
-  gaugeSafe: 'Safe',
+  gaugeSafe: 'Low Observed Risk',
   gaugeSuspicious: 'Suspicious',
   gaugeDangerous: 'Dangerous',
   copySummaryBtn: 'Copy Safe Summary',
@@ -764,7 +777,7 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
   translatorHistoryEmpty:
     'No translations recorded yet. Translate a message above to save a redacted summary here.',
   translatorScanShortBtn: 'Scan',
-  gaugeBandSafe: 'Safe 0–29',
+  gaugeBandSafe: 'No Threat Detected 0–29',
   gaugeBandSuspicious: 'Suspicious 30–64',
   gaugeBandDangerous: 'Dangerous 65+',
   translatedToPrefix: 'Translated to',
@@ -836,7 +849,7 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
   sampleQrPhishCaption: 'Sticker pasted over a public notice board claiming KYC renewal',
   sampleQrSafeTitle: 'Verified Merchant Counter QR',
   sampleQrSafeCaption: 'Standard registered cafe payment QR with Merchant Code',
-  riskLevelSafe: 'Safe',
+  riskLevelSafe: 'No Threat Detected',
   riskLevelLow: 'Low',
   riskLevelMedium: 'Medium',
   riskLevelHigh: 'High',
@@ -1051,9 +1064,9 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
   sigTitleUpiImpersonationVpa: 'Suspicious Impersonation UPI Address',
   sigDetailUpiImpersonationVpa:
     'The UPI address uses official-sounding words without a verified merchant category code.',
-  sigTitleUpiMerchantCode: 'Registered Merchant Code Present',
+  sigTitleUpiMerchantCode: 'Unverified Merchant Code Metadata Present',
   sigDetailUpiMerchantCode:
-    'Includes a merchant category code. Always verify the shop name inside your UPI app before paying.',
+    'Includes self-declared merchant category metadata. This field can be spoofed in raw QR strings—always confirm the verified shop name inside your UPI app.',
   sigTitleQrTelSms: 'Triggers Automated Call or SMS',
   sigDetailQrTelSms:
     'This QR code tries to launch your dialer or pre-fill an SMS. Do not send verification messages from unknown QR codes.',
@@ -1063,6 +1076,25 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
   sigTitleQrPlainText: 'Plain Text Content',
   sigDetailQrPlainText:
     'This QR code contains plain text without a payment command or active web link.',
+  sigTitleDangerousScheme: 'Dangerous Non-Web URL Scheme',
+  sigDetailDangerousScheme:
+    'This address uses a non-web scheme such as javascript:, data:, file:, or intent: instead of HTTPS. It can run scripts or trigger unintended device actions.',
+  sigTitleZeroWidthObfuscation: 'Invisible Zero-Width Characters in Link',
+  sigDetailZeroWidthObfuscation:
+    'Hidden Unicode zero-width characters were detected inside the address to disguise lookalike text or evade inspection.',
+  sigTitleOpenRedirect: 'Nested Redirect Parameter Detected',
+  sigDetailOpenRedirect:
+    'The query string contains an external redirect parameter often abused to bounce victims onto phishing sites.',
+  sigTitleUpiInvalidVpa: 'Missing or Malformed UPI Payee Address',
+  sigDetailUpiInvalidVpa:
+    'The payment payload does not include a valid payee VPA address. Do not approve payments with malformed recipient details.',
+  sigTitleUpiInvalidAmount: 'Malformed Payment Amount Field',
+  sigDetailUpiInvalidAmount:
+    'The preset payment amount is invalid or malformed. Do not scan or approve manipulated UPI strings.',
+  sigTitleUpiUnusualCurrency: 'Non-Standard UPI Currency',
+  sigDetailUpiUnusualCurrency:
+    'Expected INR currency for UPI payments, but another currency code was specified.',
+  clearAllHistoryBtn: 'Clear all history',
   authSignupVerifyNotice:
     'Account created. Check your inbox to verify your email address and unlock Cloud Sync and Community Watch reporting.',
   authResetSentNotice:

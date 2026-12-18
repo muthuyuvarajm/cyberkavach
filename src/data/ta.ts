@@ -183,7 +183,7 @@ export const TA_UI_CATALOG: ExtendedUiBundle = {
   reportThisScamBtn: 'இந்த மோசடியைப் புகாரளிக்கவும்',
   reportedSavedLabel: 'சமீபத்திய புகார்களில் சேமிக்கப்பட்டது',
   disclaimerText: 'CyberKavach வழிகாட்டுதலை மட்டுமே வழங்குகிறது, உத்தரவாதம் அல்ல. சந்தேகம் இருந்தால் கிளிக் செய்யாதீர்கள்.',
-  gaugeSafe: 'பாதுகாப்பானது (Safe)',
+  gaugeSafe: 'குறைந்த ஆபத்து (Low Risk)',
   gaugeSuspicious: 'சந்தேகத்திற்குரியது (Suspicious)',
   gaugeDangerous: 'ஆபத்தானது (Dangerous)',
   copySummaryBtn: 'சுருக்கத்தை நகலெடு',
@@ -255,7 +255,7 @@ export const TA_UI_CATALOG: ExtendedUiBundle = {
   translatorHistoryEmpty:
     'மொழிபெயர்ப்பு பதிவுகள் இன்னும் இல்லை. மேலே உள்ள படிவத்தில் செய்தியை மொழிபெயர்க்கவும்.',
   translatorScanShortBtn: 'சோதி',
-  gaugeBandSafe: 'பாதுகாப்பு 0–29',
+  gaugeBandSafe: 'அச்சுறுத்தல் இல்லை 0–29',
   gaugeBandSuspicious: 'சந்தேகம் 30–64',
   gaugeBandDangerous: 'ஆபத்து 65+',
   translatedToPrefix: 'மொழிபெயர்க்கப்பட்டது:',
@@ -326,7 +326,7 @@ export const TA_UI_CATALOG: ExtendedUiBundle = {
   sampleQrPhishCaption: 'KYC புதுப்பிப்பு என ஒட்டப்பட்ட போலி ஸ்டிக்கர்',
   sampleQrSafeTitle: 'சரிபார்க்கப்பட்ட கடை QR',
   sampleQrSafeCaption: 'வணிகர் குறியீட்டுடன் கூடிய பாதுகாப்பான கடை QR',
-  riskLevelSafe: 'பாதுகாப்பு',
+  riskLevelSafe: 'அச்சுறுத்தல் கண்டறியப்படவில்லை',
   riskLevelLow: 'குறைந்த',
   riskLevelMedium: 'நடுத்தர',
   riskLevelHigh: 'உயர்',
@@ -539,9 +539,9 @@ export const TA_UI_CATALOG: ExtendedUiBundle = {
   sigTitleUpiImpersonationVpa: 'சந்தேகமான போலி UPI முகவரி',
   sigDetailUpiImpersonationVpa:
     'சரிபார்க்கப்பட்ட வணிகக் குறியீடு இல்லாமல் வங்கி அல்லது உதவிச் சொற்களைக் கொண்ட UPI முகவரி.',
-  sigTitleUpiMerchantCode: 'பதிவுசெய்யப்பட்ட வணிகக் குறியீடு உள்ளது',
+  sigTitleUpiMerchantCode: 'சரிபார்க்கப்படாத வணிகர் குறியீடு தகவல்',
   sigDetailUpiMerchantCode:
-    'வணிக வகைக் குறியீடு உள்ளது. பணம் செலுத்தும் முன் உங்கள் UPI செயலியில் உள்ள கடையின் பெயரை உறுதிசெய்யவும்.',
+    'இதில் வணிக வகைக் குறியீடு உள்ளது; ஆனால் இது சுயமாகச் சேர்க்கக்கூடிய தகவல் மட்டுமே. எப்போதும் உங்கள் UPI செயலியில் உள்ள கடைப் பெயரை உறுதிசெய்யவும்.',
   sigTitleQrTelSms: 'தானியங்கி அழைப்பு அல்லது SMS தூண்டுகிறது',
   sigDetailQrTelSms:
     'இந்த QR குறியீடு அழைப்பு அல்லது SMS-ஐத் தொடங்க முயல்கிறது. அறியாத QR குறியீடுகளில் இருந்து சரிபார்ப்புச் செய்திகளை அனுப்பாதீர்கள்.',
@@ -551,6 +551,25 @@ export const TA_UI_CATALOG: ExtendedUiBundle = {
   sigTitleQrPlainText: 'சாதாரண உரை உள்ளடக்கம்',
   sigDetailQrPlainText:
     'இந்த QR குறியீட்டில் கட்டணக் கட்டளையோ இணையதள லிங்க்கோ இல்லாமல் சாதாரண உரை மட்டுமே உள்ளது.',
+  sigTitleDangerousScheme: 'ஆபத்தான இணையமற்ற முகவரி வடிவம்',
+  sigDetailDangerousScheme:
+    'இந்த முகவரி HTTPS-க்குப் பதிலாக javascript:, data:, file: அல்லது intent: போன்ற ஆபத்தான வடிவத்தைப் பயன்படுத்துகிறது.',
+  sigTitleZeroWidthObfuscation: 'மறைக்கப்பட்ட Zero-Width எழுத்துகள்',
+  sigDetailZeroWidthObfuscation:
+    'பரிசோதனையைத் தவிர்க்க அல்லது போலிப் பெயரை மறைக்க முகவரியில் கண்ணுக்குத் தெரியாத Unicode எழுத்துகள் உள்ளன.',
+  sigTitleOpenRedirect: 'வெளிப்புற திசைதிருப்பல் இணைப்பு கண்டறியப்பட்டது',
+  sigDetailOpenRedirect:
+    'இந்த இணைப்பில் உங்களை வேறொரு போலித் தளத்திற்கு மாற்றும் redirect அளவுரு உள்ளது.',
+  sigTitleUpiInvalidVpa: 'தவறான அல்லது இல்லாத UPI பெறுநர் முகவரி',
+  sigDetailUpiInvalidVpa:
+    'இந்தக் கட்டணத் தகவலில் சரியான UPI முகவரி இல்லை. தவறான பெறுநர் விவரங்களை ஏற்காதீர்கள்.',
+  sigTitleUpiInvalidAmount: 'தவறான கட்டணத் தொகை வடிவம்',
+  sigDetailUpiInvalidAmount:
+    'QR-இல் உள்ள கட்டணத் தொகை சரியான வடிவத்தில் இல்லை. மாற்றியமைக்கப்பட்ட UPI இணைப்புகளை ஏற்காதீர்கள்.',
+  sigTitleUpiUnusualCurrency: 'வழக்கத்திற்கு மாறான UPI நாணயக் குறியீடு',
+  sigDetailUpiUnusualCurrency:
+    'இந்திய UPI கட்டணத்திற்கு INR எதிர்பார்க்கப்படுகிறது; ஆனால் வேறு நாணயக் குறியீடு குறிப்பிடப்பட்டுள்ளது.',
+  clearAllHistoryBtn: 'அனைத்து வரலாற்றையும் அழி',
   authSignupVerifyNotice:
     'கணக்கு உருவாக்கப்பட்டது. கிளவுட் ஒத்திசைவு மற்றும் சமூகப் புகார்களைத் திறக்க உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும்.',
   authResetSentNotice:

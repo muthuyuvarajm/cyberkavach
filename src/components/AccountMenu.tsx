@@ -20,6 +20,7 @@ import { getAuthSessionSummary } from '../utils/authHelpers';
 
 interface AccountMenuProps {
   user: User | null;
+  isAdmin?: boolean;
   authReady: boolean;
   isAuthenticating: boolean;
   localOnlyMode: boolean;
@@ -34,6 +35,7 @@ interface AccountMenuProps {
 
 export const AccountMenu: React.FC<AccountMenuProps> = ({
   user,
+  isAdmin = false,
   authReady,
   isAuthenticating,
   localOnlyMode,
@@ -50,7 +52,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const session = getAuthSessionSummary(user, localOnlyMode);
+  const session = getAuthSessionSummary(user, localOnlyMode, isAdmin);
 
   const localizedDisplayName = !user
     ? bundle.guestSessionLabel

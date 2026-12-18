@@ -255,6 +255,27 @@ const SIGNAL_KEY_MAP: Record<
   'qr-tel-sms': { titleKey: 'sigTitleQrTelSms', detailKey: 'sigDetailQrTelSms' },
   'qr-wifi': { titleKey: 'sigTitleQrWifi', detailKey: 'sigDetailQrWifi' },
   'qr-plain-text': { titleKey: 'sigTitleQrPlainText', detailKey: 'sigDetailQrPlainText' },
+  'dangerous-url-scheme': {
+    titleKey: 'sigTitleDangerousScheme',
+    detailKey: 'sigDetailDangerousScheme',
+  },
+  'zero-width-obfuscation': {
+    titleKey: 'sigTitleZeroWidthObfuscation',
+    detailKey: 'sigDetailZeroWidthObfuscation',
+  },
+  'open-redirect-param': {
+    titleKey: 'sigTitleOpenRedirect',
+    detailKey: 'sigDetailOpenRedirect',
+  },
+  'upi-invalid-vpa': { titleKey: 'sigTitleUpiInvalidVpa', detailKey: 'sigDetailUpiInvalidVpa' },
+  'upi-invalid-amount': {
+    titleKey: 'sigTitleUpiInvalidAmount',
+    detailKey: 'sigDetailUpiInvalidAmount',
+  },
+  'upi-unusual-currency': {
+    titleKey: 'sigTitleUpiUnusualCurrency',
+    detailKey: 'sigDetailUpiUnusualCurrency',
+  },
 };
 
 export function localizeHeuristicSignal(

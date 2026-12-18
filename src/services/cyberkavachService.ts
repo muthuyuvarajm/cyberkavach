@@ -15,7 +15,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore/lite';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type {
   AnalysisReport,
   CommunityScamReport,
@@ -33,6 +33,7 @@ import {
   analyzeUrlHeuristics,
   buildOfflineHeuristicReport,
   classifyRiskLevel,
+  computeIndicatorHash,
   type RiskLevel,
   type ScanType,
 } from '../utils/threatEngine';
@@ -77,10 +78,42 @@ const LOCAL_REPORTS_KEY = 'cyberkavach_local_community_reports_v1';
 const LOCAL_UI_BUNDLE_PREFIX = `cyberkavach_ui_catalog_${EN_CATALOG_HASH}_`;
 const LOCAL_GUIDE_BUNDLE_PREFIX = 'cyberkavach_guide_bundle_v2_';
 const LOCAL_ADVISORIES_PREFIX = `cyberkavach_advisories_${EN_CATALOG_HASH}_`;
-export const ADMIN_EMAIL = 'yuvimyuvarajyuva@gmail.com';
 
-export function isAdminUser(user: User | null): boolean {
-  return Boolean(user && user.emailVerified && user.email === ADMIN_EMAIL);
+async function getAuthJsonHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const current = auth.currentUser;
+  if (current) {
+    try {
+      const token = await current.getIdToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    } catch {
+      // Proceed without Bearer header if token refresh fails
+    }
+  }
+  return headers;
+}
+
+export async function checkAdminRole(user: User | null): Promise<boolean> {
+  if (!user || user.isAnonymous || !user.emailVerified) {
+    return false;
+  }
+  try {
+    const tokenResult = await user.getIdTokenResult();
+    if (tokenResult.claims?.admin === true || tokenResult.claims?.role === 'admin') {
+      return true;
+    }
+  } catch {
+    // Fall back to Firestore admin registry lookup
+  }
+
+  try {
+    const adminDoc = await getDoc(doc(db, 'admins', user.uid));
+    return adminDoc.exists();
+  } catch {
+    return false;
+  }
 }
 
 function makeCleanId(prefix: string): string {
@@ -126,9 +159,10 @@ export async function analyzeDigitalContent(params: {
   let networkErrorMessage: string | null = null;
 
   try {
+    const headers = await getAuthJsonHeaders();
     const response = await fetch('/api/analyze', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         scanType,
         content: trimmed,
@@ -222,9 +256,10 @@ export async function translateTextContent(params: {
 }): Promise<TextTranslationResult> {
   let response: Response;
   try {
+    const headers = await getAuthJsonHeaders();
     response = await fetch('/api/translate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         mode: 'text',
         content: params.content.trim(),
@@ -263,9 +298,10 @@ export async function translateAnalysisReport(params: {
 }> {
   let response: Response;
   try {
+    const headers = await getAuthJsonHeaders();
     response = await fetch('/api/translate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         mode: 'report',
         targetLanguage: params.targetLanguage,
@@ -366,10 +402,11 @@ export async function fetchTranslatedUiBundle(
 
   const cacheKey = `${LOCAL_UI_BUNDLE_PREFIX}${targetLanguage}`;
   try {
+    const headers = await getAuthJsonHeaders();
     for (let attempt = 0; attempt < 3; attempt++) {
       const response = await fetch('/api/translate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           mode: 'ui',
           targetLanguage,
@@ -438,10 +475,11 @@ export async function fetchTranslatedGuideBundle(
   }
 
   try {
+    const headers = await getAuthJsonHeaders();
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await fetch('/api/translate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ mode: 'guide', targetLanguage }),
       });
       if (
@@ -503,9 +541,10 @@ export async function fetchTranslatedAdvisories(
   }
 
   try {
+    const headers = await getAuthJsonHeaders();
     const response = await fetch('/api/translate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         mode: 'advisories',
         targetLanguage,
@@ -856,6 +895,27 @@ export async function deleteCloudTranslationRecord(
   }
 }
 
+export async function deleteAllCloudTranslationRecords(uid: string): Promise<number> {
+  const path = `users/${uid}/translations`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'translations'),
+      where('userId', '==', uid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return 0;
+    const batch = writeBatch(db);
+    snap.docs.forEach((docSnap) => {
+      batch.delete(docSnap.ref);
+    });
+    await batch.commit();
+    return snap.size;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 // --- Firestore Private Scan History ---
 export async function fetchCloudScanHistory(uid: string): Promise<ScanHistoryItem[]> {
   const path = `users/${uid}/scans`;
@@ -940,35 +1000,87 @@ export async function deleteCloudScanRecord(uid: string, scanId: string): Promis
   }
 }
 
-// --- Firestore Community Scam Reports ---
-export async function fetchCommunityScamReports(): Promise<CommunityScamReport[]> {
-  const path = 'scamReports';
+export async function deleteAllCloudScanRecords(uid: string): Promise<number> {
+  const path = `users/${uid}/scans`;
   try {
     const q = query(
+      collection(db, 'users', uid, 'scans'),
+      where('userId', '==', uid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return 0;
+    const batch = writeBatch(db);
+    snap.docs.forEach((docSnap) => {
+      batch.delete(docSnap.ref);
+    });
+    await batch.commit();
+    return snap.size;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+function mapScamReportSnapshotDoc(d: { id: string; data: () => Record<string, unknown> }): CommunityScamReport {
+  const data = d.data();
+  return {
+    id: d.id,
+    title: String(data.title ?? ''),
+    category: data.category as ScamReportCategory,
+    indicator: String(data.indicator ?? ''),
+    description: String(data.description ?? ''),
+    riskLevel: (data.riskLevel ?? 'High') as RiskLevel,
+    status: (data.status ?? 'pending_review') as ScamReportStatus,
+    visibility: 'public' as const,
+    reporterId: String(data.reporterId ?? ''),
+    reporterAlias: String(data.reporterAlias ?? 'Community Member'),
+    confirmCount: Number(data.confirmCount ?? 1),
+    createdAt: toIsoDate(data.createdAt),
+  };
+}
+
+// --- Firestore Community Scam Reports ---
+export async function fetchCommunityScamReports(
+  user?: User | null,
+  isAdmin = false
+): Promise<CommunityScamReport[]> {
+  const path = 'scamReports';
+  try {
+    if (user && user.emailVerified && isAdmin) {
+      const adminSnap = await getDocs(query(collection(db, 'scamReports'), limit(40)));
+      return adminSnap.docs
+        .map(mapScamReportSnapshotDoc)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    const publicQuery = query(
       collection(db, 'scamReports'),
+      where('status', '==', 'verified_threat'),
       where('visibility', '==', 'public'),
       limit(40)
     );
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          title: String(data.title ?? ''),
-          category: data.category as ScamReportCategory,
-          indicator: String(data.indicator ?? ''),
-          description: String(data.description ?? ''),
-          riskLevel: (data.riskLevel ?? 'High') as RiskLevel,
-          status: (data.status ?? 'pending_review') as ScamReportStatus,
-          visibility: 'public' as const,
-          reporterId: String(data.reporterId ?? ''),
-          reporterAlias: String(data.reporterAlias ?? 'Community Member'),
-          confirmCount: Number(data.confirmCount ?? 1),
-          createdAt: toIsoDate(data.createdAt),
-        };
-      })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const publicSnap = await getDocs(publicQuery);
+    const publicReports = publicSnap.docs.map(mapScamReportSnapshotDoc);
+
+    if (user && user.emailVerified && !user.isAnonymous) {
+      try {
+        const ownQuery = query(
+          collection(db, 'scamReports'),
+          where('reporterId', '==', user.uid),
+          where('status', 'in', ['pending_review', 'verified_threat']),
+          limit(20)
+        );
+        const ownSnap = await getDocs(ownQuery);
+        const ownReports = ownSnap.docs.map(mapScamReportSnapshotDoc);
+        return mergeCommunityReports([...ownReports, ...publicReports]).sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt)
+        );
+      } catch {
+        // Return public verified reports cleanly if owner sub-query cannot run
+      }
+    }
+
+    return publicReports.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -984,18 +1096,11 @@ export async function submitCommunityScamReport(
     riskLevel: RiskLevel;
   }
 ): Promise<CommunityScamReport> {
-  const reportId = makeCleanId('rpt');
-  const path = `scamReports/${reportId}`;
-
-  // Privacy-first sanitization adhering strictly to blueprint & firestore.rules bounds
+  // Privacy-first sanitization & canonical hash deduplication
   const title = redactSensitiveInfo(input.title.trim()).redactedText.trim().slice(0, 120);
   const indicator = redactSensitiveInfo(input.indicator.trim()).redactedText.trim().slice(0, 280);
   const description = redactSensitiveInfo(input.description.trim()).redactedText.trim().slice(0, 600);
-  const reporterAlias = (
-    user.displayName?.trim() ||
-    user.email?.split('@')[0]?.trim() ||
-    'Community Member'
-  ).slice(0, 60);
+  const reporterAlias = 'Verified Member';
 
   if (title.length < 5) {
     throw new Error('Scam report title must be at least 5 characters after privacy masking.');
@@ -1007,11 +1112,54 @@ export async function submitCommunityScamReport(
     throw new Error('Scam description must be at least 10 characters after privacy masking.');
   }
 
+  const indicatorHash = computeIndicatorHash(indicator);
+  const reportId = indicatorHash;
+  const path = `scamReports/${reportId}`;
+  const reportRef = doc(db, 'scamReports', reportId);
+
   try {
-    await setDoc(doc(db, 'scamReports', reportId), {
+    let existingSnap: Awaited<ReturnType<typeof getDoc>> | null = null;
+    try {
+      existingSnap = await getDoc(reportRef);
+    } catch {
+      // A permission error on getDoc indicates a non-public pending/dismissed report with the same indicator hash
+      return {
+        id: reportId,
+        title,
+        category: input.category,
+        indicator,
+        description,
+        riskLevel: input.riskLevel,
+        status: 'pending_review',
+        visibility: 'public',
+        reporterId: user.uid,
+        reporterAlias,
+        confirmCount: 1,
+        createdAt: new Date().toISOString(),
+      };
+    }
+
+    if (existingSnap?.exists()) {
+      const existingData = existingSnap.data();
+      const mappedExisting = mapScamReportSnapshotDoc({
+        id: existingSnap.id,
+        data: () => existingData as Record<string, unknown>,
+      });
+      if (mappedExisting.status === 'verified_threat' && mappedExisting.reporterId !== user.uid) {
+        await confirmCommunityScamSighting(user, reportId).catch(() => undefined);
+        return {
+          ...mappedExisting,
+          confirmCount: mappedExisting.confirmCount + 1,
+        };
+      }
+      return mappedExisting;
+    }
+
+    await setDoc(reportRef, {
       title,
       category: input.category,
       indicator,
+      indicatorHash,
       description,
       riskLevel: input.riskLevel,
       status: 'pending_review',

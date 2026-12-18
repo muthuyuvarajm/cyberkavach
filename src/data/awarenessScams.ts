@@ -179,7 +179,7 @@ export function getLocalizedUiExtras(language: SupportedLanguage): LocalizedUiEx
       reportedSavedLabel: 'சமீபத்திய புகார்களில் சேமிக்கப்பட்டது',
       disclaimerText:
         'CyberKavach வழிகாட்டுதலை மட்டுமே வழங்குகிறது, உத்தரவாதம் அல்ல. சந்தேகம் இருந்தால் கிளிக் செய்யாதீர்கள்.',
-      gaugeSafe: 'பாதுகாப்பானது (Safe)',
+      gaugeSafe: 'குறைந்த ஆபத்து (Low Risk)',
       gaugeSuspicious: 'சந்தேகத்திற்குரியது (Suspicious)',
       gaugeDangerous: 'ஆபத்தானது (Dangerous)',
       checkThisExampleBtn: 'இதை இப்போது சோதித்துப் பார்',
@@ -205,7 +205,7 @@ export function getLocalizedUiExtras(language: SupportedLanguage): LocalizedUiEx
     reportedSavedLabel: 'Saved to Recent Reports',
     disclaimerText:
       "CyberKavach gives guidance, not a guarantee. When in doubt, don't click.",
-    gaugeSafe: 'Safe',
+    gaugeSafe: 'Low Observed Risk',
     gaugeSuspicious: 'Suspicious',
     gaugeDangerous: 'Dangerous',
     checkThisExampleBtn: 'Check this example',

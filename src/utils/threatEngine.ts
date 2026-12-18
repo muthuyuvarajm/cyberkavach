@@ -61,9 +61,12 @@ const TRUSTED_ROOT_DOMAINS = new Set([
   'npci.org.in',
   'uidai.gov.in',
   'incometax.gov.in',
+  'cybercrime.gov.in',
+  'indiapost.gov.in',
+  'epfindia.gov.in',
+  'parivahan.gov.in',
+  'irctc.co.in',
   'rbi.org.in',
-  'gov.in',
-  'nic.in',
   'amazon.in',
   'amazon.com',
   'flipkart.com',
@@ -74,6 +77,31 @@ const TRUSTED_ROOT_DOMAINS = new Set([
   'apple.com',
   'github.com',
   'wikipedia.org',
+]);
+
+const DANGEROUS_URL_SCHEMES = new Set([
+  'javascript:',
+  'data:',
+  'vbscript:',
+  'file:',
+  'intent:',
+  'blob:',
+  'ftp:',
+  'about:',
+]);
+
+const OPEN_REDIRECT_PARAM_KEYS = new Set([
+  'redirect',
+  'redirect_uri',
+  'redirect_url',
+  'url',
+  'next',
+  'return',
+  'returnurl',
+  'goto',
+  'target',
+  'continue',
+  'dest',
 ]);
 
 const BRAND_TARGETS: Array<{ keyword: string; officialDomains: string[]; display: string }> = [
@@ -123,7 +151,7 @@ export function getThreeTierGaugeBand(score: number): {
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   if (clamped >= 65) return { status: 'Dangerous', label: 'Dangerous' };
   if (clamped >= 30) return { status: 'Suspicious', label: 'Suspicious' };
-  return { status: 'Safe', label: 'Safe' };
+  return { status: 'Safe', label: 'Low Observed Risk' };
 }
 
 export function classifyRiskLevel(score: number): RiskLevel {
@@ -149,12 +177,48 @@ function getRootDomain(hostname: string): string {
 
 export function analyzeUrlHeuristics(rawInput: string): UrlInspectionResult {
   const trimmed = rawInput.trim();
+  const compactSchemeCheck = trimmed.replace(/[\u0000-\u001F\s]+/g, '').toLowerCase();
+  const matchedDangerousScheme = Array.from(DANGEROUS_URL_SCHEMES).find((scheme) =>
+    compactSchemeCheck.startsWith(scheme)
+  );
+
+  if (matchedDangerousScheme) {
+    return {
+      originalInput: rawInput,
+      normalizedUrl: trimmed,
+      protocol: matchedDangerousScheme,
+      hostname: '',
+      tld: '',
+      path: '',
+      isValidUrl: false,
+      isTrustedDomain: false,
+      riskScore: 92,
+      riskLevel: 'Critical',
+      signals: [
+        {
+          id: 'dangerous-url-scheme',
+          title: `Dangerous Non-Web Scheme (${matchedDangerousScheme})`,
+          detail: `This input uses the "${matchedDangerousScheme}" scheme instead of HTTPS. Such links can execute scripts, launch hidden app intents, or extract local files.`,
+          severity: 'critical',
+          weight: 92,
+        },
+      ],
+    };
+  }
+
+  const explicitSchemeMatch = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  const hasExplicitNonHttpScheme =
+    Boolean(explicitSchemeMatch) &&
+    !['http', 'https'].includes(explicitSchemeMatch![1].toLowerCase());
   const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed);
-  const candidate = hasScheme ? trimmed : `https://${trimmed}`;
+  const candidate = hasScheme || hasExplicitNonHttpScheme ? trimmed : `https://${trimmed}`;
 
   let parsed: URL;
   try {
     parsed = new URL(candidate);
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) {
+      throw new Error('Unsupported or empty URL host');
+    }
   } catch {
     return {
       originalInput: rawInput,
@@ -179,13 +243,16 @@ export function analyzeUrlHeuristics(rawInput: string): UrlInspectionResult {
     };
   }
 
-  const hostname = parsed.hostname.toLowerCase();
+  const hostname = parsed.hostname.toLowerCase().replace(/\.+$/, '');
   const rootDomain = getRootDomain(hostname);
   const parts = hostname.split('.');
   const tld = parts.length > 1 ? parts[parts.length - 1] : '';
-  const isTrustedDomain = TRUSTED_ROOT_DOMAINS.has(rootDomain);
+  const isTrustedDomain = parsed.protocol === 'https:' && TRUSTED_ROOT_DOMAINS.has(rootDomain);
   const signals: ThreatSignal[] = [];
   let score = 0;
+
+  const rawAuthority = trimmed.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, '').split(/[/?#]/)[0] ?? '';
+  const rawHost = rawAuthority.includes('@') ? rawAuthority.split('@').pop() ?? '' : rawAuthority;
 
   // 1. Insecure HTTP protocol
   if (parsed.protocol === 'http:') {
@@ -211,15 +278,26 @@ export function analyzeUrlHeuristics(rawInput: string): UrlInspectionResult {
     });
   }
 
-  // 3. Punycode / IDN Homograph attack
-  if (hostname.includes('xn--')) {
-    score += 40;
+  // 3. Punycode / Unicode Homograph & Zero-Width Obfuscation
+  if (hostname.includes('xn--') || /[^\x00-\x7F]/.test(rawHost) || /[^\x00-\x7F]/.test(hostname)) {
+    score += 42;
     signals.push({
       id: 'punycode-homograph',
-      title: 'Lookalike Character Encoding (Punycode)',
-      detail: 'The domain uses internationalized punycode encoding (xn--), often used to mimic trusted brand names with visually identical characters.',
+      title: 'Lookalike Character Encoding (Unicode / Punycode)',
+      detail: 'The domain uses non-ASCII or punycode encoding (xn--), often abused in homograph attacks to mimic trusted brand names with visually identical characters.',
       severity: 'critical',
-      weight: 40,
+      weight: 42,
+    });
+  }
+
+  if (/[\u200B-\u200D\uFEFF]/.test(trimmed)) {
+    score += 35;
+    signals.push({
+      id: 'zero-width-obfuscation',
+      title: 'Invisible Zero-Width Characters in Link',
+      detail: 'Hidden zero-width Unicode characters were detected inside the address to evade spam filters or deceive readers.',
+      severity: 'high',
+      weight: 35,
     });
   }
 
@@ -327,6 +405,27 @@ export function analyzeUrlHeuristics(rawInput: string): UrlInspectionResult {
       severity: 'medium',
       weight: 14,
     });
+  }
+
+  // 11. Embedded open-redirect URL parameters
+  if (!isTrustedDomain) {
+    let hasOpenRedirect = false;
+    for (const [key, val] of parsed.searchParams.entries()) {
+      if (OPEN_REDIRECT_PARAM_KEYS.has(key.toLowerCase()) && /^(https?:)?\/\//i.test(val.trim())) {
+        hasOpenRedirect = true;
+        break;
+      }
+    }
+    if (hasOpenRedirect) {
+      score += 22;
+      signals.push({
+        id: 'open-redirect-param',
+        title: 'Nested Redirect Parameter Detected',
+        detail: 'The query string forwards visitors to another external URL, a pattern commonly used in open-redirect phishing.',
+        severity: 'high',
+        weight: 22,
+      });
+    }
   }
 
   // Trusted domain baseline reassurance
@@ -534,7 +633,7 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
 
   if (isUpiScheme || isBareUpiVpa) {
     const signals: ThreatSignal[] = [];
-    let score = 15; // Payment QR/VPA always merits payee verification
+    let score = 10; // Payment QR/VPA merits payee verification without assuming malice
 
     let params: URLSearchParams;
     if (isBareUpiVpa) {
@@ -548,16 +647,30 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
       }
     }
 
-    const payeeVpa = params.get('pa') ?? 'Unknown VPA';
-    const payeeName = params.get('pn') ?? 'Unspecified Payee';
-    const amount = params.get('am');
-    const currency = params.get('cu') ?? 'INR';
-    const note = params.get('tn') ?? '';
-    const merchantCode = params.get('mc');
-    const mode = params.get('mode');
+    const rawPa = params.get('pa')?.trim() ?? '';
+    const payeeVpa = rawPa || 'Unknown VPA';
+    const payeeName = params.get('pn')?.trim() || 'Unspecified Payee';
+    const amount = params.get('am')?.trim() ?? null;
+    const currency = (params.get('cu')?.trim() || 'INR').toUpperCase();
+    const note = params.get('tn')?.trim() ?? '';
+    const merchantCode = params.get('mc')?.trim() ?? null;
+    const mode = params.get('mode')?.trim() ?? null;
 
     const combinedText = `${payeeVpa} ${payeeName} ${note}`.toLowerCase();
-    const numericAmount = amount ? Number.parseFloat(amount) : 0;
+    const numericAmount = amount ? Number(amount) : 0;
+
+    // Validate Payee VPA format
+    const isValidVpaFormat = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(rawPa);
+    if (!isBareUpiVpa && !isValidVpaFormat) {
+      score += 35;
+      signals.push({
+        id: 'upi-invalid-vpa',
+        title: 'Missing or Malformed UPI Payee Address',
+        detail: `The payment payload is missing a valid UPI address (pa=${payeeVpa}). Do not approve payments with malformed payee metadata.`,
+        severity: 'high',
+        weight: 35,
+      });
+    }
 
     // Critical UPI Scam Pattern: "Refund / Cashback / Prize" QR code
     const refundLureKeywords = ['refund', 'cashback', 'prize', 'reward', 'lottery', 'claim', 'credit', 'receive', 'kyc'];
@@ -573,38 +686,61 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
       });
     }
 
-    // Preset locked amount check
-    if (!Number.isNaN(numericAmount) && numericAmount > 0) {
-      const weight = numericAmount >= 5000 ? 22 : 12;
-      score += weight;
+    // Validate preset amount field
+    if (amount !== null && amount.length > 0) {
+      const validAmountSyntax = /^\d+(?:\.\d{1,2})?$/.test(amount);
+      if (!validAmountSyntax || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+        score += 24;
+        signals.push({
+          id: 'upi-invalid-amount',
+          title: 'Malformed Payment Amount Field',
+          detail: `The payment amount ("${amount}") is not a valid positive decimal value. Manipulated UPI strings may cause unexpected charges.`,
+          severity: 'high',
+          weight: 24,
+        });
+      } else {
+        const weight = numericAmount >= 5000 ? 22 : 12;
+        score += weight;
+        signals.push({
+          id: 'upi-preset-amount',
+          title: `Pre-Filled Debit Amount (${currency} ${numericAmount.toLocaleString('en-IN')})`,
+          detail: `The QR code automatically requests ${currency} ${numericAmount.toLocaleString('en-IN')} to be paid to "${payeeName}". Verify this amount matches what you intend to pay.`,
+          severity: numericAmount >= 5000 ? 'high' : 'medium',
+          weight,
+        });
+      }
+    }
+
+    // Unusual currency field for Indian UPI
+    if (currency !== 'INR') {
+      score += 20;
       signals.push({
-        id: 'upi-preset-amount',
-        title: `Pre-Filled Debit Amount (${currency} ${numericAmount.toLocaleString('en-IN')})`,
-        detail: `The QR code automatically requests ${currency} ${numericAmount.toLocaleString('en-IN')} to be paid to "${payeeName}". Verify this amount matches what you intend to pay.`,
-        severity: numericAmount >= 5000 ? 'high' : 'medium',
-        weight,
+        id: 'upi-unusual-currency',
+        title: `Non-Standard UPI Currency (${currency})`,
+        detail: `Expected currency INR for UPI QR, but payload specifies "${currency}". Verify payment details carefully.`,
+        severity: 'medium',
+        weight: 20,
       });
     }
 
-    // Unverified personal VPA pretending to be official support/bank
-    if (/(support|helpdesk|customercare|refund|kyc|sbi|hdfc|paytmcare|officer)/i.test(payeeVpa) && !merchantCode) {
+    // Impersonation VPA check (NEVER exempted by self-declared merchantCode)
+    if (/(support|helpdesk|customercare|refund|kyc|sbi|hdfc|paytmcare|officer)/i.test(payeeVpa)) {
       score += 30;
       signals.push({
         id: 'upi-impersonation-vpa',
         title: 'Suspicious Impersonation VPA Handle',
-        detail: `The payment address "${payeeVpa}" uses institutional or support wording without a verified merchant category code.`,
+        detail: `The payment address "${payeeVpa}" uses institutional or support wording commonly abused in impersonation scams.`,
         severity: 'critical',
         weight: 30,
       });
     }
 
-    // Legitimate merchant check
-    if (merchantCode && matchedRefundTerms.length === 0 && !/(support|helpdesk|refund|kyc)/i.test(payeeVpa)) {
-      score = Math.min(score, 12);
+    // Merchant Category Code is strictly informational unverified metadata — never lowers risk score
+    if (merchantCode) {
       signals.push({
         id: 'upi-merchant-code',
-        title: 'Registered Merchant Code Present',
-        detail: `Includes Merchant Category Code (${merchantCode}) for "${payeeName}". Still confirm the payee name shown in your payment app matches the shop sign.`,
+        title: 'Unverified Merchant Code Metadata Present',
+        detail: `Includes self-declared Merchant Category Code (${merchantCode}) for "${payeeName}". This field can be spoofed in raw QR strings—always confirm the verified payee name inside your bank app.`,
         severity: 'info',
         weight: 0,
       });
@@ -629,8 +765,13 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
     };
   }
 
-  // 2. Website URL QR
-  if (/^https?:\/\//i.test(trimmed) || /^www\./i.test(trimmed)) {
+  // 2. Website URL or dangerous-scheme QR
+  const compactQrScheme = trimmed.replace(/[\u0000-\u001F\s]+/g, '').toLowerCase();
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    /^www\./i.test(trimmed) ||
+    Array.from(DANGEROUS_URL_SCHEMES).some((scheme) => compactQrScheme.startsWith(scheme))
+  ) {
     const urlAnalysis = analyzeUrlHeuristics(trimmed);
     return {
       rawPayload: trimmed,
@@ -710,11 +851,37 @@ export function mergeAiAndHeuristicScores(heuristicScore: number, aiScore: numbe
   const h = Math.max(0, Math.min(100, heuristicScore));
   const a = Math.max(0, Math.min(100, aiScore));
   const blended = Math.round(h * 0.4 + a * 0.6);
-  // Safety floor: never let a critical structural threat (>= 75) be downgraded below High (65)
+  // Safety floors: never allow AI output to mask high or moderate deterministic red flags
   if (h >= 75) {
     return Math.max(blended, Math.round(h * 0.85));
   }
+  if (h >= 40) {
+    return Math.max(blended, Math.round(h * 0.8));
+  }
   return Math.max(0, Math.min(100, blended));
+}
+
+/**
+ * Deterministic 64-bit FNV-1a hex fingerprint for normalized scam indicators
+ * so duplicate community sightings map to a canonical document ID cleanly.
+ */
+export function computeIndicatorHash(rawIndicator: string): string {
+  const normalized = rawIndicator
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\/(www\.)?/, '')
+    .replace(/\/+$/, '')
+    .replace(/\s+/g, ' ');
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i++) {
+    const c = normalized.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + (i & 0xff);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `rpt_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
 }
 
 export interface OfflineHeuristicReportData {

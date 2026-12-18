@@ -560,13 +560,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   </>
                 )}
               </button>
-              {scanHistory.some((item) => item.source === 'local') && (
+              {scanHistory.length > 0 && (
                 <button
                   type="button"
                   onClick={onClearLocalHistory}
+                  data-testid="clear-scan-history-btn"
                   className="text-xs font-medium text-slate-600 dark:text-[#96abc6] hover:text-red-700 dark:hover:text-red-300 transition-colors whitespace-nowrap shrink-0"
                 >
-                  {bundle.clearLocalHistoryBtn}
+                  {scanHistory.some((item) => item.source === 'cloud')
+                    ? bundle.clearAllHistoryBtn
+                    : bundle.clearLocalHistoryBtn}
                 </button>
               )}
             </div>
