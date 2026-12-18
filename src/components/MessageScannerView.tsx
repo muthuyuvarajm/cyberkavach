@@ -162,18 +162,18 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
   return (
     <div className="space-y-6">
       <header className="space-y-1.5">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F294A] dark:text-[#eef4fb] tracking-tight">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
           {copy.navMessage}
         </h1>
-        <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#b2c4da]">
+        <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#94A3B8]">
           {bundle.messageSubtitle}
         </p>
       </header>
 
-      <section className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(15,41,74,0.04)]">
+      <section className="bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-2xl p-6 space-y-5">
         {localOnlyMode && (
-          <div className="flex items-center gap-2 text-xs font-medium text-[#0F294A] dark:text-[#38BDF8]">
-            <WifiOff className="w-3.5 h-3.5 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+          <div className="flex items-center gap-2 text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF]">
+            <WifiOff className="w-3.5 h-3.5 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" aria-hidden="true" />
             <span>{bundle.messageLocalNotice}</span>
           </div>
         )}
@@ -181,14 +181,14 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
         {/* Instant Try Example + 5 Samples (3 Scam, 2 Safe) */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-[#96abc6]">
+            <span className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
               {bundle.messageSamplesLabel}
             </span>
             <button
               type="button"
               data-testid="msg-try-example-btn"
               onClick={handleTryExample}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white dark:text-slate-950 bg-orange-600 hover:bg-orange-700 dark:bg-orange-400 dark:hover:bg-orange-300 rounded-lg transition-colors text-center"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-medium text-white dark:text-[#042F2E] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:hover:bg-[#5EEAD4] rounded-lg transition-colors text-center"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               {bundle.tryExampleBtn}
@@ -204,10 +204,10 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
                   setValidationError(null);
                   void runAnalysis(sample.content);
                 }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors text-start ${
+                className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg border transition-colors text-start ${
                   sample.kind === 'safe'
-                    ? 'text-emerald-800 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/70 border-emerald-200 dark:border-emerald-800/60'
-                    : 'text-[#0F294A] dark:text-[#c7d6e8] bg-[#f8fafc] dark:bg-[#0b1320] hover:bg-slate-100 dark:hover:bg-[#1a2942] border-slate-200 dark:border-[#24344d]'
+                    ? 'text-[#047857] dark:text-[#10B981] bg-emerald-50/70 dark:bg-[#10B981]/10 hover:bg-emerald-100/70 dark:hover:bg-[#10B981]/20 border-emerald-200 dark:border-[#10B981]/35'
+                    : 'text-[#0F172A] dark:text-[#CBD5E1] bg-[#F8FAFC] dark:bg-[#0B111C] hover:bg-slate-100 dark:hover:bg-[#162235] border-slate-200 dark:border-[#2D3F59]'
                 }`}
               >
                 {localizeMessageSampleLabel(sample.id, sample.label, bundle)}
@@ -221,7 +221,7 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
             <div className="flex items-baseline justify-between gap-2">
               <label
                 htmlFor="scam-message-input"
-                className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]"
+                className="text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9]"
               >
                 {bundle.messageInputLabel}
               </label>
@@ -229,12 +229,12 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handlePasteClipboard()}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline whitespace-nowrap"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:underline whitespace-nowrap"
                 >
                   <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
                   {bundle.pasteBtn}
                 </button>
-                <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-[#8fa5c2]">
+                <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-[#94A3B8]">
                   {messageText.length}/4000
                 </span>
               </div>
@@ -255,25 +255,25 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
                 }
               }}
               placeholder={bundle.messageInputPlaceholder}
-              className="w-full rounded-xl border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] px-3.5 py-2.5 text-sm sm:text-[15px] text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#0F294A]/15 dark:focus:ring-[#38BDF8]/20"
+              className="w-full rounded-xl border border-slate-300 dark:border-[#2D3F59] bg-[#F8FAFC] dark:bg-[#0B111C] px-3.5 py-2.5 text-sm sm:text-[15px] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8]/70 focus:border-[#0F766E] dark:focus:border-[#2DD4BF] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15 dark:focus:ring-[#2DD4BF]/20"
             />
             {validationError && (
-              <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+              <p role="alert" className="text-xs font-medium text-[#DC2626] dark:text-[#EF4444]">
                 {validationError}
               </p>
             )}
           </div>
 
           {/* Privacy-First PII Redaction Control */}
-          <div className="flex flex-col gap-2 py-3 px-4 bg-[#f8fafc] dark:bg-[#0b1320] border border-slate-200 dark:border-[#24344d] rounded-xl">
+          <div className="flex flex-col gap-2 py-3 px-4 bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-xl">
             <label className="flex items-start gap-2.5 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={redactPii}
                 onChange={(e) => setRedactPii(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-[#2d405e] text-[#0F294A] focus:ring-[#0F294A] accent-[#0F294A] dark:accent-[#38BDF8]"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-[#2D3F59] text-[#0F766E] focus:ring-[#0F766E] dark:focus:ring-[#2DD4BF] accent-[#0F766E] dark:accent-[#2DD4BF]"
               />
-              <span className="text-xs font-medium text-slate-800 dark:text-[#c7d6e8]">
+              <span className="text-xs font-medium text-slate-800 dark:text-[#CBD5E1]">
                 {copy.privacyToggleLabel}
               </span>
             </label>
@@ -281,16 +281,16 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
             {redactPii && liveRedaction.redactionCount > 0 && (
               <div
                 data-testid="pii-redaction-preview"
-                className="pt-2 border-t border-slate-200 dark:border-[#24344d] space-y-1 text-xs"
+                className="pt-2 border-t border-slate-200 dark:border-[#1E293B] space-y-1.5 text-xs"
               >
-                <div className="flex items-center gap-1.5 text-[#0F294A] dark:text-[#38BDF8] font-medium">
-                  <Lock className="w-3.5 h-3.5 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-[#047857] dark:text-[#10B981] font-medium">
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    {liveRedaction.redactionCount} — {bundle.privacyMaskedSummary} (
-                    {liveRedaction.detectedTypes.join(' · ')})
+                    <strong className="font-mono tabular-nums">{liveRedaction.redactionCount}</strong> —{' '}
+                    {bundle.privacyMaskedSummary} ({liveRedaction.detectedTypes.join(' · ')})
                   </span>
                 </div>
-                <p className="font-mono text-slate-600 dark:text-[#c7d6e8] bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-lg p-2 break-words">
+                <p className="font-mono text-slate-700 dark:text-[#CBD5E1] bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-lg p-2.5 break-words">
                   {liveRedaction.redactedText}
                 </p>
               </div>
@@ -301,7 +301,7 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
             <button
               type="submit"
               disabled={isAnalyzing}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-60 rounded-xl transition-colors text-center"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[42px] text-sm font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] disabled:opacity-60 rounded-xl transition-colors text-center"
             >
               {isAnalyzing ? (
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -320,13 +320,13 @@ export const MessageScannerView: React.FC<MessageScannerViewProps> = ({
                   setReport(null);
                   setValidationError(null);
                 }}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-100 dark:hover:bg-[#162235] rounded-xl transition-colors text-center"
               >
                 <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{bundle.clearBtn}</span>
               </button>
             )}
-            <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#7f94b0] ms-auto">
+            <span className="hidden sm:inline text-[11px] font-mono text-slate-400 dark:text-[#94A3B8] ms-auto">
               {bundle.ctrlEnterAnalyzeHint}
             </span>
           </div>

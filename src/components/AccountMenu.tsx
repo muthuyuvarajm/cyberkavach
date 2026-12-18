@@ -110,9 +110,9 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
       <div
         aria-live="polite"
         data-testid="auth-loading-state"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-[#96abc6] whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-[#94A3B8] whitespace-nowrap shrink-0"
       >
-        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0F766E] dark:text-[#2DD4BF]" aria-hidden="true" />
         <span className="hidden sm:inline">{bundle.checkingSessionLabel}</span>
       </div>
     );
@@ -125,7 +125,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
         disabled={isAuthenticating}
         onClick={onOpenSignIn}
         data-testid="header-signin-btn"
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-semibold text-white dark:text-[#042F2E] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:hover:bg-[#5EEAD4] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
       >
         {isAuthenticating ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -147,7 +147,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
         aria-label={getUiText(bundle, 'accountMenuAriaLabel', { name: localizedDisplayName })}
         data-testid="account-menu-trigger"
         onClick={() => setMenuOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 ps-1.5 pe-2.5 py-1 rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#111b2b] hover:bg-slate-50 dark:hover:bg-[#162236] transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-2 ps-1.5 pe-2.5 py-1 min-h-[38px] rounded-lg border border-slate-300 dark:border-[#2D3F59] bg-white dark:bg-[#101827] hover:bg-slate-50 dark:hover:bg-[#162235] transition-colors whitespace-nowrap shrink-0"
       >
         {user.photoURL && !avatarFailed ? (
           <img
@@ -160,16 +160,16 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
         ) : (
           <span
             aria-hidden="true"
-            className="w-6 h-6 rounded-full bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526] text-[11px] font-bold inline-flex items-center justify-center shrink-0"
+            className="w-6 h-6 rounded-full bg-[#0F172A] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] text-[11px] font-bold inline-flex items-center justify-center shrink-0"
           >
             {session.initials}
           </span>
         )}
-        <span className="hidden sm:inline text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] max-w-[140px] truncate">
+        <span className="hidden sm:inline text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] max-w-[140px] truncate">
           {localizedDisplayName}
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] transition-transform ${
+          className={`w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8] transition-transform ${
             menuOpen ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -181,39 +181,39 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
           role="menu"
           aria-label={getUiText(bundle, 'accountOptionsAriaLabel')}
           data-testid="account-menu-dropdown"
-          className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] shadow-xl overflow-hidden z-50"
+          className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#2D3F59] shadow-xl overflow-hidden z-50"
         >
-          <div className="p-4 border-b border-slate-200 dark:border-[#24344d] space-y-2">
+          <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] space-y-2">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb] truncate">
+              <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9] truncate">
                 {localizedDisplayName}
               </p>
-              <p className="text-xs text-slate-500 dark:text-[#96abc6] truncate">
+              <p className="text-xs font-mono text-slate-500 dark:text-[#94A3B8] truncate">
                 {localizedEmail}
               </p>
             </div>
 
             <div className="pt-1 space-y-1 text-xs">
-              <div className="flex items-center gap-1.5 text-slate-700 dark:text-[#c7d6e8]">
+              <div className="flex items-center gap-1.5 text-slate-700 dark:text-[#CBD5E1]">
                 {session.isVerified ? (
                   <ShieldCheck
-                    className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0"
+                    className="w-3.5 h-3.5 text-[#047857] dark:text-[#10B981] shrink-0"
                     aria-hidden="true"
                   />
                 ) : (
                   <AlertTriangle
-                    className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300 shrink-0"
+                    className="w-3.5 h-3.5 text-[#B45309] dark:text-[#F59E0B] shrink-0"
                     aria-hidden="true"
                   />
                 )}
                 <span className="font-medium">{localizedRoleLabel}</span>
               </div>
-              <div className="flex items-center gap-1.5 text-slate-500 dark:text-[#96abc6]">
+              <div className="flex items-center gap-1.5 text-slate-500 dark:text-[#94A3B8]">
                 {localOnlyMode || !session.isVerified ? (
                   <CloudOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 ) : (
                   <Cloud
-                    className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0"
+                    className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0"
                     aria-hidden="true"
                   />
                 )}
@@ -233,7 +233,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                     setMenuOpen(false);
                     onResendVerification();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40 disabled:opacity-50 rounded-lg transition-colors text-start"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:bg-teal-50 dark:hover:bg-[#162235] disabled:opacity-50 rounded-lg transition-colors text-start"
                 >
                   <MailCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   {bundle.resendVerificationBtn}
@@ -246,9 +246,9 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                     setMenuOpen(false);
                     onRefreshSession();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236] disabled:opacity-50 rounded-lg transition-colors text-start"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235] disabled:opacity-50 rounded-lg transition-colors text-start"
                 >
-                  <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] shrink-0" aria-hidden="true" />
+                  <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8] shrink-0" aria-hidden="true" />
                   {bundle.refreshVerificationBtn}
                 </button>
               </>
@@ -262,9 +262,9 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 setMenuOpen(false);
                 onOpenSignIn();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236] disabled:opacity-50 rounded-lg transition-colors text-start"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235] disabled:opacity-50 rounded-lg transition-colors text-start"
             >
-              <KeyRound className="w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] shrink-0" aria-hidden="true" />
+              <KeyRound className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8] shrink-0" aria-hidden="true" />
               {bundle.changeSignInMethodBtn}
             </button>
 
@@ -276,9 +276,9 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 setMenuOpen(false);
                 onSwitchGoogleAccount();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236] disabled:opacity-50 rounded-lg transition-colors text-start"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235] disabled:opacity-50 rounded-lg transition-colors text-start"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#96abc6] shrink-0" aria-hidden="true" />
+              <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8] shrink-0" aria-hidden="true" />
               {bundle.switchGoogleAccountBtn}
             </button>
 
@@ -290,7 +290,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 setMenuOpen(false);
                 onSignOut();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/35 disabled:opacity-50 rounded-lg transition-colors text-start"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#DC2626] dark:text-[#EF4444] hover:bg-red-50 dark:hover:bg-[#EF4444]/15 disabled:opacity-50 rounded-lg transition-colors text-start"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               {copy.signOutBtn}

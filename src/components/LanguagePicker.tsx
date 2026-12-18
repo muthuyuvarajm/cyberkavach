@@ -213,8 +213,8 @@ export function LanguagePicker<T extends LanguagePickerItem>({
 
   const sizeClasses =
     size === 'sm'
-      ? 'px-2.5 py-1.5 text-xs min-h-[36px]'
-      : 'px-3 py-2.5 text-sm min-h-[44px]';
+      ? 'px-3 py-1.5 text-xs min-h-[38px]'
+      : 'px-3.5 py-2.5 text-sm min-h-[44px]';
 
   const placementClasses =
     placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2';
@@ -234,11 +234,11 @@ export function LanguagePicker<T extends LanguagePickerItem>({
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel ? `${ariaLabel}: ${displayTitle}` : displayTitle}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#111b2b] text-start font-medium text-[#0F294A] dark:text-[#eef4fb] hover:border-slate-400 dark:hover:border-[#3d567d] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed transition-colors ${sizeClasses} ${triggerClassName}`}
+        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-[#2D3F59] bg-white dark:bg-[#101827] text-start font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:border-slate-400 dark:hover:border-[#475569] focus:border-[#0F766E] dark:focus:border-[#2DD4BF] focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed transition-colors ${sizeClasses} ${triggerClassName}`}
       >
         <span className="truncate">{displayTitle}</span>
         <ChevronDown
-          className={`w-4 h-4 text-slate-400 dark:text-[#7f99b8] shrink-0 transition-transform duration-150 ${
+          className={`w-4 h-4 text-slate-500 dark:text-[#94A3B8] shrink-0 transition-transform duration-150 ${
             open ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -250,13 +250,13 @@ export function LanguagePicker<T extends LanguagePickerItem>({
           role="dialog"
           aria-label={ariaLabel || labels?.dialogAriaLabel || 'Select language'}
           data-testid={testId ? `${testId}-popover` : undefined}
-          className={`absolute z-50 ${placementClasses} ${alignClasses} ${popoverWidthClassName} max-w-[calc(100vw-2rem)] bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#2d405e] ring-1 ring-black/5 dark:ring-white/10 rounded-xl shadow-2xl overflow-hidden animate-fade-in`}
+          className={`absolute z-50 ${placementClasses} ${alignClasses} ${popoverWidthClassName} max-w-[calc(100vw-2rem)] bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#2D3F59] rounded-xl shadow-2xl overflow-hidden animate-fade-in`}
         >
           {/* Search Bar */}
-          <div className="p-2.5 border-b border-slate-200 dark:border-[#24344d] space-y-2">
+          <div className="p-2.5 border-b border-slate-200 dark:border-[#1E293B] space-y-2">
             <div className="relative">
               <Search
-                className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f99b8] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -272,14 +272,14 @@ export function LanguagePicker<T extends LanguagePickerItem>({
                 onKeyDown={handleSearchKeyDown}
                 placeholder={labels?.searchPlaceholder || `Search ${allLanguages.length} languages or regions…`}
                 aria-label={labels?.searchAriaLabel || labels?.searchPlaceholder || 'Search languages by name, script, or region'}
-                className="w-full rounded-lg border border-slate-200 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#0b1320] ps-8 pe-7 py-1.5 text-xs text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f99b8] focus:bg-white dark:focus:bg-[#0b1320] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 dark:border-[#2D3F59] bg-[#F8FAFC] dark:bg-[#0B111C] ps-8 pe-7 py-1.5 text-xs text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#0B111C] focus:border-[#0F766E] dark:focus:border-[#2DD4BF] focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label={labels?.clearSearchAriaLabel || 'Clear language search'}
                   onClick={() => setSearchQuery('')}
-                  className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F294A] dark:hover:text-[#eef4fb]"
+                  className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -299,8 +299,8 @@ export function LanguagePicker<T extends LanguagePickerItem>({
                 onClick={() => setActiveRegion('all')}
                 className={`px-2 py-1 text-[11px] font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
                   activeRegion === 'all'
-                    ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526]'
-                    : 'text-slate-600 dark:text-[#96abc6] hover:bg-slate-100 dark:hover:bg-[#162236]'
+                    ? 'bg-[#0F172A] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
+                    : 'text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-[#162235]'
                 }`}
               >
                 {labels?.allLabel || 'All'} ({allLanguages.length})
@@ -316,8 +316,8 @@ export function LanguagePicker<T extends LanguagePickerItem>({
                     onClick={() => setActiveRegion(group.id)}
                     className={`px-2 py-1 text-[11px] font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
                       isSelected
-                        ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526]'
-                        : 'text-slate-600 dark:text-[#96abc6] hover:bg-slate-100 dark:hover:bg-[#162236]'
+                        ? 'bg-[#0F172A] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
+                        : 'text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-[#162235]'
                     }`}
                   >
                     {getShortRegionLabel(group.id, group.label)}
@@ -348,10 +348,10 @@ export function LanguagePicker<T extends LanguagePickerItem>({
                 onClick={() => handleSelect('auto')}
                 className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-start transition-colors ${
                   value === 'auto'
-                    ? 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 font-semibold'
+                    ? 'bg-[#0F766E]/10 dark:bg-[#2DD4BF]/15 text-[#0F766E] dark:text-[#2DD4BF] font-semibold'
                     : highlightedCode === 'auto'
-                      ? 'bg-slate-100 dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb]'
-                      : 'text-slate-700 dark:text-[#c7d6e8] hover:bg-slate-100 dark:hover:bg-[#162236]'
+                      ? 'bg-slate-100 dark:bg-[#162235] text-[#0F172A] dark:text-[#F1F5F9]'
+                      : 'text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#162235]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
@@ -364,7 +364,7 @@ export function LanguagePicker<T extends LanguagePickerItem>({
 
             {filteredGroups.length === 0 ? (
               <div className="py-8 px-4 text-center space-y-1.5">
-                <p className="text-xs font-medium text-slate-700 dark:text-[#eef4fb]">
+                <p className="text-xs font-medium text-slate-700 dark:text-[#F1F5F9]">
                   {labels?.noMatchLabel || 'No languages match'} &ldquo;{searchQuery}&rdquo;
                 </p>
                 <button
@@ -373,7 +373,7 @@ export function LanguagePicker<T extends LanguagePickerItem>({
                     setSearchQuery('');
                     setActiveRegion('all');
                   }}
-                  className="text-xs font-medium text-orange-600 dark:text-orange-400 hover:underline"
+                  className="text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:underline"
                 >
                   {labels?.showAllBtn || `Show all ${allLanguages.length} languages`}
                 </button>
@@ -381,7 +381,7 @@ export function LanguagePicker<T extends LanguagePickerItem>({
             ) : (
               filteredGroups.map((group) => (
                 <div key={group.id} className="space-y-0.5">
-                  <div className="px-2.5 pt-1.5 pb-1 flex items-center justify-between text-[11px] font-semibold text-slate-400 dark:text-[#7f99b8]">
+                  <div className="px-2.5 pt-1.5 pb-1 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-[#94A3B8]">
                     <span>{group.label}</span>
                     <span className="font-mono tabular-nums">{group.languages.length}</span>
                   </div>
@@ -406,20 +406,20 @@ export function LanguagePicker<T extends LanguagePickerItem>({
                         onClick={() => handleSelect(lang.code)}
                         className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-start transition-colors ${
                           isSelected
-                            ? 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 font-semibold'
+                            ? 'bg-[#0F766E]/10 dark:bg-[#2DD4BF]/15 text-[#0F766E] dark:text-[#2DD4BF] font-semibold'
                             : isHighlighted
-                              ? 'bg-slate-100 dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] ring-1 ring-[#0F294A]/30 dark:ring-[#38BDF8]/40'
-                              : 'text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236]'
+                              ? 'bg-slate-100 dark:bg-[#162235] text-[#0F172A] dark:text-[#F1F5F9] ring-1 ring-[#0F766E]/30 dark:ring-[#2DD4BF]/45'
+                              : 'text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235]'
                         }`}
                       >
                         <span className="min-w-0 truncate">
                           <span>{lang.nativeLabel}</span>
-                          <span className="text-slate-500 dark:text-[#96abc6] font-normal">
+                          <span className="text-slate-500 dark:text-[#94A3B8] font-normal">
                             {' '}
                             ({lang.label})
                           </span>
                           {lang.dir === 'rtl' && (
-                            <span className="text-[10px] font-mono text-slate-400 dark:text-[#7f99b8]">
+                            <span className="text-[10px] font-mono text-slate-400 dark:text-[#94A3B8]">
                               {' '}
                               · RTL
                             </span>
@@ -435,11 +435,11 @@ export function LanguagePicker<T extends LanguagePickerItem>({
           </div>
 
           {/* Quiet Footer Count & Keyboard Hint */}
-          <div className="px-3 py-1.5 border-t border-slate-100 dark:border-[#1e2d45] bg-[#f8fafc] dark:bg-[#0b1320] flex items-center justify-between text-[11px] text-slate-500 dark:text-[#96abc6]">
+          <div className="px-3 py-1.5 border-t border-slate-100 dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B111C] flex items-center justify-between text-[11px] text-slate-500 dark:text-[#94A3B8]">
             <span className="font-mono tabular-nums">
               {totalMatches} / {allLanguages.length} {labels?.languagesCountLabel || 'languages'}
             </span>
-            <span>↑↓ + Enter · Esc</span>
+            <span className="font-mono">↑↓ + Enter · Esc</span>
           </div>
         </div>
       )}

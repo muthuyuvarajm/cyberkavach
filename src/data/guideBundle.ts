@@ -152,11 +152,11 @@ export const ENGLISH_GUIDE_BUNDLE: GuideUiBundle = {
   offlineCardDesc: 'Runs scam, link, and QR checks inside your browser with zero network requests.',
   offlineActiveBtn: 'Offline Mode: Active',
   offlineTryBtn: 'Try Offline Mode',
-  themeCardTitle: 'Light, Dark Navy & Text+',
+  themeCardTitle: 'Light, Obsidian Dark & Text+',
   themeCardDesc:
     'Switch light or dark theme, enlarge text with Text+, or turn on High-Contrast borders.',
   switchLightBtn: 'Switch to Light',
-  switchDarkBtn: 'Switch to Dark Navy',
+  switchDarkBtn: 'Switch to Obsidian Dark',
   textPlusOnBtn: 'Text+: On',
   textPlusBtn: 'Text+',
   contrastOnBtn: 'Contrast: On',

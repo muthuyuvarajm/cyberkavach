@@ -73,7 +73,6 @@ import {
   type GuideUiBundle,
 } from './data/guideBundle';
 import {
-  detectPreferredDarkMode,
   detectPreferredHighContrast,
   getDocumentDirection,
   safeReadBooleanStorage,
@@ -122,7 +121,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   preferredLanguage: 'en',
   defaultTranslationTarget: 'en',
   largeTextMode: false,
-  darkMode: false,
+  darkMode: true,
   localOnlyMode: import.meta.env.MODE === 'pages',
 };
 
@@ -134,7 +133,7 @@ function loadInitialPreferences(): UserPreferences {
       return {
         ...DEFAULT_PREFERENCES,
         preferredLanguage: detectedLang,
-        darkMode: detectPreferredDarkMode(),
+        darkMode: true,
       };
     }
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
@@ -156,7 +155,7 @@ function loadInitialPreferences(): UserPreferences {
       darkMode:
         typeof parsed.darkMode === 'boolean'
           ? parsed.darkMode
-          : detectPreferredDarkMode(),
+          : DEFAULT_PREFERENCES.darkMode,
       localOnlyMode:
         typeof parsed.localOnlyMode === 'boolean'
           ? parsed.localOnlyMode
@@ -778,10 +777,10 @@ function CyberkavachWorkspace() {
   const isTamil = preferences.preferredLanguage === 'ta';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-[#09111e] text-[#0F294A] dark:text-[#eef4fb] transition-colors">
+    <div className="min-h-screen flex flex-col bg-[#F4F7FA] dark:bg-[#070B12] text-[#0F172A] dark:text-[#F1F5F9] transition-colors">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#0F294A] focus:text-white focus:text-xs focus:font-semibold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#0F172A] dark:focus:bg-[#2DD4BF] focus:text-white dark:focus:text-[#042F2E] focus:text-xs focus:font-semibold"
       >
         {uiBundle.skipToContentLabel}
       </a>
@@ -795,67 +794,67 @@ function CyberkavachWorkspace() {
         {liveLanguageAnnouncement}
       </div>
 
-      {/* Top Workspace Header */}
-      <header className="no-print sticky top-0 z-40 bg-white/95 dark:bg-[#111b2b]/95 backdrop-blur border-b border-slate-200 dark:border-[#24344d]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6">
-          {/* Top Utility Row */}
-          <div className="min-h-16 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+      {/* Top Enterprise Security Workspace Header */}
+      <header className="no-print relative md:sticky md:top-0 z-40 bg-white/95 dark:bg-[#101827]/95 backdrop-blur border-b border-slate-200 dark:border-[#1E293B]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          {/* Primary Brand + Global Utility Controls */}
+          <div className="py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => handleNavigate('overview')}
-              className="order-1 flex items-center gap-2 sm:gap-2.5 text-start shrink-0 rounded-lg focus:outline-none"
+              className="order-1 me-auto lg:me-0 flex items-center gap-2.5 text-start shrink-0 rounded-lg focus:outline-none"
             >
-              <CyberkavachLogo size={26} />
+              <CyberkavachLogo size={30} />
               <div>
-                <div className="font-display text-sm sm:text-lg font-bold tracking-tight text-[#0F294A] dark:text-[#eef4fb] leading-none">
-                  CyberKavach
+                <div className="font-brand text-sm sm:text-base font-bold tracking-wider text-[#0F172A] dark:text-[#F1F5F9] leading-none">
+                  CYBERKAVACH
                 </div>
-                <div className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 hidden sm:block mt-0.5">
+                <div className="text-[11px] font-medium text-[#0F766E] dark:text-[#2DD4BF] hidden sm:block mt-1">
                   {copy.tagline}
                 </div>
               </div>
             </button>
 
-            {/* Instant 1-Click English / Tamil Toggle */}
-            <div
-              role="group"
-              aria-label={copy.languageLabel}
-              className="order-2 ms-auto inline-flex items-center p-0.5 rounded-lg border border-slate-300 dark:border-[#2d405e] bg-[#f8fafc] dark:bg-[#0b1320] shrink-0"
-            >
-              <button
-                type="button"
-                data-testid="quick-lang-en"
-                aria-pressed={preferences.preferredLanguage === 'en'}
-                onClick={() =>
-                  updatePreferences((prev) => ({ ...prev, preferredLanguage: 'en' }))
-                }
-                className={`px-2 py-1 text-[11px] font-bold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  preferences.preferredLanguage === 'en'
-                    ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526]'
-                    : 'text-slate-600 dark:text-[#b2c4da] hover:text-[#0F294A] dark:hover:text-white'
-                }`}
+            {/* Quick English / Tamil Switch + 57-Language Picker */}
+            <div className="order-3 lg:order-2 w-full sm:w-auto lg:ms-auto flex items-center gap-1.5 sm:gap-2">
+              <div
+                role="group"
+                aria-label={copy.languageLabel}
+                className="inline-flex items-center p-0.5 rounded-lg border border-slate-300 dark:border-[#2D3F59] bg-[#F8FAFC] dark:bg-[#0B111C] shrink-0"
               >
-                EN
-              </button>
-              <button
-                type="button"
-                data-testid="quick-lang-ta"
-                aria-pressed={isTamil}
-                onClick={() =>
-                  updatePreferences((prev) => ({ ...prev, preferredLanguage: 'ta' }))
-                }
-                className={`px-2 py-1 text-[11px] font-bold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  isTamil
-                    ? 'bg-orange-600 dark:bg-orange-400 text-white dark:text-slate-950'
-                    : 'text-slate-600 dark:text-[#b2c4da] hover:text-[#0F294A] dark:hover:text-white'
-                }`}
-              >
-                தமிழ்
-              </button>
-            </div>
+                <button
+                  type="button"
+                  data-testid="quick-lang-en"
+                  aria-pressed={preferences.preferredLanguage === 'en'}
+                  onClick={() =>
+                    updatePreferences((prev) => ({ ...prev, preferredLanguage: 'en' }))
+                  }
+                  className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    preferences.preferredLanguage === 'en'
+                      ? 'bg-[#0F172A] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
+                      : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  data-testid="quick-lang-ta"
+                  aria-pressed={isTamil}
+                  onClick={() =>
+                    updatePreferences((prev) => ({ ...prev, preferredLanguage: 'ta' }))
+                  }
+                  className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    isTamil
+                      ? 'bg-[#0F766E] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
+                      : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                  }`}
+                >
+                  தமிழ்
+                </button>
+              </div>
 
-            <div className="order-4 w-full sm:order-3 sm:w-48 shrink-0 flex items-center gap-2">
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 sm:w-48 sm:flex-none min-w-0">
                 <LanguagePicker
                   id="header-ui-language"
                   ariaLabel={copy.languageLabel}
@@ -887,36 +886,19 @@ function CyberkavachWorkspace() {
                   }}
                 />
               </div>
+
               {isTranslatingUi && (
                 <span
                   data-testid="ui-translating-indicator"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60 whitespace-nowrap shrink-0"
+                  className="text-[11px] font-medium text-[#0F766E] dark:text-[#2DD4BF] whitespace-nowrap shrink-0"
                 >
                   {uiBundle.translatingUiLabel}
                 </span>
               )}
             </div>
 
-            {/* Right Utility Controls */}
-            <div className="order-3 sm:order-4 flex items-center gap-1 sm:gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() =>
-                  updatePreferences((prev) => ({ ...prev, darkMode: !prev.darkMode }))
-                }
-                aria-pressed={preferences.darkMode}
-                aria-label={copy.darkThemeLabel}
-                title={copy.darkThemeLabel}
-                data-testid="theme-toggle-btn"
-                className="p-2 rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#162236] text-[#0F294A] dark:text-[#eef4fb] hover:bg-slate-50 dark:hover:bg-[#1d2d47] transition-colors shrink-0"
-              >
-                {preferences.darkMode ? (
-                  <Sun className="w-4 h-4 text-orange-400" aria-hidden="true" />
-                ) : (
-                  <Moon className="w-4 h-4 text-[#0F294A]" aria-hidden="true" />
-                )}
-              </button>
-
+            {/* Accessibility & Local-Only Controls */}
+            <div className="order-4 lg:order-3 w-full sm:w-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() =>
@@ -926,15 +908,16 @@ function CyberkavachWorkspace() {
                   }))
                 }
                 aria-pressed={preferences.largeTextMode}
+                aria-label={copy.largeTextLabel}
                 title={copy.largeTextLabel}
                 data-testid="large-text-toggle-btn"
-                className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   preferences.largeTextMode
-                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
-                    : 'bg-white dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-slate-700 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
+                    ? 'bg-teal-50 dark:bg-[#2DD4BF]/15 border-teal-400 dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
+                    : 'bg-white dark:bg-[#0B111C] border-slate-300 dark:border-[#2D3F59] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#162235]'
                 }`}
               >
-                <TypeIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <TypeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{uiBundle.textPlusLabel}</span>
               </button>
 
@@ -942,15 +925,16 @@ function CyberkavachWorkspace() {
                 type="button"
                 onClick={() => setHighContrastMode((prev) => !prev)}
                 aria-pressed={highContrastMode}
+                aria-label={uiBundle.contrastLabel}
                 title={uiBundle.contrastLabel}
                 data-testid="contrast-toggle-btn"
-                className={`hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   highContrastMode
-                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
-                    : 'bg-white dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-slate-700 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
+                    ? 'bg-teal-50 dark:bg-[#2DD4BF]/15 border-teal-400 dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
+                    : 'bg-white dark:bg-[#0B111C] border-slate-300 dark:border-[#2D3F59] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#162235]'
                 }`}
               >
-                <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
+                <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{uiBundle.contrastLabel}</span>
               </button>
 
@@ -963,16 +947,38 @@ function CyberkavachWorkspace() {
                   }))
                 }
                 aria-pressed={preferences.localOnlyMode}
+                aria-label={copy.localOnlyLabel}
                 title={copy.localOnlyLabel}
                 data-testid="local-only-toggle-btn"
-                className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   preferences.localOnlyMode
-                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300'
-                    : 'bg-white dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] text-slate-700 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
+                    ? 'bg-teal-50 dark:bg-[#2DD4BF]/15 border-teal-400 dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
+                    : 'bg-white dark:bg-[#0B111C] border-slate-300 dark:border-[#2D3F59] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#162235]'
                 }`}
               >
-                <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
+                <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{uiBundle.localOnlyShortLabel}</span>
+              </button>
+            </div>
+
+            {/* Theme + Account Menu */}
+            <div className="order-2 lg:order-4 flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  updatePreferences((prev) => ({ ...prev, darkMode: !prev.darkMode }))
+                }
+                aria-pressed={preferences.darkMode}
+                aria-label={copy.darkThemeLabel}
+                title={copy.darkThemeLabel}
+                data-testid="theme-toggle-btn"
+                className="p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-[#2D3F59] bg-white dark:bg-[#0B111C] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235] transition-colors shrink-0"
+              >
+                {preferences.darkMode ? (
+                  <Sun className="w-4 h-4 text-[#2DD4BF]" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#0F172A]" aria-hidden="true" />
+                )}
               </button>
 
               <AccountMenu
@@ -992,10 +998,10 @@ function CyberkavachWorkspace() {
             </div>
           </div>
 
-          {/* Primary Navigation Strip */}
+          {/* Primary Navigation Rail */}
           <nav
             aria-label={uiBundle.navAriaLabel}
-            className="flex items-center justify-between gap-2 pb-2.5 overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar"
+            className="flex items-center justify-between gap-2 py-2 border-t border-slate-200/80 dark:border-[#1E293B] overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar"
           >
             <div className="flex items-center gap-1 md:flex-wrap">
               {navItems.map(({ id, label, Icon }) => {
@@ -1007,10 +1013,10 @@ function CyberkavachWorkspace() {
                     data-testid={`nav-tab-${id}`}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => handleNavigate(id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526] font-semibold'
-                        : 'text-slate-600 dark:text-[#b2c4da] hover:text-[#0F294A] dark:hover:text-[#eef4fb] hover:bg-slate-100 dark:hover:bg-[#162236]'
+                        ? 'bg-[#0F172A] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
+                        : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235]'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1025,10 +1031,10 @@ function CyberkavachWorkspace() {
               data-testid="nav-tab-guide"
               aria-current={activeModule === 'guide' ? 'page' : undefined}
               onClick={() => handleNavigate('guide')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 activeModule === 'guide'
-                  ? 'bg-orange-600 dark:bg-orange-400 text-white dark:text-slate-950 font-semibold'
-                  : 'text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30'
+                  ? 'bg-[#0F766E] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
+                  : 'text-[#0F766E] dark:text-[#2DD4BF] hover:bg-teal-50 dark:hover:bg-[#162235]'
               }`}
             >
               <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1039,15 +1045,15 @@ function CyberkavachWorkspace() {
       </header>
 
       {/* Main Content */}
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {uiTranslationNotice && (
           <div
             role="status"
             data-testid="ui-translation-notice"
-            className="no-print p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950 dark:text-amber-100"
+            className="no-print p-3.5 rounded-xl bg-amber-50 dark:bg-[#F59E0B]/10 border border-amber-200 dark:border-[#F59E0B]/40 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950 dark:text-[#F1F5F9]"
           >
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden="true" />
+              <AlertTriangle className="w-4 h-4 text-[#B45309] dark:text-[#F59E0B] shrink-0" aria-hidden="true" />
               <span>
                 {uiTranslationNotice === 'local_only_uncached'
                   ? uiBundle.translateLocalOnlyNotice
@@ -1061,7 +1067,7 @@ function CyberkavachWorkspace() {
                 <button
                   type="button"
                   onClick={() => openSignInModal('signin')}
-                  className="px-3 py-1 font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors whitespace-nowrap"
+                  className="px-3 py-1 font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] rounded-lg transition-colors whitespace-nowrap"
                 >
                   {uiBundle.signInBtnShort}
                 </button>
@@ -1069,7 +1075,7 @@ function CyberkavachWorkspace() {
               <button
                 type="button"
                 onClick={() => setUiTranslationNotice(null)}
-                className="font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
+                className="font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:underline whitespace-nowrap"
               >
                 {uiBundle.dismissLabel}
               </button>
@@ -1080,13 +1086,13 @@ function CyberkavachWorkspace() {
         {authNotice && !isSignInModalOpen && (
           <div
             role="status"
-            className="no-print p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0F294A] dark:text-blue-100"
+            className="no-print p-3.5 rounded-xl bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#2D3F59] flex flex-wrap items-center justify-between gap-3 text-xs text-[#0F172A] dark:text-[#F1F5F9]"
           >
             <span>{localizeServiceMessage(authNotice, uiBundle)}</span>
             <button
               type="button"
               onClick={clearAuthNotice}
-              className="font-semibold text-orange-600 dark:text-orange-400 hover:underline whitespace-nowrap"
+              className="font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:underline whitespace-nowrap"
             >
               {uiBundle.dismissLabel}
             </button>
@@ -1096,10 +1102,10 @@ function CyberkavachWorkspace() {
         {user && !user.isAnonymous && !user.emailVerified && (
           <div
             role="status"
-            className="no-print p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950 dark:text-amber-100"
+            className="no-print p-3.5 rounded-xl bg-amber-50 dark:bg-[#F59E0B]/10 border border-amber-200 dark:border-[#F59E0B]/40 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950 dark:text-[#F1F5F9]"
           >
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden="true" />
+              <AlertTriangle className="w-4 h-4 text-[#B45309] dark:text-[#F59E0B] shrink-0" aria-hidden="true" />
               <span>
                 {uiBundle.verifyEmailBannerText}
               </span>
@@ -1109,7 +1115,7 @@ function CyberkavachWorkspace() {
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void resendVerification()}
-                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#162236] border border-amber-300 dark:border-amber-700/70 font-semibold hover:bg-amber-100/60 transition-colors text-center"
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#101827] border border-amber-300 dark:border-[#2D3F59] font-medium hover:bg-amber-100/60 dark:hover:bg-[#162235] transition-colors text-center"
               >
                 {uiBundle.resendEmailShortBtn}
               </button>
@@ -1117,7 +1123,7 @@ function CyberkavachWorkspace() {
                 type="button"
                 disabled={isAuthenticating}
                 onClick={() => void refreshSession()}
-                className="px-2.5 py-1 rounded-lg bg-orange-600 text-white font-semibold hover:bg-orange-700 transition-colors text-center"
+                className="px-2.5 py-1 rounded-lg bg-[#0F766E] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-medium hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] transition-colors text-center"
               >
                 {uiBundle.refreshStatusShortBtn}
               </button>
@@ -1294,21 +1300,23 @@ function CyberkavachWorkspace() {
       </main>
 
       {/* Workspace Footer with Prominent Disclaimer */}
-      <footer className="no-print border-t border-slate-200 dark:border-[#24344d] bg-white dark:bg-[#111b2b] mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600 dark:text-[#b2c4da]">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[#0F294A] dark:text-[#eef4fb] font-bold">
-              <ShieldCheck className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
-              <span>CyberKavach · {copy.tagline}</span>
+      <footer className="no-print border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#101827] mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600 dark:text-[#94A3B8]">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-[#0F172A] dark:text-[#F1F5F9] font-medium">
+              <ShieldCheck className="w-4 h-4 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
+              <span className="font-brand font-bold tracking-wider text-xs">CYBERKAVACH</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#0F766E] dark:text-[#2DD4BF]">{copy.tagline}</span>
             </div>
-            <p className="font-medium text-[#0F294A] dark:text-[#eef4fb]" data-testid="footer-disclaimer">
+            <p className="font-medium text-[#0F172A] dark:text-[#F1F5F9]" data-testid="footer-disclaimer">
               {uiBundle.disclaimerText}
             </p>
-            <p className="text-slate-500 dark:text-[#96abc6]">
+            <p className="text-slate-500 dark:text-[#94A3B8]">
               {uiBundle.footerHelplinePrefix}{' '}
-              <strong className="text-[#0F294A] dark:text-[#38BDF8]">cybercrime.gov.in</strong>{' '}
+              <strong className="font-mono text-[#0F172A] dark:text-[#F1F5F9]">cybercrime.gov.in</strong>{' '}
               {uiBundle.footerHelplineMiddle}{' '}
-              <strong className="text-orange-600 dark:text-orange-400">1930</strong>
+              <strong className="font-mono text-[#0F766E] dark:text-[#2DD4BF]">1930</strong>
             </p>
           </div>
 
@@ -1316,16 +1324,16 @@ function CyberkavachWorkspace() {
             <button
               type="button"
               onClick={() => handleNavigate('guide')}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-100 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-100 dark:hover:bg-[#162235] rounded-lg transition-colors text-center"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+              <HelpCircle className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
               <span>{uiBundle.howToUseBtn}</span>
             </button>
             <button
               type="button"
               data-testid="footer-download-offline-demo-btn"
               onClick={handleDownloadOfflineDemo}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors text-center"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] rounded-lg transition-colors text-center"
             >
               <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{uiBundle.offlineDemoBtn}</span>

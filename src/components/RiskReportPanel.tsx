@@ -67,40 +67,40 @@ interface RiskReportPanelProps {
 function getGaugeVisuals(status: ThreeTierGaugeStatus) {
   if (status === 'Dangerous') {
     return {
-      textColor: 'text-red-700 dark:text-red-300',
-      bgTint: 'bg-red-50/90 dark:bg-red-950/30',
-      borderTint: 'border-red-200 dark:border-red-900/60',
-      barColor: 'bg-red-600 dark:bg-red-400',
-      badgeBg: 'bg-red-600 text-white dark:bg-red-500',
+      textColor: 'text-[#DC2626] dark:text-[#EF4444]',
+      bgTint: 'bg-rose-50/85 dark:bg-[#1B1118]',
+      borderTint: 'border-rose-200 dark:border-[#EF4444]/35',
+      barColor: 'bg-[#DC2626] dark:bg-[#EF4444]',
+      badgeBg: 'bg-[#DC2626] text-white dark:bg-[#EF4444] dark:text-[#070B12]',
       Icon: ShieldAlert,
     };
   }
   if (status === 'Suspicious') {
     return {
-      textColor: 'text-amber-800 dark:text-amber-300',
-      bgTint: 'bg-amber-50/90 dark:bg-amber-950/25',
-      borderTint: 'border-amber-200 dark:border-amber-900/60',
-      barColor: 'bg-amber-500 dark:bg-amber-400',
-      badgeBg: 'bg-amber-500 text-white dark:bg-amber-400 dark:text-slate-950',
+      textColor: 'text-[#B45309] dark:text-[#F59E0B]',
+      bgTint: 'bg-amber-50/85 dark:bg-[#1A1811]',
+      borderTint: 'border-amber-200 dark:border-[#F59E0B]/35',
+      barColor: 'bg-[#D97706] dark:bg-[#F59E0B]',
+      badgeBg: 'bg-[#D97706] text-white dark:bg-[#F59E0B] dark:text-[#070B12]',
       Icon: AlertTriangle,
     };
   }
   return {
-    textColor: 'text-emerald-800 dark:text-emerald-300',
-    bgTint: 'bg-emerald-50/85 dark:bg-emerald-950/30',
-    borderTint: 'border-emerald-200 dark:border-emerald-900/50',
-    barColor: 'bg-emerald-600 dark:bg-emerald-400',
-    badgeBg: 'bg-emerald-700 text-white dark:bg-emerald-400 dark:text-slate-950',
+    textColor: 'text-[#047857] dark:text-[#10B981]',
+    bgTint: 'bg-emerald-50/80 dark:bg-[#0D1E1B]',
+    borderTint: 'border-emerald-200 dark:border-[#10B981]/35',
+    barColor: 'bg-[#047857] dark:bg-[#10B981]',
+    badgeBg: 'bg-[#047857] text-white dark:bg-[#10B981] dark:text-[#070B12]',
     Icon: ShieldCheck,
   };
 }
 
 function getSeverityTextClass(severity: string | undefined): string {
   const s = (severity ?? 'medium').toLowerCase();
-  if (s === 'critical' || s === 'high') return 'text-red-700 dark:text-red-300 font-semibold';
-  if (s === 'medium') return 'text-amber-700 dark:text-amber-300 font-semibold';
-  if (s === 'low') return 'text-slate-700 dark:text-[#c7d6e8] font-medium';
-  return 'text-emerald-700 dark:text-emerald-400 font-medium';
+  if (s === 'critical' || s === 'high') return 'text-[#DC2626] dark:text-[#EF4444] font-semibold';
+  if (s === 'medium') return 'text-[#B45309] dark:text-[#F59E0B] font-semibold';
+  if (s === 'low') return 'text-slate-700 dark:text-[#CBD5E1] font-medium';
+  return 'text-[#047857] dark:text-[#10B981] font-medium';
 }
 
 export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
@@ -376,20 +376,20 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       id="risk-report-printable"
       aria-label={getUiText(extras, 'riskReportAriaLabel')}
       data-testid="risk-report-panel"
-      className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl shadow-[0_1px_3px_rgba(15,41,74,0.05)] animate-fade-in"
+      className="bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-2xl animate-fade-in"
     >
       {/* Non-blocking Optimistic AI Refinement Strip */}
       {(isEnhancingWithAi || isTranslating) && (
         <div
           aria-live="polite"
           data-testid={isEnhancingWithAi ? 'ai-enhancing-indicator' : 'report-translating-indicator'}
-          className="rounded-t-2xl overflow-hidden bg-blue-50/90 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-800/60"
+          className="rounded-t-2xl overflow-hidden bg-slate-100 dark:bg-[#0B111C] border-b border-slate-200 dark:border-[#1E293B]"
         >
-          <div className="h-1 w-full bg-blue-100 dark:bg-blue-950 overflow-hidden">
-            <div className="h-full w-1/3 bg-[#0F294A] dark:bg-[#38BDF8] optimistic-bar" />
+          <div className="h-1 w-full bg-slate-200 dark:bg-[#162235] overflow-hidden">
+            <div className="h-full w-1/3 bg-[#0F766E] dark:bg-[#2DD4BF] optimistic-bar" />
           </div>
-          <div className="px-6 py-2 flex items-center gap-2 text-xs font-medium text-[#0F294A] dark:text-[#93C5FD]">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+          <div className="px-6 py-2.5 flex items-center gap-2 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9]">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
             <span>
               {isEnhancingWithAi ? extras.aiEnhancingLabel : extras.autoTranslatingReportLabel}
             </span>
@@ -411,11 +411,11 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                 <VerdictIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{gaugeStatusLabel}</span>
               </span>
-              <span className="text-[#0F294A] dark:text-[#eef4fb] font-semibold">
+              <span className="text-[#0F172A] dark:text-[#F1F5F9] font-semibold">
                 {activeReport.scamType}
               </span>
               {activeReport.analysisMode === 'local_only' && (
-                <span className="text-xs font-medium text-[#0F294A] dark:text-[#38BDF8]">
+                <span className="text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF]">
                   · {extras.localOnlyRulesBadge}
                 </span>
               )}
@@ -423,19 +423,19 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
 
             <h3
               data-testid="report-verdict-headline"
-              className="font-display text-xl sm:text-2xl font-bold text-[#0F294A] dark:text-[#eef4fb] tracking-tight text-balance"
+              className="font-display text-xl sm:text-2xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-tight text-balance"
             >
               {activeReport.verdictHeadline}
             </h3>
-            <p className="text-sm sm:text-[15px] text-slate-700 dark:text-[#c7d6e8] leading-relaxed">
+            <p className="text-sm sm:text-[15px] text-slate-700 dark:text-[#CBD5E1] leading-relaxed">
               {activeReport.summary}
             </p>
           </div>
 
-          {/* 3-Tier Risk Gauge Meter (Safe Green · Suspicious Amber · Dangerous Red) */}
-          <div className="lg:w-[300px] shrink-0 bg-white/85 dark:bg-[#0b1320]/85 border border-slate-200/90 dark:border-[#24344d] rounded-xl p-4 space-y-2.5">
+          {/* 3-Tier Risk Gauge Meter (#10B981 · #F59E0B · #EF4444) */}
+          <div className="lg:w-[336px] shrink-0 bg-white dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-xl p-4 space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-600 dark:text-[#b2c4da]">
+              <span className="text-xs font-medium text-slate-600 dark:text-[#94A3B8]">
                 {reportCopy.riskScoreLabel}
               </span>
               <span
@@ -443,7 +443,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                 className={`text-2xl font-bold font-mono tabular-nums ${visuals.textColor}`}
               >
                 {activeReport.riskScore}
-                <span className="text-sm font-normal text-slate-500 dark:text-[#8fa5c2]">/100</span>
+                <span className="text-sm font-normal text-slate-500 dark:text-[#94A3B8]">/100</span>
               </span>
             </div>
 
@@ -456,20 +456,20 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
               aria-valuemax={100}
               aria-label={`${reportCopy.riskScoreLabel} ${activeReport.riskScore}/100 (${gaugeStatusLabel})`}
             >
-              <div className="h-2.5 w-full rounded-md bg-slate-200 dark:bg-[#1e2c42] overflow-hidden">
+              <div className="h-2.5 w-full rounded-md bg-slate-200 dark:bg-[#162235] overflow-hidden">
                 <div
                   className={`h-full rounded-md transition-all duration-300 ${visuals.barColor}`}
                   style={{ width: `${Math.max(4, activeReport.riskScore)}%` }}
                 />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] font-medium">
-                <span className="text-emerald-700 dark:text-emerald-400">{extras.gaugeBandSafe}</span>
-                <span className="text-amber-700 dark:text-amber-300">{extras.gaugeBandSuspicious}</span>
-                <span className="text-red-700 dark:text-red-300">{extras.gaugeBandDangerous}</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10.5px] font-medium">
+                <span className="text-[#047857] dark:text-[#10B981] whitespace-nowrap">{extras.gaugeBandSafe}</span>
+                <span className="text-[#B45309] dark:text-[#F59E0B] whitespace-nowrap">{extras.gaugeBandSuspicious}</span>
+                <span className="text-[#DC2626] dark:text-[#EF4444] whitespace-nowrap">{extras.gaugeBandDangerous}</span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 border-t border-slate-100 dark:border-[#1e2c42] text-[11px] text-slate-600 dark:text-[#96abc6] font-mono tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1.5 border-t border-slate-100 dark:border-[#1E293B] text-[11px] text-slate-600 dark:text-[#94A3B8] font-mono tabular-nums">
               <span>{extras.rulesLabel}: {activeReport.heuristicScore}</span>
               {typeof activeReport.aiRiskScore === 'number' && (
                 <span>{extras.aiLabel}: {activeReport.aiRiskScore}</span>
@@ -480,22 +480,22 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         </div>
 
         {/* Share, Listen, Print & Report Translation Bar */}
-        <div className="no-print mt-4 pt-3 border-t border-slate-200/70 dark:border-[#24344d] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-[#c7d6e8]">
+        <div className="no-print mt-4 pt-3.5 border-t border-slate-200/80 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-[#CBD5E1]">
             <button
               type="button"
               data-testid="copy-risk-summary-btn"
               onClick={() => void handleCopySummary()}
-              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-white dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-50 dark:hover:bg-[#162235] rounded-lg transition-colors text-center"
             >
               {copiedSummary ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                  <Check className="w-3.5 h-3.5 text-[#047857] dark:text-[#10B981] shrink-0" aria-hidden="true" />
                   <span>{extras.copiedSummaryBtn}</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-[#0F294A] dark:text-[#38BDF8] shrink-0" aria-hidden="true" />
+                  <Copy className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
                   <span>{extras.copySummaryBtn}</span>
                 </>
               )}
@@ -507,10 +507,10 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                 data-testid="listen-risk-report-btn"
                 aria-pressed={isSpeaking}
                 onClick={handleToggleSpeech}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors text-center ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors text-center ${
                   isSpeaking
-                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700/70 text-orange-800 dark:text-orange-300'
-                    : 'text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
+                    ? 'bg-teal-50 dark:bg-[#2DD4BF]/15 border-teal-400 dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
+                    : 'text-[#0F172A] dark:text-[#F1F5F9] bg-white dark:bg-[#0B111C] border-slate-300 dark:border-[#2D3F59] hover:bg-slate-50 dark:hover:bg-[#162235]'
                 }`}
               >
                 {isSpeaking ? (
@@ -520,7 +520,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                   </>
                 ) : (
                   <>
-                    <Volume2 className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0" aria-hidden="true" />
+                    <Volume2 className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
                     <span>{extras.listenBtn}</span>
                   </>
                 )}
@@ -531,23 +531,23 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
               type="button"
               data-testid="print-risk-report-btn"
               onClick={handlePrintReport}
-              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-white dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-50 dark:hover:bg-[#162235] rounded-lg transition-colors text-center"
             >
-              <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-[#96abc6] shrink-0" aria-hidden="true" />
+              <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-[#94A3B8] shrink-0" aria-hidden="true" />
               <span>{extras.printBtn}</span>
             </button>
 
             {translatedLabel && (
-              <span data-testid="report-translated-status" className="text-xs text-slate-700 dark:text-[#c7d6e8]">
+              <span data-testid="report-translated-status" className="text-xs text-slate-700 dark:text-[#CBD5E1]">
                 {extras.translatedToPrefix}{' '}
-                <strong className="text-[#0F294A] dark:text-[#eef4fb]">{translatedLabel}</strong>
+                <strong className="text-[#0F172A] dark:text-[#F1F5F9]">{translatedLabel}</strong>
               </span>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-[#b2c4da] me-0.5">
-              <Languages className="w-3.5 h-3.5 text-[#0F294A] dark:text-[#38BDF8] shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-[#94A3B8] me-0.5">
+              <Languages className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
               {extras.translateInlineLabel}
             </span>
             <label htmlFor="report-translate-lang" className="sr-only">
@@ -590,7 +590,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                     ? getUiText(extras, 'reportTranslateWaitAiTitle')
                     : undefined
               }
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] disabled:opacity-55 rounded-lg transition-colors text-center"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] disabled:opacity-55 rounded-lg transition-colors text-center"
             >
               <Languages className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{isTranslating ? reportCopy.translatingLabel : reportCopy.translateBtn}</span>
@@ -607,7 +607,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                   setTranslatedDir('ltr');
                   setTranslateError(null);
                 }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[34px] text-xs font-medium text-slate-700 dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-slate-700 dark:text-[#F1F5F9] bg-white dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-50 dark:hover:bg-[#162235] rounded-lg transition-colors text-center"
               >
                 <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>{extras.originalBtn}</span>
@@ -617,15 +617,15 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         </div>
 
         {translateError && translateError !== activeReport.aiNotice && (
-          <p role="alert" className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">
+          <p role="alert" className="mt-2.5 text-xs font-medium text-[#DC2626] dark:text-[#EF4444]">
             {translateError}
           </p>
         )}
 
         {/* Privacy Redaction Confirmation */}
         {activeReport.redaction.redactionCount > 0 && (
-          <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-[#24344d] flex items-center gap-2 text-xs text-slate-700 dark:text-[#c7d6e8]">
-            <Lock className="w-3.5 h-3.5 text-[#0F294A] dark:text-[#38BDF8] shrink-0" aria-hidden="true" />
+          <div className="mt-4 pt-3 border-t border-slate-200/80 dark:border-[#1E293B] flex items-center gap-2 text-xs text-slate-700 dark:text-[#CBD5E1]">
+            <Lock className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
             <span>
               <strong className="font-mono tabular-nums">{activeReport.redaction.redactionCount}</strong>{' '}
               — {extras.privacyMaskedSummary} ({activeReport.redaction.detectedTypes.join(', ')}).
@@ -637,7 +637,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         {activeReport.aiNotice && (
           <div
             role="alert"
-            className="mt-4 pt-3 border-t border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200"
+            className="mt-4 pt-3 border-t border-amber-200 dark:border-[#F59E0B]/35 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 dark:text-[#FDE68A]"
           >
             <span>{activeReport.aiNotice}</span>
             <div className="flex flex-wrap items-center gap-2">
@@ -647,7 +647,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => authCtx.openSignInModal('signin')}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] rounded-lg hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] transition-colors text-center"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[34px] font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] rounded-lg hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] transition-colors text-center"
                   >
                     <span>{extras.signInBtnShort}</span>
                   </button>
@@ -656,9 +656,9 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                 <button
                   type="button"
                   onClick={onRetryAi}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-medium text-[#0F294A] dark:text-[#071526] bg-white dark:bg-[#38BDF8] border border-amber-300 dark:border-transparent rounded-lg hover:bg-amber-50 dark:hover:bg-[#7DD3FC] transition-colors text-center"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[34px] font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-white dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] rounded-lg hover:bg-slate-50 dark:hover:bg-[#162235] transition-colors text-center"
                 >
-                  <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <RefreshCw className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
                   <span>{extras.retryAiBtn}</span>
                 </button>
               )}
@@ -670,31 +670,31 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       {/* Explainable Results: "Why this is risky" + "What to do next" */}
       <div
         dir={activeDir}
-        className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-slate-200 dark:divide-[#24344d]"
+        className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-slate-200 dark:divide-[#1E293B]"
       >
         {/* Left: Why this is risky */}
         <div className="lg:col-span-7 p-6 space-y-4">
-          <h4 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb]">
+          <h4 className="font-display text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
             {extras.whyRiskyHeading}
           </h4>
           {activeReport.redFlags.length === 0 ? (
-            <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-[#c7d6e8]">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" aria-hidden="true" />
+            <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-[#CBD5E1]">
+              <CheckCircle2 className="w-4 h-4 text-[#047857] dark:text-[#10B981] mt-0.5 shrink-0" aria-hidden="true" />
               <p>{extras.noRedFlagsSafe}</p>
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-[#1e2c42]">
+            <ul className="divide-y divide-slate-100 dark:divide-[#1E293B]">
               {activeReport.redFlags.map((flag, idx) => (
                 <li key={`${flag.title}-${idx}`} className="py-3 first:pt-0 last:pb-0 space-y-1">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                    <span className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                       {flag.title}
                     </span>
                     <span className={`text-xs capitalize shrink-0 ${getSeverityTextClass(flag.severity)}`}>
                       {localizeSeverity(flag.severity, extras)}
                     </span>
                   </div>
-                  <p className="text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-[#94A3B8] leading-relaxed">
                     {flag.explanation}
                   </p>
                 </li>
@@ -704,14 +704,14 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         </div>
 
         {/* Right: What to do next + Instant Report Button */}
-        <div className="lg:col-span-5 p-6 space-y-5 bg-[#f8fafc] dark:bg-[#0b1320]">
-          <h4 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb]">
+        <div className="lg:col-span-5 p-6 space-y-5 bg-[#F8FAFC] dark:bg-[#0B111C]">
+          <h4 className="font-display text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
             {extras.whatToDoHeading}
           </h4>
           <ol className="space-y-3">
             {activeReport.recommendedActions.map((step, idx) => (
-              <li key={idx} className="flex items-start gap-3 text-sm text-slate-700 dark:text-[#c7d6e8] leading-relaxed">
-                <span className="font-mono text-xs font-bold text-orange-600 dark:text-orange-400 mt-0.5 tabular-nums shrink-0">
+              <li key={idx} className="flex items-start gap-3 text-sm text-slate-700 dark:text-[#CBD5E1] leading-relaxed">
+                <span className="font-mono text-xs font-bold text-[#0F766E] dark:text-[#2DD4BF] mt-0.5 tabular-nums shrink-0">
                   0{idx + 1}.
                 </span>
                 <span>{step}</span>
@@ -719,22 +719,22 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
             ))}
           </ol>
 
-          <div className="p-3.5 rounded-xl bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] flex items-start gap-2.5 text-xs text-slate-700 dark:text-[#c7d6e8]">
-            <PhoneCall className="w-4 h-4 text-orange-600 dark:text-orange-400 mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="p-3.5 rounded-xl bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] flex items-start gap-2.5 text-xs text-slate-700 dark:text-[#CBD5E1]">
+            <PhoneCall className="w-4 h-4 text-[#0F766E] dark:text-[#2DD4BF] mt-0.5 shrink-0" aria-hidden="true" />
             <span>{extras.helplineNote}</span>
           </div>
 
           {handleReportClick && (
-            <div className="no-print pt-3 border-t border-slate-200 dark:border-[#24344d]">
+            <div className="no-print pt-3 border-t border-slate-200 dark:border-[#1E293B]">
               <button
                 type="button"
                 data-testid="report-this-scam-btn"
                 disabled={isReported}
                 onClick={handleReportClick}
-                className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl transition-colors text-center ${
+                className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-medium rounded-xl transition-colors text-center ${
                   isReported
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 cursor-default'
-                    : 'bg-orange-600 hover:bg-orange-700 dark:bg-orange-500 dark:hover:bg-orange-400 text-white dark:text-slate-950'
+                    ? 'bg-emerald-50 dark:bg-[#10B981]/15 border border-emerald-300 dark:border-[#10B981]/50 text-[#047857] dark:text-[#10B981] cursor-default'
+                    : 'bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:hover:bg-[#5EEAD4] text-white dark:text-[#042F2E]'
                 }`}
               >
                 {isReported ? (
@@ -757,15 +757,15 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       {/* Rule-Based Check Checklist + Technical Details + Prominent Disclaimer */}
       <div
         dir={activeDir}
-        className="border-t border-slate-200 dark:border-[#24344d] p-6 rounded-b-2xl bg-[#f8fafc] dark:bg-[#0b1320] space-y-5"
+        className="border-t border-slate-200 dark:border-[#1E293B] p-6 rounded-b-2xl bg-[#F8FAFC] dark:bg-[#0B111C] space-y-5"
       >
         <div className="space-y-3" data-testid="rule-checklist-section">
-          <h4 className="text-xs font-bold uppercase tracking-wide text-[#0F294A] dark:text-[#38BDF8]">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-[#0F766E] dark:text-[#2DD4BF]">
             {extras.ruleChecklistHeading}
           </h4>
 
           {triggeredRules.length === 0 ? (
-            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300">
+            <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-emerald-50/75 dark:bg-[#10B981]/10 border border-emerald-200 dark:border-[#10B981]/35 text-xs sm:text-sm text-[#047857] dark:text-[#10B981]">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{extras.noTriggeredRules}</span>
             </div>
@@ -774,27 +774,27 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
               {triggeredRules.map((sig) => (
                 <li
                   key={sig.id}
-                  className="flex items-start justify-between gap-3 p-3 rounded-xl bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d]"
+                  className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B]"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
                     <AlertTriangle
                       className={`w-4 h-4 mt-0.5 shrink-0 ${
                         sig.severity === 'critical' || sig.severity === 'high'
-                          ? 'text-red-600 dark:text-red-400'
-                          : 'text-orange-600 dark:text-orange-400'
+                          ? 'text-[#DC2626] dark:text-[#EF4444]'
+                          : 'text-[#D97706] dark:text-[#F59E0B]'
                       }`}
                       aria-hidden="true"
                     />
                     <div className="space-y-0.5 min-w-0">
-                      <div className="text-xs sm:text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                      <div className="text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                         {sig.title}
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                      <p className="text-xs text-slate-600 dark:text-[#94A3B8] leading-relaxed">
                         {sig.detail}
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">
+                  <span className="font-mono text-xs font-semibold text-[#0F766E] dark:text-[#2DD4BF] tabular-nums shrink-0">
                     +{sig.weight}
                   </span>
                 </li>
@@ -804,28 +804,28 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         </div>
 
         {report.urlHeuristic && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-slate-200 dark:border-[#24344d] text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-slate-200 dark:border-[#1E293B] text-xs">
             <div>
-              <div className="text-slate-500 dark:text-[#8fa5c2]">{extras.protocolLabel}</div>
-              <div className="mt-1 font-mono font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              <div className="text-slate-500 dark:text-[#94A3B8]">{extras.protocolLabel}</div>
+              <div className="mt-1 font-mono font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                 {report.urlHeuristic.protocol.replace(':', '').toUpperCase()}
               </div>
             </div>
             <div>
-              <div className="text-slate-500 dark:text-[#8fa5c2]">{extras.domainHostLabel}</div>
-              <div className="mt-1 font-mono font-semibold text-[#0F294A] dark:text-[#eef4fb] break-all">
+              <div className="text-slate-500 dark:text-[#94A3B8]">{extras.domainHostLabel}</div>
+              <div className="mt-1 font-mono font-semibold text-[#0F172A] dark:text-[#F1F5F9] break-all">
                 {report.urlHeuristic.hostname || extras.unparsedLabel}
               </div>
             </div>
             <div>
-              <div className="text-slate-500 dark:text-[#8fa5c2]">{extras.tldLabel}</div>
-              <div className="mt-1 font-mono font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              <div className="text-slate-500 dark:text-[#94A3B8]">{extras.tldLabel}</div>
+              <div className="mt-1 font-mono font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                 {report.urlHeuristic.tld ? `.${report.urlHeuristic.tld}` : extras.noneLabel}
               </div>
             </div>
             <div>
-              <div className="text-slate-500 dark:text-[#8fa5c2]">{extras.officialDomainLabel}</div>
-              <div className="mt-1 font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              <div className="text-slate-500 dark:text-[#94A3B8]">{extras.officialDomainLabel}</div>
+              <div className="mt-1 font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                 {report.urlHeuristic.isTrustedDomain
                   ? extras.verifiedOfficialLabel
                   : extras.notOfficialLabel}
@@ -835,30 +835,30 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         )}
 
         {report.qrHeuristic?.upiDetails && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-slate-200 dark:border-[#24344d] text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-slate-200 dark:border-[#1E293B] text-xs">
             <div>
-              <div className="text-slate-500 dark:text-[#8fa5c2]">{extras.payeeNameLabel}</div>
-              <div className="mt-1 font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              <div className="text-slate-500 dark:text-[#94A3B8]">{extras.payeeNameLabel}</div>
+              <div className="mt-1 font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                 {report.qrHeuristic.upiDetails.payeeName}
               </div>
             </div>
             <div>
-              <div className="text-slate-500 dark:text-[#8fa5c2]">{extras.upiAddressLabel}</div>
-              <div className="mt-1 font-mono font-semibold text-[#0F294A] dark:text-[#eef4fb] break-all">
+              <div className="text-slate-500 dark:text-[#94A3B8]">{extras.upiAddressLabel}</div>
+              <div className="mt-1 font-mono font-semibold text-[#0F172A] dark:text-[#F1F5F9] break-all">
                 {report.qrHeuristic.upiDetails.payeeVpa}
               </div>
             </div>
             <div>
-              <div className="text-slate-500 dark:text-[#8fa5c2]">{extras.requestedDebitLabel}</div>
-              <div className="mt-1 font-mono font-bold text-[#0F294A] dark:text-[#eef4fb] tabular-nums">
+              <div className="text-slate-500 dark:text-[#94A3B8]">{extras.requestedDebitLabel}</div>
+              <div className="mt-1 font-mono font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
                 {report.qrHeuristic.upiDetails.amount
                   ? `${report.qrHeuristic.upiDetails.currency} ${report.qrHeuristic.upiDetails.amount}`
                   : extras.userEnteredAmountLabel}
               </div>
             </div>
             <div>
-              <div className="text-slate-500 dark:text-[#8fa5c2]">{extras.merchantCodeLabel}</div>
-              <div className="mt-1 font-mono font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+              <div className="text-slate-500 dark:text-[#94A3B8]">{extras.merchantCodeLabel}</div>
+              <div className="mt-1 font-mono font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                 {report.qrHeuristic.upiDetails.merchantCode || extras.personalUnregisteredLabel}
               </div>
             </div>
@@ -867,7 +867,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
 
         <p
           data-testid="risk-disclaimer"
-          className="pt-3 border-t border-slate-200 dark:border-[#24344d] text-xs font-medium text-slate-600 dark:text-[#b2c4da] leading-relaxed"
+          className="pt-3 border-t border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-600 dark:text-[#94A3B8] leading-relaxed"
         >
           {extras.disclaimerText}
         </p>

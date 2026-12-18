@@ -3,9 +3,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Space Grotesk", "Plus Jakarta Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Noto Sans Sinhala", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Thai", "Noto Sans Myanmar", "Noto Sans Khmer", "Noto Sans Ethiopic", "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", system-ui, -apple-system, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Noto Sans Sinhala", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Thai", "Noto Sans Myanmar", "Noto Sans Khmer", "Noto Sans Ethiopic", "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-brand: "Chakra Petch", "Plus Jakarta Sans", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "DM Sans", "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", "Noto Sans Tamil", "InaiMathi", "Vijaya", "Latha", "Noto Sans Bengali", "Kohinoor Bangla", "Vrinda", "Noto Sans Telugu", "Kohinoor Telugu", "Gautami", "Noto Sans Gujarati", "Kohinoor Gujarati", "Shruti", "Noto Sans Kannada", "Tunga", "Noto Sans Malayalam", "Malayalam Sangam MN", "Kartika", "Noto Sans Gurmukhi", "Gurmukhi MN", "Raavi", "Noto Sans Oriya", "Oriya Sangam MN", "Kalinga", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Hebrew", "Arial Hebrew", "Noto Sans Thai", "Thonburi", "Leelawadee UI", "Noto Sans Myanmar", "Myanmar Sangam MN", "Noto Sans Khmer", "Khmer Sangam MN", "Noto Sans Ethiopic", "Kefa", "Nyala", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", "Noto Sans Tamil", "InaiMathi", "Vijaya", "Latha", "Noto Sans Bengali", "Kohinoor Bangla", "Vrinda", "Noto Sans Telugu", "Kohinoor Telugu", "Gautami", "Noto Sans Gujarati", "Kohinoor Gujarati", "Shruti", "Noto Sans Kannada", "Tunga", "Noto Sans Malayalam", "Malayalam Sangam MN", "Kartika", "Noto Sans Gurmukhi", "Gurmukhi MN", "Raavi", "Noto Sans Oriya", "Oriya Sangam MN", "Kalinga", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Hebrew", "Arial Hebrew", "Noto Sans Thai", "Thonburi", "Leelawadee UI", "Noto Sans Myanmar", "Myanmar Sangam MN", "Noto Sans Khmer", "Khmer Sangam MN", "Noto Sans Ethiopic", "Kefa", "Nyala", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-canvas-dark: #070B12;
+  --color-surface-dark: #101827;
+  --color-surface-well: #0B111C;
+  --color-accent-teal: #2DD4BF;
+  --color-risk-safe: #10B981;
+  --color-risk-warn: #F59E0B;
+  --color-risk-danger: #EF4444;
+  --color-text-primary: #F1F5F9;
+  --color-text-secondary: #94A3B8;
 }
 
 @layer base {
@@ -23,20 +34,27 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0F294A;
+    background-color: #F4F7FA;
+    color: #0F172A;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     line-height: 1.6;
   }
 
   html.dark body {
-    background-color: #09111e;
-    color: #eef4fb;
+    background-color: #070B12;
+    color: #F1F5F9;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+  }
+
+  button,
+  nav,
+  [role="tab"],
+  [role="button"] {
+    font-family: var(--font-sans);
   }
 
   button,
@@ -51,7 +69,7 @@
   textarea:focus-visible,
   select:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #0F294A;
+    outline: 2px solid #0F766E;
     outline-offset: 2px;
   }
 
@@ -61,19 +79,24 @@
   html.dark textarea:focus-visible,
   html.dark select:focus-visible,
   html.dark [tabindex]:focus-visible {
-    outline: 2px solid #38BDF8;
+    outline: 2px solid #2DD4BF;
+    outline-offset: 2px;
   }
+}
+
+.font-brand {
+  font-family: var(--font-brand);
 }
 
 /* High-contrast accessibility mode */
 html.cyberkavach-high-contrast body {
-  background-color: #ffffff;
+  background-color: #FFFFFF;
   color: #000000;
 }
 
 html.cyberkavach-high-contrast.dark body {
-  background-color: #040914;
-  color: #ffffff;
+  background-color: #02050A;
+  color: #FFFFFF;
 }
 
 html.cyberkavach-high-contrast section,
@@ -83,7 +106,7 @@ html.cyberkavach-high-contrast footer,
 html.cyberkavach-high-contrast input,
 html.cyberkavach-high-contrast textarea,
 html.cyberkavach-high-contrast select {
-  border-color: #0F294A !important;
+  border-color: #0F172A !important;
 }
 
 html.cyberkavach-high-contrast.dark section,
@@ -93,7 +116,7 @@ html.cyberkavach-high-contrast.dark footer,
 html.cyberkavach-high-contrast.dark input,
 html.cyberkavach-high-contrast.dark textarea,
 html.cyberkavach-high-contrast.dark select {
-  border-color: #F97316 !important;
+  border-color: #2DD4BF !important;
 }
 
 .tabular-nums {
@@ -121,7 +144,7 @@ html.cyberkavach-high-contrast.dark select {
 }
 
 .animate-fade-in {
-  animation: fadeIn 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes optimisticSweep {
@@ -142,11 +165,11 @@ html.cyberkavach-high-contrast.dark select {
     display: none !important;
   }
   body {
-    background: #ffffff !important;
+    background: #FFFFFF !important;
     color: #000000 !important;
   }
   #risk-report-printable {
-    border: 1px solid #d4d4d8 !important;
+    border: 1px solid #D4D4D8 !important;
     box-shadow: none !important;
   }
 }

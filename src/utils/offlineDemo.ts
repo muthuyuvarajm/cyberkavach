@@ -14,45 +14,45 @@ export function buildPortableOfflineDemoHtml(): string {
   <title>CYBERKAVACH — Portable Offline Threat Inspector</title>
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #f4f7fa;
       --surface: #ffffff;
-      --surface-alt: #f1f5f9;
+      --surface-alt: #f8fafc;
       --border: #e2e8f0;
       --border-strong: #cbd5e1;
-      --text: #0f294a;
+      --text: #0f172a;
       --muted: #475569;
       --subtle: #64748b;
-      --accent: #0f294a;
-      --accent-hover: #091c34;
-      --accent-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --accent-soft: #f0fdfa;
       --accent-contrast: #ffffff;
       --danger: #dc2626;
-      --warn: #ea580c;
+      --warn: #d97706;
       --safe: #047857;
     }
     html[data-theme="dark"] {
-      --bg: #09111e;
-      --surface: #111b2b;
-      --surface-alt: #0b1320;
-      --border: #24344d;
-      --border-strong: #334866;
-      --text: #eef4fb;
-      --muted: #b2c4da;
-      --subtle: #8fa5c2;
-      --accent: #38bdf8;
-      --accent-hover: #7dd3fc;
-      --accent-soft: #0f294a;
-      --accent-contrast: #071526;
-      --danger: #f87171;
-      --warn: #fb923c;
-      --safe: #34d399;
+      --bg: #070b12;
+      --surface: #101827;
+      --surface-alt: #0b111c;
+      --border: #1e293b;
+      --border-strong: #2d3f59;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --subtle: #64748b;
+      --accent: #2dd4bf;
+      --accent-hover: #5eead4;
+      --accent-soft: #0f766e;
+      --accent-contrast: #042f2e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --safe: #10b981;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "DM Sans", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 16px;
       line-height: 1.55;
       min-height: 100vh;
@@ -326,7 +326,7 @@ export function buildPortableOfflineDemoHtml(): string {
           <option value="bn">বাংলা (Bengali)</option>
           <option value="mr">मराठी (Marathi)</option>
         </select>
-        <button type="button" id="themeToggle" class="theme-btn" aria-pressed="false">Dark Navy</button>
+        <button type="button" id="themeToggle" class="theme-btn" aria-pressed="false">Obsidian Dark</button>
       </div>
     </header>
 
@@ -595,7 +595,7 @@ export function buildPortableOfflineDemoHtml(): string {
       $('themeToggle').addEventListener('click', () => {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
-        $('themeToggle').textContent = isDark ? 'Dark Navy' : 'Light Theme';
+        $('themeToggle').textContent = isDark ? 'Obsidian Dark' : 'Light Theme';
         $('themeToggle').setAttribute('aria-pressed', String(!isDark));
       });
 

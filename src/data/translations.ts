@@ -175,7 +175,7 @@ export interface UiCopy {
 
 export const UI_TRANSLATIONS: Record<SupportedLanguage, UiCopy> = {
   en: {
-    tagline: 'Your shield against online scams.',
+    tagline: 'Detect. Defend. Stay Secure.',
     navOverview: 'Overview',
     navMessage: 'Message Checker',
     navUrl: 'Link Checker',

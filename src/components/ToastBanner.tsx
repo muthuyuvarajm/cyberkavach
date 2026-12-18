@@ -27,10 +27,10 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({
     tone === 'error' ? AlertTriangle : tone === 'info' ? Info : CheckCircle2;
   const iconClass =
     tone === 'error'
-      ? 'text-red-600 dark:text-red-300'
+      ? 'text-[#DC2626] dark:text-[#EF4444]'
       : tone === 'info'
-        ? 'text-[#0F294A] dark:text-[#38BDF8]'
-        : 'text-emerald-700 dark:text-emerald-400';
+        ? 'text-[#0F766E] dark:text-[#2DD4BF]'
+        : 'text-[#047857] dark:text-[#10B981]';
 
   const isCopyAction = Boolean(
     toast.actionLabel && toast.actionLabel.toLowerCase().includes('copy')
@@ -41,11 +41,11 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({
       role="status"
       aria-live="polite"
       data-testid="optimistic-toast"
-      className="fixed bottom-4 end-4 start-4 sm:start-auto z-50 sm:max-w-md bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#2d405e] ring-1 ring-black/5 dark:ring-white/10 rounded-xl shadow-xl px-4 py-3 flex items-center justify-between gap-3 animate-fade-in"
+      className="fixed bottom-4 end-4 start-4 sm:start-auto z-50 sm:max-w-md bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#2D3F59] rounded-xl shadow-xl px-4 py-3 flex items-center justify-between gap-3 animate-fade-in"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <Icon className={`w-4 h-4 shrink-0 ${iconClass}`} aria-hidden="true" />
-        <span className="text-xs sm:text-sm font-medium text-[#0F294A] dark:text-[#eef4fb] leading-snug">
+        <span className="text-xs sm:text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9] leading-snug">
           {toast.message}
         </span>
       </div>
@@ -56,7 +56,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({
             type="button"
             data-testid="optimistic-toast-action"
             onClick={toast.onAction}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-950/50 hover:bg-orange-100 dark:hover:bg-orange-900/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF] bg-teal-50 dark:bg-[#2DD4BF]/15 hover:bg-teal-100 dark:hover:bg-[#2DD4BF]/25 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             {isCopyAction ? (
               <Copy className="w-3 h-3" aria-hidden="true" />
@@ -70,7 +70,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({
           type="button"
           aria-label={closeLabel}
           onClick={onDismiss}
-          className="p-1 text-slate-400 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb] rounded-md transition-colors"
+          className="p-1 text-slate-400 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] rounded-md transition-colors"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>

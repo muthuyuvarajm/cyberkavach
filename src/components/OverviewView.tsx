@@ -39,7 +39,7 @@ import {
   detectQuickCheckTarget,
   filterScanHistory,
 } from '../utils/quickCheckHelpers';
-import heroSaffronShieldImg from '../assets/images/cyberkavach_hero_shield_1797447611283.jpg';
+import heroShieldImg from '../assets/images/emerald_titanium_shield_1797592069816.jpg';
 
 interface OverviewViewProps {
   language: SupportedLanguage;
@@ -64,17 +64,17 @@ const QUICK_SAMPLE_VALUES = {
 } as const;
 
 function riskTextColor(level: string): string {
-  if (level === 'Critical' || level === 'High') return 'text-red-700 dark:text-red-300 font-semibold';
-  if (level === 'Medium') return 'text-amber-700 dark:text-amber-300 font-semibold';
-  if (level === 'Safe') return 'text-emerald-700 dark:text-emerald-400 font-semibold';
-  return 'text-slate-700 dark:text-[#c7d6e8] font-medium';
+  if (level === 'Critical' || level === 'High') return 'text-[#DC2626] dark:text-[#EF4444] font-semibold';
+  if (level === 'Medium') return 'text-[#B45309] dark:text-[#F59E0B] font-semibold';
+  if (level === 'Safe' || level === 'Low') return 'text-[#047857] dark:text-[#10B981] font-semibold';
+  return 'text-slate-700 dark:text-[#CBD5E1] font-medium';
 }
 
 function riskBarColor(level: string): string {
-  if (level === 'Critical' || level === 'High') return 'bg-red-600 dark:bg-red-400';
-  if (level === 'Medium') return 'bg-amber-500 dark:bg-amber-400';
-  if (level === 'Safe') return 'bg-emerald-600 dark:bg-emerald-400';
-  return 'bg-slate-400 dark:bg-slate-500';
+  if (level === 'Critical' || level === 'High') return 'bg-[#DC2626] dark:bg-[#EF4444]';
+  if (level === 'Medium') return 'bg-[#D97706] dark:bg-[#F59E0B]';
+  if (level === 'Safe' || level === 'Low') return 'bg-[#047857] dark:bg-[#10B981]';
+  return 'bg-slate-400 dark:bg-[#64748B]';
 }
 
 function formatScanType(type: string, bundle: ExtendedUiBundle): string {
@@ -219,23 +219,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Editorial 2-Column Hero Split with Instant Smart Check */}
-      <section className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl shadow-[0_1px_3px_rgba(15,41,74,0.05)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+    <div className="space-y-7">
+      {/* Smart Check Hero & Instant Verification Workbench */}
+      <section className="bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-7">
           <div className="space-y-3.5">
-            <p className="text-xs font-bold tracking-wide text-orange-600 dark:text-orange-400">
+            <p className="text-xs font-medium tracking-wide text-[#0F766E] dark:text-[#2DD4BF]">
               {copy.tagline} · {langOption.nativeLabel}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl lg:text-[2.3rem] font-bold text-[#0F294A] dark:text-[#eef4fb] tracking-[-0.03em] leading-[1.14] text-balance">
+            <h1 className="font-display text-2xl sm:text-3xl lg:text-[2.25rem] font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.025em] leading-[1.16] text-balance">
               {copy.heroTitle}
             </h1>
-            <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#b2c4da] leading-relaxed max-w-xl">
+            <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#94A3B8] leading-relaxed max-w-xl">
               {copy.heroSubtitle}
             </p>
           </div>
 
-          {/* Instant Smart Quick-Check Bar */}
+          {/* Instant Smart Check Command Bar */}
           <div className="space-y-3">
             <form
               onSubmit={handleQuickSubmit}
@@ -244,23 +244,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             >
               <label
                 htmlFor="overview-quick-check"
-                className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-[#c7d6e8]"
+                className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-700 dark:text-[#CBD5E1]"
               >
                 <span>{bundle.quickCheckLabel}</span>
                 {quickPreview?.valid && (
                   <span
                     data-testid="quick-check-detected"
-                    className="font-mono text-[11px] font-semibold text-orange-600 dark:text-orange-400"
+                    className="font-mono text-[11px] font-medium text-[#0F766E] dark:text-[#2DD4BF]"
                   >
                     {bundle.routeLabel} {quickPreviewLabel}
                   </span>
                 )}
               </label>
 
-              <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-[#f8fafc] dark:bg-[#0b1320] border border-slate-300 dark:border-[#2d405e] focus-within:border-[#0F294A] dark:focus-within:border-[#38BDF8] focus-within:ring-2 focus-within:ring-[#0F294A]/15 dark:focus-within:ring-[#38BDF8]/20 transition-all">
+              <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] focus-within:border-[#0F766E] dark:focus-within:border-[#2DD4BF] focus-within:ring-2 focus-within:ring-[#0F766E]/15 dark:focus-within:ring-[#2DD4BF]/20 transition-all">
                 <div className="relative flex-1 min-w-0">
                   <Search
-                    className="w-4 h-4 text-slate-400 dark:text-[#7f94b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-4 h-4 text-slate-400 dark:text-[#94A3B8] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -272,13 +272,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       if (quickError) setQuickError(null);
                     }}
                     placeholder={bundle.quickCheckPlaceholder}
-                    className="w-full rounded-lg bg-transparent ps-9 pe-3 py-2 text-sm text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:outline-none"
+                    className="w-full rounded-lg bg-transparent ps-9 pe-3 py-2 text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8]/70 focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   data-testid="quick-check-submit"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors text-center shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[40px] text-sm font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] rounded-lg transition-colors text-center shrink-0"
                 >
                   {bundle.checkSafelyBtn}
                   <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
@@ -289,17 +289,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <p
                   role="alert"
                   data-testid="quick-check-error"
-                  className="text-xs font-medium text-red-700 dark:text-red-300"
+                  className="text-xs font-medium text-[#DC2626] dark:text-[#EF4444]"
                 >
                   {quickError}
                 </p>
               )}
             </form>
 
-            {/* Sample Quick Triggers + Offline Mode Toggle */}
+            {/* Sample Quick Triggers + Local-Only Mode Toggle */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-                <span className="text-slate-500 dark:text-[#8fa5c2]">{bundle.tryPrefix}</span>
+                <span className="text-slate-500 dark:text-[#94A3B8]">{bundle.tryPrefix}</span>
                 {quickSamples.map((sample) => (
                   <button
                     key={sample.id}
@@ -308,7 +308,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       setQuickInput(sample.value);
                       setQuickError(null);
                     }}
-                    className="text-[#0F294A] dark:text-[#c7d6e8] hover:text-orange-600 dark:hover:text-orange-400 underline decoration-slate-300 dark:decoration-[#334866] underline-offset-4 font-medium transition-colors whitespace-nowrap"
+                    className="text-[#0F172A] dark:text-[#F1F5F9] hover:text-[#0F766E] dark:hover:text-[#2DD4BF] underline decoration-slate-300 dark:decoration-[#2D3F59] underline-offset-4 font-medium transition-colors whitespace-nowrap"
                   >
                     {sample.label}
                   </button>
@@ -319,10 +319,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 type="button"
                 onClick={onToggleLocalOnly}
                 aria-pressed={localOnlyMode}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors text-center ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors text-center ${
                   localOnlyMode
-                    ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700/70 text-orange-800 dark:text-orange-300'
-                    : 'bg-white dark:bg-[#162236] border-slate-200 dark:border-[#2d405e] text-slate-600 dark:text-[#c7d6e8] hover:bg-slate-50 dark:hover:bg-[#1d2d47]'
+                    ? 'bg-teal-50 dark:bg-[#2DD4BF]/15 border-teal-400 dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
+                    : 'bg-[#F8FAFC] dark:bg-[#0B111C] border-slate-200 dark:border-[#2D3F59] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#162235]'
                 }`}
               >
                 <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -331,23 +331,25 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 dark:border-[#1e2c42] space-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500 dark:text-[#96abc6]">
+          <div className="pt-4 border-t border-slate-200 dark:border-[#1E293B] space-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-[#94A3B8]">
               <span>{bundle.badgeNoVisit}</span>
+              <span aria-hidden="true">·</span>
               <span>{bundle.badgeBilingual}</span>
+              <span aria-hidden="true">·</span>
               <span>{bundle.badgeNoPii}</span>
             </div>
-            <p className="text-xs font-semibold text-[#0F294A] dark:text-[#eef4fb]" data-testid="hero-disclaimer">
+            <p className="text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9]" data-testid="hero-disclaimer">
               {bundle.disclaimerText}
             </p>
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-[#071324] border-t lg:border-t-0 lg:border-s border-slate-200 dark:border-[#24344d] relative min-h-[240px] lg:min-h-full">
+        <div className="lg:col-span-5 bg-[#090F14] border-t lg:border-t-0 lg:border-s border-slate-200 dark:border-[#1E293B] relative min-h-[240px] lg:min-h-full">
           {!heroImgFailed ? (
             <>
               <img
-                src={heroSaffronShieldImg}
+                src={heroShieldImg}
                 alt={bundle.heroImgAlt}
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgFailed(true)}
@@ -355,65 +357,65 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 dark:bg-gradient-to-t dark:from-[#09111e]/55 dark:via-transparent dark:to-[#09111e]/15"
+                className="pointer-events-none absolute inset-0 dark:bg-gradient-to-t dark:from-[#090F14]/40 dark:via-transparent dark:to-transparent"
               />
             </>
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gradient-to-br from-[#0F294A] to-[#1a3b68] text-white">
+            <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-[#090F14] text-[#F1F5F9]">
               <CyberkavachLogo size={56} className="mb-3" />
-              <span className="font-display text-sm font-semibold">CyberKavach</span>
+              <span className="font-brand text-sm tracking-wider">CYBERKAVACH</span>
             </div>
           )}
         </div>
       </section>
 
-      {/* Full-Width 4-Column Operational Ledger */}
+      {/* Full-Width 4-Column Telemetry Ledger */}
       <section
         aria-label={getUiText(bundle, 'overviewMetricsAriaLabel')}
-        className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl shadow-[0_1px_2px_rgba(15,41,74,0.04)] divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-[#24344d] overflow-hidden"
+        className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-2xl divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-[#1E293B] overflow-hidden"
       >
         <a
           href="#recent-scan-history"
-          className="p-5 sm:p-6 space-y-1.5 hover:bg-slate-50/80 dark:hover:bg-[#162236]/70 transition-colors block"
+          className="p-5 sm:p-6 space-y-1.5 hover:bg-slate-50 dark:hover:bg-[#162235] transition-colors block"
         >
-          <div className="text-xs text-slate-500 dark:text-[#96abc6] flex items-center justify-between gap-2">
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8] flex items-center justify-between gap-2">
             <span>{bundle.checksRunLabel}</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f94b0]" aria-hidden="true" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-[#0F294A] dark:text-[#eef4fb]">
+          <div className="text-2xl font-bold font-mono tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
             {scanHistory.length}
           </div>
-          <div className="text-xs text-slate-500 dark:text-[#8fa5c2]">
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8]">
             {scanHistory.length > 0 ? bundle.checksRunSubSaved : bundle.checksRunSubReady}
           </div>
         </a>
         <div className="p-5 sm:p-6 space-y-1.5">
-          <div className="text-xs text-slate-500 dark:text-[#96abc6]">{bundle.threatsSpottedLabel}</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-red-700 dark:text-red-300">
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8]">{bundle.threatsSpottedLabel}</div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-[#DC2626] dark:text-[#EF4444]">
             {highRiskCount}
           </div>
-          <div className="text-xs text-slate-500 dark:text-[#8fa5c2]">{bundle.threatsSpottedSub}</div>
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8]">{bundle.threatsSpottedSub}</div>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('community')}
-          className="p-5 sm:p-6 space-y-1.5 text-start hover:bg-slate-50/80 dark:hover:bg-[#162236]/70 transition-colors"
+          className="p-5 sm:p-6 space-y-1.5 text-start hover:bg-slate-50 dark:hover:bg-[#162235] transition-colors"
         >
-          <div className="text-xs text-slate-500 dark:text-[#96abc6] flex items-center justify-between gap-2">
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8] flex items-center justify-between gap-2">
             <span>{bundle.recentReportsNav}</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f94b0]" aria-hidden="true" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-orange-600 dark:text-orange-400">
+          <div className="text-2xl font-bold font-mono tabular-nums text-[#0F766E] dark:text-[#2DD4BF]">
             {totalReportsCount}
           </div>
-          <div className="text-xs text-slate-500 dark:text-[#8fa5c2]">{bundle.trackedAlertsSub}</div>
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8]">{bundle.trackedAlertsSub}</div>
         </button>
         <div className="p-5 sm:p-6 space-y-1.5">
-          <div className="text-xs text-slate-500 dark:text-[#96abc6]">{bundle.detailsMaskedLabel}</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-[#0F294A] dark:text-[#38BDF8]">
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8]">{bundle.detailsMaskedLabel}</div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-[#047857] dark:text-[#10B981]">
             {totalRedactions}
           </div>
-          <div className="text-xs text-slate-500 dark:text-[#8fa5c2]">
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8]">
             {totalRedactions > 0 ? bundle.detailsMaskedSubActive : bundle.detailsMaskedSubReady}
           </div>
         </div>
@@ -423,17 +425,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       <section className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#eef4fb]">
+            <h2 className="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {copy.toolsHeading}
             </h2>
-            <span className="text-xs text-slate-500 dark:text-[#96abc6]">
+            <span className="text-xs text-slate-500 dark:text-[#94A3B8]">
               {copy.toolsSubheading}
             </span>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('guide')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline text-end"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:underline text-end"
           >
             {bundle.howToUseWebsiteBtn}
             <ArrowRight className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
@@ -446,27 +448,27 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               key={id}
               type="button"
               onClick={() => onNavigate(id)}
-              className="text-start p-5 bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] hover:border-[#0F294A] dark:hover:border-[#38BDF8] rounded-2xl shadow-[0_1px_2px_rgba(15,41,74,0.04)] hover:shadow-md transition-all duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-5 group"
+              className="text-start p-5 bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] hover:border-[#0F766E] dark:hover:border-[#2DD4BF] rounded-2xl transition-colors flex flex-col justify-between gap-5 group"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-[#162236] border border-blue-200/80 dark:border-[#2d405e] flex items-center justify-center text-[#0F294A] dark:text-[#38BDF8] group-hover:bg-[#0F294A] group-hover:text-white dark:group-hover:bg-[#38BDF8] dark:group-hover:text-[#071526] transition-colors">
+                  <span className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[#0B111C] border border-slate-200 dark:border-[#2D3F59] flex items-center justify-center text-[#0F766E] dark:text-[#2DD4BF] group-hover:bg-[#0F766E] group-hover:text-white dark:group-hover:bg-[#2DD4BF] dark:group-hover:text-[#042F2E] transition-colors">
                     <Icon className="w-4 h-4" aria-hidden="true" />
                   </span>
-                  <span className="font-mono text-[11px] font-semibold text-orange-600 dark:text-orange-400 tabular-nums">
+                  <span className="font-mono text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF] tabular-nums">
                     {num}
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb] group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                  <h3 className="font-display text-base font-bold text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#0F766E] dark:group-hover:text-[#2DD4BF] transition-colors">
                     {title}
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-[#94A3B8] leading-relaxed">
                     {desc}
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-[#0F294A] dark:text-[#38BDF8] inline-flex items-center gap-1">
+              <span className="text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#0F766E] dark:group-hover:text-[#2DD4BF] inline-flex items-center gap-1">
                 {cta}
                 <ArrowRight
                   className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 shrink-0"
@@ -479,14 +481,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         {/* QR Safety & Multilingual Translator Strips */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <QrCode className="w-5 h-5 text-orange-600 dark:text-orange-400 mt-0.5 shrink-0" aria-hidden="true" />
+              <QrCode className="w-5 h-5 text-[#0F766E] dark:text-[#2DD4BF] mt-0.5 shrink-0" aria-hidden="true" />
               <div className="space-y-1">
-                <h3 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb]">
+                <h3 className="font-display text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                   {copy.navQr}
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-[#94A3B8] leading-relaxed">
                   {bundle.cardQrDesc}
                 </p>
               </div>
@@ -494,21 +496,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('qr')}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-100 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] text-xs sm:text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-100 dark:hover:bg-[#162235] rounded-xl transition-colors text-center shrink-0"
             >
               {bundle.cardQrCta}
-              <ArrowRight className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0 rtl:rotate-180" aria-hidden="true" />
+              <ArrowRight className="w-4 h-4 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 rtl:rotate-180" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <Languages className="w-5 h-5 text-[#0F294A] dark:text-[#38BDF8] mt-0.5 shrink-0" aria-hidden="true" />
+              <Languages className="w-5 h-5 text-[#0F766E] dark:text-[#2DD4BF] mt-0.5 shrink-0" aria-hidden="true" />
               <div className="space-y-1">
-                <h3 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb]">
+                <h3 className="font-display text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                   {copy.navTranslate}
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-[#b2c4da] leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-[#94A3B8] leading-relaxed">
                   {bundle.cardTranslateDesc}
                 </p>
               </div>
@@ -516,27 +518,27 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('translate')}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb] bg-[#f8fafc] dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-100 dark:hover:bg-[#1d2d47] rounded-xl transition-colors text-center shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] text-xs sm:text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-100 dark:hover:bg-[#162235] rounded-xl transition-colors text-center shrink-0"
             >
               {copy.translateBtn}
-              <ArrowRight className="w-4 h-4 text-[#0F294A] dark:text-[#38BDF8] shrink-0 rtl:rotate-180" aria-hidden="true" />
+              <ArrowRight className="w-4 h-4 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 rtl:rotate-180" aria-hidden="true" />
             </button>
           </div>
         </div>
       </section>
 
-      {/* Recent Scan History Table */}
+      {/* Recent Scan History Ledger */}
       <section
         id="recent-scan-history"
-        className="bg-white dark:bg-[#111b2b] border border-slate-200 dark:border-[#24344d] rounded-2xl overflow-hidden"
+        className="bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-2xl overflow-hidden"
       >
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-[#24344d] space-y-3">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-[#1E293B] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-bold text-[#0F294A] dark:text-[#eef4fb]">
+              <h2 className="font-display text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 {copy.recentHistoryHeading}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-[#96abc6]">
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
                 {copy.recentHistorySubtitle}
               </p>
             </div>
@@ -546,16 +548,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 disabled={scanHistory.length === 0}
                 onClick={handleExportReport}
                 aria-label={getUiText(bundle, 'exportReportAriaLabel')}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-colors text-center"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-100 dark:hover:bg-[#162235] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-colors text-center"
               >
                 {exportedRecently ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                    <Check className="w-3.5 h-3.5 text-[#047857] dark:text-[#10B981]" aria-hidden="true" />
                     {bundle.reportDownloadedBtn}
                   </>
                 ) : (
                   <>
-                    <Download className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+                    <Download className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF]" aria-hidden="true" />
                     {copy.exportReportBtn}
                   </>
                 )}
@@ -565,7 +567,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   type="button"
                   onClick={onClearLocalHistory}
                   data-testid="clear-scan-history-btn"
-                  className="text-xs font-medium text-slate-600 dark:text-[#96abc6] hover:text-red-700 dark:hover:text-red-300 transition-colors whitespace-nowrap shrink-0"
+                  className="text-xs font-medium text-slate-600 dark:text-[#94A3B8] hover:text-[#DC2626] dark:hover:text-[#EF4444] transition-colors whitespace-nowrap shrink-0"
                 >
                   {scanHistory.some((item) => item.source === 'cloud')
                     ? bundle.clearAllHistoryBtn
@@ -579,7 +581,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <div className="relative flex-1 max-w-xs">
                 <Search
-                  className="w-3.5 h-3.5 text-slate-400 dark:text-[#7f94b0] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -588,14 +590,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   onChange={(e) => setHistorySearch(e.target.value)}
                   aria-label={bundle.historySearchPlaceholder}
                   placeholder={bundle.historySearchPlaceholder}
-                  className="w-full rounded-lg border border-slate-300 dark:border-[#2d405e] bg-white dark:bg-[#0b1320] ps-8 pe-3 py-1.5 text-xs text-[#0F294A] dark:text-[#eef4fb] placeholder:text-slate-400 dark:placeholder:text-[#7f94b0] focus:border-[#0F294A] dark:focus:border-[#38BDF8] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 dark:border-[#2D3F59] bg-white dark:bg-[#0B111C] ps-8 pe-3 py-1.5 text-xs text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8]/70 focus:border-[#0F766E] dark:focus:border-[#2DD4BF] focus:outline-none"
                 />
               </div>
 
               <div
                 role="tablist"
                 aria-label={getUiText(bundle, 'filterHistoryAriaLabel')}
-                className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0b1320] rounded-lg self-start"
+                className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-lg self-start"
               >
                 {(
                   [
@@ -615,8 +617,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       onClick={() => setHistoryFilter(tab.id)}
                       className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                         active
-                          ? 'bg-[#0F294A] dark:bg-[#38BDF8] text-white dark:text-[#071526]'
-                          : 'text-slate-600 dark:text-[#96abc6] hover:text-[#0F294A] dark:hover:text-[#eef4fb]'
+                          ? 'bg-[#0F172A] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
+                          : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                       }`}
                     >
                       {tab.label}
@@ -632,42 +634,42 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="p-7 sm:p-8 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-start">
               <div className="space-y-1">
-                <span className="font-mono text-[11px] font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                <span className="font-mono text-xs font-semibold text-[#0F766E] dark:text-[#2DD4BF] tabular-nums">
                   01
                 </span>
-                <p className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                   {bundle.onboarding01Title}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-[#96abc6] leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-[#94A3B8] leading-relaxed">
                   {bundle.onboarding01Desc}
                 </p>
               </div>
               <div className="space-y-1">
-                <span className="font-mono text-[11px] font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                <span className="font-mono text-xs font-semibold text-[#0F766E] dark:text-[#2DD4BF] tabular-nums">
                   02
                 </span>
-                <p className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                   {bundle.onboarding02Title}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-[#96abc6] leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-[#94A3B8] leading-relaxed">
                   {bundle.onboarding02Desc}
                 </p>
               </div>
               <div className="space-y-1">
-                <span className="font-mono text-[11px] font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                <span className="font-mono text-xs font-semibold text-[#0F766E] dark:text-[#2DD4BF] tabular-nums">
                   03
                 </span>
-                <p className="text-sm font-semibold text-[#0F294A] dark:text-[#eef4fb]">
+                <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                   {bundle.onboarding03Title}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-[#96abc6] leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-[#94A3B8] leading-relaxed">
                   {bundle.onboarding03Desc}
                 </p>
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-100 dark:border-[#1e2c42] flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500 dark:text-[#96abc6]">
+            <div className="pt-4 border-t border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
                 {bundle.onboardingTryPrompt}
               </p>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -677,7 +679,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   onClick={() =>
                     onQuickCheck('url', 'http://sbi-kyc-verify-update.xyz/pan-login')
                   }
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 bg-orange-600 hover:bg-orange-700 dark:bg-orange-400 dark:hover:bg-orange-300 rounded-lg transition-colors text-center"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[38px] text-xs font-medium text-white dark:text-[#042F2E] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:hover:bg-[#5EEAD4] rounded-lg transition-colors text-center"
                 >
                   {bundle.tryExampleBtn}
                   <ArrowRight className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
@@ -685,7 +687,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('message')}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0F294A] dark:text-[#eef4fb] bg-white dark:bg-[#162236] border border-slate-300 dark:border-[#2d405e] hover:bg-slate-50 dark:hover:bg-[#1d2d47] rounded-lg transition-colors text-center"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-100 dark:hover:bg-[#162235] rounded-lg transition-colors text-center"
                 >
                   {bundle.openModulePrefix} {copy.navMessage}
                 </button>
@@ -694,7 +696,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         ) : filteredHistory.length === 0 ? (
           <div className="p-8 text-center space-y-2">
-            <p className="text-sm font-medium text-[#0F294A] dark:text-[#eef4fb]">
+            <p className="text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9]">
               {bundle.noMatchingHistory}
             </p>
             <button
@@ -703,7 +705,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 setHistoryFilter('all');
                 setHistorySearch('');
               }}
-              className="text-xs font-medium text-orange-600 dark:text-orange-400 hover:underline"
+              className="text-xs font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:underline"
             >
               {bundle.resetFiltersBtn}
             </button>
@@ -712,7 +714,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-[#24344d] bg-[#f8fafc] dark:bg-[#0b1320] text-xs font-semibold text-slate-500 dark:text-[#96abc6]">
+                <tr className="border-b border-slate-200 dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B111C] text-xs font-medium text-slate-600 dark:text-[#94A3B8]">
                   <th className="py-2.5 px-6">{bundle.historyColChannel}</th>
                   <th className="py-2.5 px-4">{bundle.historyColContent}</th>
                   <th className="py-2.5 px-4">{bundle.historyColClassification}</th>
@@ -720,7 +722,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <th className="py-2.5 px-6 text-end">{bundle.historyColAction}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-[#1e2c42] text-sm">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
                 {filteredHistory.slice(0, 10).map((item) => {
                   const filledSegs =
                     item.riskScore >= 80
@@ -733,16 +735,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                             ? 2
                             : 1;
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/80 dark:hover:bg-[#162236]/60 transition-colors">
-                      <td className="py-3 px-6 whitespace-nowrap text-xs font-medium text-slate-700 dark:text-[#c7d6e8]">
+                    <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-[#162235]/70 transition-colors">
+                      <td className="py-3 px-6 whitespace-nowrap text-xs font-medium text-slate-700 dark:text-[#CBD5E1]">
                         {formatScanType(item.scanType, bundle)}
                       </td>
                       <td className="py-3 px-4 max-w-md">
-                        <div className="truncate text-[#0F294A] dark:text-[#eef4fb] font-mono text-xs">
+                        <div className="truncate text-[#0F172A] dark:text-[#F1F5F9] font-mono text-xs">
                           {item.previewSnippet}
                         </div>
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-xs text-slate-600 dark:text-[#b2c4da]">
+                      <td className="py-3 px-4 whitespace-nowrap text-xs text-slate-600 dark:text-[#94A3B8]">
                         {localizeOfflineScamCategory(item.scamType, bundle, item.riskScore)}
                       </td>
                       <td className="py-3 px-4 text-end whitespace-nowrap font-mono tabular-nums text-xs">
@@ -757,7 +759,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                 className={`h-1.5 rounded-[1px] ${
                                   seg <= filledSegs
                                     ? riskBarColor(item.riskLevel)
-                                    : 'bg-slate-200 dark:bg-[#1e2c42]'
+                                    : 'bg-slate-200 dark:bg-[#0B111C]'
                                 }`}
                               />
                             ))}
@@ -774,7 +776,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           aria-label={getUiText(bundle, 'deleteScanAriaLabel', {
                             scamType: localizeOfflineScamCategory(item.scamType, bundle, item.riskScore),
                           })}
-                          className="p-1.5 text-slate-400 dark:text-[#7f94b0] hover:text-red-700 dark:hover:text-red-300 rounded transition-colors"
+                          className="p-1.5 text-slate-400 dark:text-[#94A3B8] hover:text-[#DC2626] dark:hover:text-[#EF4444] rounded transition-colors"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>

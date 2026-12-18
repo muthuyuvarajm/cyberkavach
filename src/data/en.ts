@@ -540,7 +540,7 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
     'Local-Only Mode is active. Using cached translations only — uncached languages display in English.',
   languageChangedAnnouncement: 'Language switched to {language}',
   heroImgAlt:
-    'CyberKavach glowing saffron shield blocking fake SMS, QR code, malicious link, and UPI scam alerts',
+    'Luminous emerald-green glass and brushed titanium 3D CyberKavach shield with a white checkmark stopping crimson threats while protecting messages, links, QR codes, and UPI payments',
   skipToContentLabel: 'Skip to main content',
   navAriaLabel: 'Primary security modules',
   closeModalAriaLabel: 'Close sign-in dialog',

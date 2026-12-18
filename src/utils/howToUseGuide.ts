@@ -128,7 +128,7 @@ export const ARCHITECTURE_LAYERS: ArchitectureLayer[] = [
   {
     name: 'Browser Layer (On-Device)',
     role: 'Runs locally before any network call',
-    items: 'QR image decoder, PII auto-masker, instant phishing & UPI rules, 57 UI languages, Light/Dark Navy & Text+ controls.',
+    items: 'QR image decoder, PII auto-masker, instant phishing & UPI rules, 57 UI languages, Light/Obsidian Dark & Text+ controls.',
   },
   {
     name: 'Server Layer (Protected API)',
@@ -322,7 +322,7 @@ export const GUIDE_FAQS: GuideFaqItem[] = [
     id: 'languages-accessibility',
     question: 'How do I change language, theme, or text size?',
     answer:
-      'Use the header bar right at the top to toggle EN | தமிழ், switch across 57 UI languages (including RTL scripts), Light or Dark Navy theme, larger Text+, and High-Contrast mode.',
+      'Use the header bar right at the top to toggle EN | தமிழ், switch across 57 UI languages (including RTL scripts), Light or Obsidian Dark theme, larger Text+, and High-Contrast mode.',
     keywords: ['language', 'hindi', 'tamil', 'arabic', 'dark', 'font', 'text', 'contrast', 'accessibility'],
   },
   {
