@@ -7,6 +7,7 @@ import {
   getDocs,
   increment,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -34,10 +35,16 @@ import {
   buildOfflineHeuristicReport,
   classifyRiskLevel,
   computeIndicatorHash,
+  mergeAiAndHeuristicScores,
   type RiskLevel,
   type ScanType,
 } from '../utils/threatEngine';
 import { redactSensitiveInfo } from '../utils/privacy';
+import {
+  buildPrivacySafeAnalyzePayload,
+  buildPrivacySafeTranslateReportPayload,
+  buildPrivacySafeTranslateTextPayload,
+} from '../utils/geminiHelpers';
 import {
   isSupportedTranslationLanguage,
   isSupportedUiLanguage,
@@ -132,15 +139,6 @@ export async function checkAdminRole(user: User | null): Promise<boolean> {
     return false;
   }
   try {
-    const tokenResult = await user.getIdTokenResult();
-    if (tokenResult.claims?.admin === true || tokenResult.claims?.role === 'admin') {
-      return true;
-    }
-  } catch {
-    // Fall back to Firestore admin registry lookup
-  }
-
-  try {
     const adminDoc = await getDoc(doc(db, 'admins', user.uid));
     return adminDoc.exists();
   } catch {
@@ -171,16 +169,18 @@ export async function analyzeDigitalContent(params: {
   const { scanType, content, language, redactPii, localOnly = false } = params;
   const trimmed = content.trim();
 
+  const localRedaction = redactSensitiveInfo(trimmed);
+  const displayRedaction = redactPii
+    ? localRedaction
+    : { redactedText: localRedaction.redactedText, redactionCount: 0, detectedTypes: [] };
+  const localOffline = buildOfflineHeuristicReport(scanType, trimmed);
+
   if (localOnly) {
-    const redaction = redactPii
-      ? redactSensitiveInfo(trimmed)
-      : { redactedText: trimmed, redactionCount: 0, detectedTypes: [] };
-    const offline = buildOfflineHeuristicReport(scanType, trimmed);
     return {
       scanType,
       language,
-      ...offline,
-      redaction,
+      ...localOffline,
+      redaction: displayRedaction,
       analyzedAt: new Date().toISOString(),
       analysisMode: 'local_only',
     };
@@ -195,15 +195,16 @@ export async function analyzeDigitalContent(params: {
   } else {
     try {
       const headers = await getAuthJsonHeaders();
+      const safeBody = buildPrivacySafeAnalyzePayload({
+        scanType,
+        content: trimmed,
+        language,
+        redactPii,
+      });
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers,
-        body: JSON.stringify({
-          scanType,
-          content: trimmed,
-          language,
-          redactPii,
-        }),
+        body: JSON.stringify(safeBody),
       });
 
       payload = (await response.json().catch(() => ({ error: 'Invalid server response' }))) as Record<
@@ -218,21 +219,38 @@ export async function analyzeDigitalContent(params: {
   }
 
   if (responseOk && typeof payload.riskScore === 'number') {
+    const aiResult = payload as unknown as AnalysisReport;
+    const effectiveHeuristicScore = Math.max(
+      localOffline.heuristicScore,
+      typeof aiResult.heuristicScore === 'number' ? aiResult.heuristicScore : 0
+    );
+    const aiRawScore =
+      typeof aiResult.aiRiskScore === 'number' ? aiResult.aiRiskScore : aiResult.riskScore;
+    const combinedScore = Math.max(
+      aiResult.riskScore,
+      mergeAiAndHeuristicScores(effectiveHeuristicScore, aiRawScore)
+    );
     return {
-      ...(payload as unknown as AnalysisReport),
+      ...aiResult,
+      riskScore: combinedScore,
+      heuristicScore: effectiveHeuristicScore,
+      riskLevel: classifyRiskLevel(combinedScore),
+      heuristicSignals:
+        localOffline.heuristicSignals.length > aiResult.heuristicSignals.length
+          ? localOffline.heuristicSignals
+          : aiResult.heuristicSignals,
+      qrHeuristic: !redactPii && localOffline.qrHeuristic ? localOffline.qrHeuristic : aiResult.qrHeuristic,
+      redaction: localRedaction,
       analysisMode: 'ai_hybrid',
     };
   }
 
   // Honest fallback: display exact upstream error banner alongside deterministic structural signals
-  const redaction = redactPii
-    ? redactSensitiveInfo(trimmed)
-    : { redactedText: trimmed, redactionCount: 0, detectedTypes: [] };
-  const urlHeuristic = scanType === 'url' ? analyzeUrlHeuristics(trimmed) : undefined;
-  const msgHeuristic = scanType === 'message' ? analyzeMessageHeuristics(trimmed) : undefined;
-  const qrHeuristic = scanType === 'qr' ? analyzeQrPayload(trimmed) : undefined;
-  const score = urlHeuristic?.riskScore ?? msgHeuristic?.riskScore ?? qrHeuristic?.riskScore ?? 0;
-  const signals = urlHeuristic?.signals ?? msgHeuristic?.signals ?? qrHeuristic?.signals ?? [];
+  const urlHeuristic = localOffline.urlHeuristic;
+  const msgHeuristic = localOffline.msgHeuristic;
+  const qrHeuristic = localOffline.qrHeuristic;
+  const score = localOffline.riskScore;
+  const signals = localOffline.heuristicSignals;
   const level = classifyRiskLevel(score);
 
   return {
@@ -273,7 +291,7 @@ export async function analyzeDigitalContent(params: {
     urlHeuristic,
     msgHeuristic,
     qrHeuristic,
-    redaction,
+    redaction: displayRedaction,
     analyzedAt: new Date().toISOString(),
     analysisMode: 'local_only',
     aiNotice:
@@ -289,7 +307,11 @@ export async function translateTextContent(params: {
   targetLanguage: TranslationLanguageCode;
   sourceLanguage?: TranslationLanguageCode | 'auto';
   redactPii: boolean;
+  localOnly?: boolean;
 }): Promise<TextTranslationResult> {
+  if (params.localOnly) {
+    throw new Error('Local-Only Mode is active. Turn off Local-Only Mode to translate via AI.');
+  }
   if (await shouldDeferUnauthAiCall()) {
     throw new Error('Sign-in required for AI endpoints on this deployment.');
   }
@@ -297,16 +319,16 @@ export async function translateTextContent(params: {
   let response: Response;
   try {
     const headers = await getAuthJsonHeaders();
+    const safePayload = buildPrivacySafeTranslateTextPayload({
+      content: params.content,
+      targetLanguage: params.targetLanguage,
+      sourceLanguage: params.sourceLanguage ?? 'auto',
+      redactPii: params.redactPii,
+    });
     response = await fetch('/api/translate', {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        mode: 'text',
-        content: params.content.trim(),
-        targetLanguage: params.targetLanguage,
-        sourceLanguage: params.sourceLanguage ?? 'auto',
-        redactPii: params.redactPii,
-      }),
+      body: JSON.stringify(safePayload),
     });
   } catch {
     throw new Error('Unable to reach the translation service. Check your connection and try again.');
@@ -331,11 +353,15 @@ export async function translateTextContent(params: {
 export async function translateAnalysisReport(params: {
   report: AnalysisReport;
   targetLanguage: TranslationLanguageCode;
+  localOnly?: boolean;
 }): Promise<{
   report: AnalysisReport;
   targetLanguage: TranslationLanguageCode;
   targetLanguageLabel: string;
 }> {
+  if (params.localOnly) {
+    throw new Error('Local-Only Mode is active. Turn off Local-Only Mode to translate reports.');
+  }
   if (await shouldDeferUnauthAiCall()) {
     throw new Error('Sign-in required for AI endpoints on this deployment.');
   }
@@ -343,25 +369,14 @@ export async function translateAnalysisReport(params: {
   let response: Response;
   try {
     const headers = await getAuthJsonHeaders();
+    const safePayload = buildPrivacySafeTranslateReportPayload({
+      targetLanguage: params.targetLanguage,
+      report: params.report,
+    });
     response = await fetch('/api/translate', {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        mode: 'report',
-        targetLanguage: params.targetLanguage,
-        report: {
-          scamType: params.report.scamType,
-          verdictHeadline: params.report.verdictHeadline,
-          summary: params.report.summary,
-          redFlags: params.report.redFlags,
-          recommendedActions: params.report.recommendedActions,
-          heuristicSignals: params.report.heuristicSignals.map((s) => ({
-            id: s.id,
-            title: s.title,
-            detail: s.detail,
-          })),
-        },
-      }),
+      body: JSON.stringify(safePayload),
     });
   } catch {
     throw new Error('Unable to reach the translation service. Check your connection and try again.');
@@ -878,6 +893,7 @@ export async function fetchCloudTranslationHistory(uid: string): Promise<Transla
     const q = query(
       collection(db, 'users', uid, 'translations'),
       where('userId', '==', uid),
+      orderBy('createdAt', 'desc'),
       limit(25)
     );
     const snap = await getDocs(q);
@@ -957,19 +973,24 @@ export async function deleteCloudTranslationRecord(
 export async function deleteAllCloudTranslationRecords(uid: string): Promise<number> {
   const path = `users/${uid}/translations`;
   try {
-    const q = query(
-      collection(db, 'users', uid, 'translations'),
-      where('userId', '==', uid),
-      limit(100)
-    );
-    const snap = await getDocs(q);
-    if (snap.empty) return 0;
-    const batch = writeBatch(db);
-    snap.docs.forEach((docSnap) => {
-      batch.delete(docSnap.ref);
-    });
-    await batch.commit();
-    return snap.size;
+    let totalDeleted = 0;
+    while (true) {
+      const q = query(
+        collection(db, 'users', uid, 'translations'),
+        where('userId', '==', uid),
+        limit(250)
+      );
+      const snap = await getDocs(q);
+      if (snap.empty) break;
+      const batch = writeBatch(db);
+      snap.docs.forEach((docSnap) => {
+        batch.delete(docSnap.ref);
+      });
+      await batch.commit();
+      totalDeleted += snap.size;
+      if (snap.size < 250) break;
+    }
+    return totalDeleted;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -982,6 +1003,7 @@ export async function fetchCloudScanHistory(uid: string): Promise<ScanHistoryIte
     const q = query(
       collection(db, 'users', uid, 'scans'),
       where('userId', '==', uid),
+      orderBy('createdAt', 'desc'),
       limit(25)
     );
     const snap = await getDocs(q);
@@ -1062,19 +1084,24 @@ export async function deleteCloudScanRecord(uid: string, scanId: string): Promis
 export async function deleteAllCloudScanRecords(uid: string): Promise<number> {
   const path = `users/${uid}/scans`;
   try {
-    const q = query(
-      collection(db, 'users', uid, 'scans'),
-      where('userId', '==', uid),
-      limit(100)
-    );
-    const snap = await getDocs(q);
-    if (snap.empty) return 0;
-    const batch = writeBatch(db);
-    snap.docs.forEach((docSnap) => {
-      batch.delete(docSnap.ref);
-    });
-    await batch.commit();
-    return snap.size;
+    let totalDeleted = 0;
+    while (true) {
+      const q = query(
+        collection(db, 'users', uid, 'scans'),
+        where('userId', '==', uid),
+        limit(250)
+      );
+      const snap = await getDocs(q);
+      if (snap.empty) break;
+      const batch = writeBatch(db);
+      snap.docs.forEach((docSnap) => {
+        batch.delete(docSnap.ref);
+      });
+      await batch.commit();
+      totalDeleted += snap.size;
+      if (snap.size < 250) break;
+    }
+    return totalDeleted;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -1156,8 +1183,9 @@ export async function submitCommunityScamReport(
   }
 ): Promise<CommunityScamReport> {
   // Privacy-first sanitization & canonical hash deduplication
+  const rawTrimmedIndicator = input.indicator.trim();
   const title = redactSensitiveInfo(input.title.trim()).redactedText.trim().slice(0, 120);
-  const indicator = redactSensitiveInfo(input.indicator.trim()).redactedText.trim().slice(0, 280);
+  const indicator = redactSensitiveInfo(rawTrimmedIndicator).redactedText.trim().slice(0, 280);
   const description = redactSensitiveInfo(input.description.trim()).redactedText.trim().slice(0, 600);
   const reporterAlias = 'Verified Member';
 
@@ -1171,54 +1199,57 @@ export async function submitCommunityScamReport(
     throw new Error('Scam description must be at least 10 characters after privacy masking.');
   }
 
-  const indicatorHash = computeIndicatorHash(indicator);
-  const reportId = indicatorHash;
-  const path = `scamReports/${reportId}`;
-  const reportRef = doc(db, 'scamReports', reportId);
+  const isPurePlaceholder = /^\[REDACTED_[A-Z0-9_]+\]$/.test(indicator);
+  const canonicalHash = isPurePlaceholder
+    ? computeIndicatorHash(rawTrimmedIndicator)
+    : computeIndicatorHash(indicator);
+
+  let targetReportId = isPurePlaceholder ? makeCleanId('rpt') : canonicalHash;
+  let path = `scamReports/${targetReportId}`;
 
   try {
-    let existingSnap: Awaited<ReturnType<typeof getDoc>> | null = null;
-    try {
-      existingSnap = await getDoc(reportRef);
-    } catch {
-      // A permission error on getDoc indicates a non-public pending/dismissed report with the same indicator hash
-      return {
-        id: reportId,
-        title,
-        category: input.category,
-        indicator,
-        description,
-        riskLevel: input.riskLevel,
-        status: 'pending_review',
-        visibility: 'public',
-        reporterId: user.uid,
-        reporterAlias,
-        confirmCount: 1,
-        createdAt: new Date().toISOString(),
-      };
-    }
-
-    if (existingSnap?.exists()) {
-      const existingData = existingSnap.data();
-      const mappedExisting = mapScamReportSnapshotDoc({
-        id: existingSnap.id,
-        data: () => existingData as Record<string, unknown>,
-      });
-      if (mappedExisting.status === 'verified_threat' && mappedExisting.reporterId !== user.uid) {
-        await confirmCommunityScamSighting(user, reportId).catch(() => undefined);
-        return {
-          ...mappedExisting,
-          confirmCount: mappedExisting.confirmCount + 1,
-        };
+    if (!isPurePlaceholder) {
+      let existingSnap: Awaited<ReturnType<typeof getDoc>> | null = null;
+      let permissionBlockedOnCanonical = false;
+      try {
+        existingSnap = await getDoc(doc(db, 'scamReports', targetReportId));
+      } catch {
+        // Canonical hash doc is private pending_review / dismissed from another user: persist under a unique doc ID
+        permissionBlockedOnCanonical = true;
       }
-      return mappedExisting;
+
+      if (permissionBlockedOnCanonical) {
+        targetReportId = makeCleanId('rpt');
+        path = `scamReports/${targetReportId}`;
+      } else if (existingSnap?.exists()) {
+        const existingData = existingSnap.data();
+        const mappedExisting = mapScamReportSnapshotDoc({
+          id: existingSnap.id,
+          data: () => existingData as Record<string, unknown>,
+        });
+        if (mappedExisting.status === 'verified_threat' && mappedExisting.reporterId !== user.uid) {
+          try {
+            await confirmCommunityScamSighting(user, targetReportId);
+            return {
+              ...mappedExisting,
+              confirmCount: mappedExisting.confirmCount + 1,
+            };
+          } catch (confirmErr) {
+            if (confirmErr instanceof Error && confirmErr.message.includes('already confirmed')) {
+              return mappedExisting;
+            }
+            throw confirmErr;
+          }
+        }
+        return mappedExisting;
+      }
     }
 
-    await setDoc(reportRef, {
+    await setDoc(doc(db, 'scamReports', targetReportId), {
       title,
       category: input.category,
       indicator,
-      indicatorHash,
+      indicatorHash: canonicalHash,
       description,
       riskLevel: input.riskLevel,
       status: 'pending_review',
@@ -1231,7 +1262,7 @@ export async function submitCommunityScamReport(
     });
 
     return {
-      id: reportId,
+      id: targetReportId,
       title,
       category: input.category,
       indicator,

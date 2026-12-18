@@ -152,6 +152,8 @@ function mergeTwoCommunityReports(
   };
 }
 
+const REDACTED_PLACEHOLDER_ONLY_RE = /^\[REDACTED_[A-Z0-9_]+\]$/i;
+
 /**
  * Merges duplicate community scam reports sharing the same ID or normalized
  * indicator, combining sighting counts without inflating synced local/cloud pairs.
@@ -164,7 +166,9 @@ export function mergeCommunityReports(
 
   for (const raw of reports) {
     if (!raw || !raw.id || !raw.indicator) continue;
-    const indicatorKey = normalizeIndicatorKey(raw.indicator) || `id:${raw.id}`;
+    const isRedactedPlaceholder = REDACTED_PLACEHOLDER_ONLY_RE.test(raw.indicator.trim());
+    const normalizedIndicator = isRedactedPlaceholder ? '' : normalizeIndicatorKey(raw.indicator);
+    const indicatorKey = normalizedIndicator || `id:${raw.id}`;
     const existingKey = idToKey.get(raw.id) ?? (byKey.has(indicatorKey) ? indicatorKey : undefined);
 
     if (existingKey && byKey.has(existingKey)) {

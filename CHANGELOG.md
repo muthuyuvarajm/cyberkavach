@@ -27,4 +27,13 @@
 - Restricted `scamReports` public reads to `status == 'verified_threat'` (`pending_review` isolated to owner + verified admin; `dismissed` isolated to admins).
 - Restricted sighting confirmation updates to `verified_threat` reports with atomic `confirmations/{uid}` creation.
 - Added canonical `computeIndicatorHash` deduplication when submitting Community Watch reports (`indicatorHash`).
-- Added batch deletion (`deleteAllCloudScanRecords`, `deleteAllCloudTranslationRecords`) supporting Clear All history across both local storage and Firestore.
+- Added paginated batch deletion (`deleteAllCloudScanRecords`, `deleteAllCloudTranslationRecords`) across both local storage and Firestore.
+
+### Final Submission Verification & Reliability Repairs (`2026-12-18`)
+- Unified Smart Check, Link Checker, Community Watch indicator inspection, and Portable Offline Demo routing via `classifyThreatInput` and `validateUrlScannerInput` so non-HTTP schemes (`file:///demo.txt`, `javascript:`, `data:`, `intent:`) classify and score identically (`92/100`, `Critical` / `Dangerous`).
+- Added recursive `sanitizeOutgoingAiValue`, `buildPrivacySafeAnalyzePayload`, `buildPrivacySafeTranslateTextPayload`, and `buildPrivacySafeTranslateReportPayload` client + server scrubbers so zero PII leaks into outgoing requests, Gemini prompts, or QR signal details (`[REDACTED_UPI]` never penalizes VPA validation).
+- Enforced strict Local-Only Mode isolation across cloud hydration, preference writes, translation history, Community Watch submissions, and full cloud history clearing.
+- Fixed Community Watch sighting confirmation rollback on cloud failures and prevented distinct `[REDACTED_*]` reports from colliding during deduplication.
+- Aligned client/server admin checks strictly on `emailVerified && !isAnonymous && /admins/{uid}`.
+- Split routes cleanly (`React.lazy` + on-demand `jsqr`/`qrcode` dynamic imports + Rolldown manual chunks), deleted 8 orphaned hero/guide images and 5 unused font/animation dependencies so every JS chunk builds under `500 kB`.
+- Extracted testable `src/serverApp.ts`, fixed `firestore.rules.test.ts` (`demo-cyberkavach-rules-test` + `visibility == 'public'`), added `firebase.json` and `firestore.indexes.json`, and expanded automated regression tests to 87 passing tests.

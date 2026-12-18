@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpenCheck,
@@ -96,23 +96,39 @@ import {
   mergeTranslationHistoryItems,
 } from './utils/dedupeHelpers';
 import { downloadPortableOfflineDemo } from './utils/offlineDemo';
+import { classifyThreatInput } from './utils/quickCheckHelpers';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CyberkavachLogo } from './components/CyberkavachLogo';
 import { LanguagePicker } from './components/LanguagePicker';
 import { AccountMenu } from './components/AccountMenu';
-import { SignInModal } from './components/SignInModal';
 import { ToastBanner, type ToastNotice } from './components/ToastBanner';
 import { OverviewView } from './components/OverviewView';
-import { MessageScannerView } from './components/MessageScannerView';
-import { UrlScannerView } from './components/UrlScannerView';
-import { QrScannerView } from './components/QrScannerView';
-import { TranslatorView } from './components/TranslatorView';
-import { AwarenessView } from './components/AwarenessView';
-import {
-  CommunityWatchView,
-  type CommunityReportPrefill,
-} from './components/CommunityWatchView';
-import { HowToUseView } from './components/HowToUseView';
+import type { CommunityReportPrefill } from './components/CommunityWatchView';
+
+const SignInModal = lazy(() =>
+  import('./components/SignInModal').then((m) => ({ default: m.SignInModal }))
+);
+const MessageScannerView = lazy(() =>
+  import('./components/MessageScannerView').then((m) => ({ default: m.MessageScannerView }))
+);
+const UrlScannerView = lazy(() =>
+  import('./components/UrlScannerView').then((m) => ({ default: m.UrlScannerView }))
+);
+const QrScannerView = lazy(() =>
+  import('./components/QrScannerView').then((m) => ({ default: m.QrScannerView }))
+);
+const TranslatorView = lazy(() =>
+  import('./components/TranslatorView').then((m) => ({ default: m.TranslatorView }))
+);
+const AwarenessView = lazy(() =>
+  import('./components/AwarenessView').then((m) => ({ default: m.AwarenessView }))
+);
+const CommunityWatchView = lazy(() =>
+  import('./components/CommunityWatchView').then((m) => ({ default: m.CommunityWatchView }))
+);
+const HowToUseView = lazy(() =>
+  import('./components/HowToUseView').then((m) => ({ default: m.HowToUseView }))
+);
 
 const PREFERENCES_STORAGE_KEY = 'cyberkavach_preferences_v1';
 const HIGH_CONTRAST_STORAGE_KEY = 'cyberkavach_high_contrast_v1';
@@ -157,9 +173,11 @@ function loadInitialPreferences(): UserPreferences {
           ? parsed.darkMode
           : DEFAULT_PREFERENCES.darkMode,
       localOnlyMode:
-        typeof parsed.localOnlyMode === 'boolean'
-          ? parsed.localOnlyMode
-          : DEFAULT_PREFERENCES.localOnlyMode,
+        import.meta.env.MODE === 'pages'
+          ? true
+          : typeof parsed.localOnlyMode === 'boolean'
+            ? parsed.localOnlyMode
+            : DEFAULT_PREFERENCES.localOnlyMode,
     };
   } catch {
     return DEFAULT_PREFERENCES;
@@ -381,6 +399,15 @@ function CyberkavachWorkspace() {
   // Initial & auth-scoped Firestore public + own Community Watch report load
   useEffect(() => {
     let active = true;
+    const local = loadLocalCommunityReports();
+    if (preferences.localOnlyMode) {
+      setCommunityReports(mergeCommunityReports([...local, ...SEEDED_COMMUNITY_REPORTS]));
+      setIsLoadingReports(false);
+      return () => {
+        active = false;
+      };
+    }
+
     const loadReports = async () => {
       setIsLoadingReports(true);
       try {
@@ -390,7 +417,6 @@ function CyberkavachWorkspace() {
         }
         const live = await fetchCommunityScamReports(user, isAdmin);
         if (!active) return;
-        const local = loadLocalCommunityReports();
         setCommunityReports(
           mergeCommunityReports([...local, ...live, ...SEEDED_COMMUNITY_REPORTS])
         );
@@ -404,12 +430,12 @@ function CyberkavachWorkspace() {
     return () => {
       active = false;
     };
-  }, [user, isAdmin]);
+  }, [user, isAdmin, preferences.localOnlyMode]);
 
   // Hydrate cloud preferences & private scan/translation histories for verified accounts
   useEffect(() => {
     let active = true;
-    if (!user || !user.emailVerified) {
+    if (!user || !user.emailVerified || preferences.localOnlyMode) {
       setScanHistory(loadLocalScanHistory());
       setTranslationHistory(loadLocalTranslationHistory());
       return;
@@ -425,8 +451,9 @@ function CyberkavachWorkspace() {
         if (!active) return;
         setPreferences((prev) => ({
           ...cloudPrefs,
-          localOnlyMode:
-            typeof cloudPrefs.localOnlyMode === 'boolean'
+          localOnlyMode: prev.localOnlyMode
+            ? true
+            : typeof cloudPrefs.localOnlyMode === 'boolean'
               ? cloudPrefs.localOnlyMode
               : prev.localOnlyMode,
         }));
@@ -447,13 +474,13 @@ function CyberkavachWorkspace() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid, user?.emailVerified, sessionRevision]);
+  }, [user?.uid, user?.emailVerified, sessionRevision, preferences.localOnlyMode]);
 
   const updatePreferences = useCallback(
     (updater: (prev: UserPreferences) => UserPreferences) => {
       setPreferences((prev) => {
         const next = updater(prev);
-        if (user && user.emailVerified) {
+        if (user && user.emailVerified && !next.localOnlyMode) {
           void updateCloudUserPreferences(user, next).catch(() => {
             // Silently keep local preference if cloud sync is offline
           });
@@ -500,13 +527,17 @@ function CyberkavachWorkspace() {
 
       setCommunityReports((prev) => mergeCommunityReports([saved.report, ...prev]));
 
-      if (user && user.emailVerified && !saved.wasIncremented) {
+      if (user && user.emailVerified && !preferences.localOnlyMode && !saved.wasIncremented) {
         void submitCommunityScamReport(user, input)
           .then((cloudCreated) => {
             setCommunityReports((prev) => mergeCommunityReports([cloudCreated, ...prev]));
           })
-          .catch(() => {
-            // Local storage report already persisted cleanly
+          .catch((err: unknown) => {
+            const errMsg =
+              err instanceof Error
+                ? localizeServiceMessage(err.message, uiBundle)
+                : getUiText(uiBundle, 'countUpdatedLocallyMsg');
+            showToast(errMsg, 'info');
           });
       }
 
@@ -525,11 +556,10 @@ function CyberkavachWorkspace() {
     },
     [
       user,
+      preferences.localOnlyMode,
       showToast,
       handleNavigate,
-      uiBundle.toastUpdatedReportCount,
-      uiBundle.toastSavedReport,
-      uiBundle.toastViewReportsBtn,
+      uiBundle,
     ]
   );
 
@@ -608,7 +638,7 @@ function CyberkavachWorkspace() {
         },
       });
 
-      if (removedItem.source === 'cloud' && user && user.emailVerified) {
+      if (removedItem.source === 'cloud' && user && user.emailVerified && !preferences.localOnlyMode) {
         window.setTimeout(() => {
           if (undone) return;
           void deleteCloudScanRecord(user.uid, removedItem.id).catch(() => {
@@ -618,21 +648,24 @@ function CyberkavachWorkspace() {
         }, 400);
       }
     },
-    [scanHistory, user, showToast, uiBundle]
+    [scanHistory, user, preferences.localOnlyMode, showToast, uiBundle]
   );
 
-  const handleClearLocalHistory = useCallback(() => {
+  const handleClearLocalHistory = useCallback(async () => {
     const previous = scanHistory;
     clearLocalScanHistory();
     setScanHistory([]);
-    if (user && user.emailVerified && previous.some((item) => item.source === 'cloud')) {
-      void deleteAllCloudScanRecords(user.uid).catch(() => {
+    if (user && user.emailVerified && !preferences.localOnlyMode) {
+      try {
+        await deleteAllCloudScanRecords(user.uid);
+      } catch {
         setScanHistory(previous);
         showToast(getUiText(uiBundle, 'cloudDeleteScanError'), 'error');
-      });
+        return;
+      }
     }
     showToast(uiBundle.toastClearedHistory, 'info');
-  }, [scanHistory, user, showToast, uiBundle]);
+  }, [scanHistory, user, preferences.localOnlyMode, showToast, uiBundle]);
 
   const handleTranslationCompleted = useCallback(
     (rawSourceText: string, result: TextTranslationResult) => {
@@ -643,7 +676,7 @@ function CyberkavachWorkspace() {
       const sourceSnippet = (result.redaction.redactedText || rawSourceText).trim().slice(0, 220);
       const translatedSnippet = result.translatedText.trim().slice(0, 380);
 
-      if (user && user.emailVerified) {
+      if (user && user.emailVerified && !preferences.localOnlyMode) {
         void saveCloudTranslationRecord(user.uid, rawSourceText, result)
           .then((saved) => {
             setTranslationHistory((prev) =>
@@ -684,7 +717,7 @@ function CyberkavachWorkspace() {
         mergeTranslationHistoryItems([localItem, ...prev], 25)
       );
     },
-    [user]
+    [user, preferences.localOnlyMode]
   );
 
   const handleDeleteTranslationItem = useCallback(
@@ -717,7 +750,7 @@ function CyberkavachWorkspace() {
         },
       });
 
-      if (removedItem.source === 'cloud' && user && user.emailVerified) {
+      if (removedItem.source === 'cloud' && user && user.emailVerified && !preferences.localOnlyMode) {
         window.setTimeout(() => {
           if (undone) return;
           void deleteCloudTranslationRecord(user.uid, removedItem.id).catch(() => {
@@ -729,21 +762,24 @@ function CyberkavachWorkspace() {
         }, 400);
       }
     },
-    [translationHistory, user, showToast, uiBundle]
+    [translationHistory, user, preferences.localOnlyMode, showToast, uiBundle]
   );
 
-  const handleClearLocalTranslations = useCallback(() => {
+  const handleClearLocalTranslations = useCallback(async () => {
     const previous = translationHistory;
     clearLocalTranslationHistory();
     setTranslationHistory([]);
-    if (user && user.emailVerified && previous.some((item) => item.source === 'cloud')) {
-      void deleteAllCloudTranslationRecords(user.uid).catch(() => {
+    if (user && user.emailVerified && !preferences.localOnlyMode) {
+      try {
+        await deleteAllCloudTranslationRecords(user.uid);
+      } catch {
         setTranslationHistory(previous);
         showToast(getUiText(uiBundle, 'cloudDeleteTranslationError'), 'error');
-      });
+        return;
+      }
     }
     showToast(uiBundle.toastClearedHistory, 'info');
-  }, [translationHistory, user, showToast, uiBundle]);
+  }, [translationHistory, user, preferences.localOnlyMode, showToast, uiBundle]);
 
   const handleDownloadOfflineDemo = useCallback(() => {
     try {
@@ -1154,149 +1190,158 @@ function CyberkavachWorkspace() {
           />
         )}
 
-        {activeModule === 'url' && (
-          <UrlScannerView
-            language={preferences.preferredLanguage}
-            copy={copy}
-            bundle={uiBundle}
-            localOnlyMode={preferences.localOnlyMode}
-            prefillUrl={quickUrlPrefill}
-            onClearPrefill={() => setQuickUrlPrefill(null)}
-            onScanCompleted={handleScanCompleted}
-            onSummaryCopied={() =>
-              showToast(uiBundle.toastCopiedSummary, 'success')
-            }
-            onQuickReportScam={handleQuickReportFromScan}
-          />
-        )}
-
-        {activeModule === 'message' && (
-          <MessageScannerView
-            language={preferences.preferredLanguage}
-            copy={copy}
-            bundle={uiBundle}
-            localOnlyMode={preferences.localOnlyMode}
-            prefillText={quickMessagePrefill}
-            onClearPrefill={() => setQuickMessagePrefill(null)}
-            onScanCompleted={handleScanCompleted}
-            onSummaryCopied={() =>
-              showToast(uiBundle.toastCopiedSummary, 'success')
-            }
-            onQuickReportScam={handleQuickReportFromScan}
-          />
-        )}
-
-        {activeModule === 'awareness' && (
-          <AwarenessView
-            bundle={uiBundle}
-            onCheckExample={handleQuickCheck}
-          />
-        )}
-
-        {activeModule === 'qr' && (
-          <QrScannerView
-            language={preferences.preferredLanguage}
-            copy={copy}
-            bundle={uiBundle}
-            localOnlyMode={preferences.localOnlyMode}
-            prefillPayload={quickQrPrefill}
-            onClearPrefill={() => setQuickQrPrefill(null)}
-            onScanCompleted={handleScanCompleted}
-            onSummaryCopied={() =>
-              showToast(uiBundle.toastCopiedSummary, 'success')
-            }
-            onQuickReportScam={handleQuickReportFromScan}
-          />
-        )}
-
-        {activeModule === 'translate' && (
-          <TranslatorView
-            language={preferences.preferredLanguage}
-            copy={copy}
-            bundle={uiBundle}
-            localOnlyMode={preferences.localOnlyMode}
-            defaultTargetLanguage={preferences.defaultTranslationTarget}
-            onDefaultTargetLanguageChange={(lang: TranslationLanguageCode) =>
-              updatePreferences((prev) => ({
-                ...prev,
-                defaultTranslationTarget: lang,
-              }))
-            }
-            translationHistory={translationHistory}
-            onTranslationCompleted={handleTranslationCompleted}
-            onDeleteTranslationItem={handleDeleteTranslationItem}
-            onClearLocalTranslations={handleClearLocalTranslations}
-            onDisableLocalOnly={() =>
-              updatePreferences((prev) => ({ ...prev, localOnlyMode: false }))
-            }
-            onSendToMessageScanner={(text) => handleQuickCheck('message', text)}
-          />
-        )}
-
-        {activeModule === 'community' && (
-          <CommunityWatchView
-            user={user}
-            isAdmin={isAdmin}
-            language={preferences.preferredLanguage}
-            localOnlyMode={preferences.localOnlyMode}
-            bundle={uiBundle}
-            reports={communityReports}
-            isLoadingReports={isLoadingReports}
-            prefill={communityPrefill}
-            onClearPrefill={() => setCommunityPrefill(null)}
-            onReportSubmitted={(created) =>
-              setCommunityReports((prev) => mergeCommunityReports([created, ...prev]))
-            }
-            onReportUpdated={(reportId, patch) =>
-              setCommunityReports((prev) =>
-                prev.map((item) => (item.id === reportId ? { ...item, ...patch } : item))
-              )
-            }
-            onInspectIndicator={(indicator) => {
-              if (/^(upi|paytmmp|phonepe|gpay):\/\//i.test(indicator)) {
-                handleQuickCheck('qr', indicator);
-              } else if (/^https?:\/\//i.test(indicator)) {
-                handleQuickCheck('url', indicator);
-              } else {
-                handleQuickCheck('message', indicator);
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label={copy.tagline}
+              className="bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-2xl p-8 space-y-4"
+            >
+              <div className="h-6 w-48 bg-slate-200 dark:bg-[#1E293B] rounded-lg animate-pulse" />
+              <div className="h-24 w-full bg-slate-100 dark:bg-[#0B111C] rounded-xl animate-pulse" />
+            </div>
+          }
+        >
+          {activeModule === 'url' && (
+            <UrlScannerView
+              language={preferences.preferredLanguage}
+              copy={copy}
+              bundle={uiBundle}
+              localOnlyMode={preferences.localOnlyMode}
+              prefillUrl={quickUrlPrefill}
+              onClearPrefill={() => setQuickUrlPrefill(null)}
+              onScanCompleted={handleScanCompleted}
+              onSummaryCopied={() =>
+                showToast(uiBundle.toastCopiedSummary, 'success')
               }
-            }}
-            onNotify={(message, tone) => showToast(message, tone)}
-          />
-        )}
+              onQuickReportScam={handleQuickReportFromScan}
+            />
+          )}
 
-        {activeModule === 'guide' && (
-          <HowToUseView
-            bundle={guideBundle}
-            uiBundle={uiBundle}
-            localOnlyMode={preferences.localOnlyMode}
-            darkMode={preferences.darkMode}
-            largeTextMode={preferences.largeTextMode}
-            highContrastMode={highContrastMode}
-            onToggleLocalOnly={() =>
-              updatePreferences((prev) => ({
-                ...prev,
-                localOnlyMode: !prev.localOnlyMode,
-              }))
-            }
-            onToggleDarkMode={() =>
-              updatePreferences((prev) => ({
-                ...prev,
-                darkMode: !prev.darkMode,
-              }))
-            }
-            onToggleLargeText={() =>
-              updatePreferences((prev) => ({
-                ...prev,
-                largeTextMode: !prev.largeTextMode,
-              }))
-            }
-            onToggleHighContrast={() => setHighContrastMode((prev) => !prev)}
-            onNavigate={handleNavigate}
-            onQuickCheck={handleQuickCheck}
-            onDownloadOfflineDemo={handleDownloadOfflineDemo}
-          />
-        )}
+          {activeModule === 'message' && (
+            <MessageScannerView
+              language={preferences.preferredLanguage}
+              copy={copy}
+              bundle={uiBundle}
+              localOnlyMode={preferences.localOnlyMode}
+              prefillText={quickMessagePrefill}
+              onClearPrefill={() => setQuickMessagePrefill(null)}
+              onScanCompleted={handleScanCompleted}
+              onSummaryCopied={() =>
+                showToast(uiBundle.toastCopiedSummary, 'success')
+              }
+              onQuickReportScam={handleQuickReportFromScan}
+            />
+          )}
+
+          {activeModule === 'awareness' && (
+            <AwarenessView
+              bundle={uiBundle}
+              onCheckExample={handleQuickCheck}
+            />
+          )}
+
+          {activeModule === 'qr' && (
+            <QrScannerView
+              language={preferences.preferredLanguage}
+              copy={copy}
+              bundle={uiBundle}
+              localOnlyMode={preferences.localOnlyMode}
+              prefillPayload={quickQrPrefill}
+              onClearPrefill={() => setQuickQrPrefill(null)}
+              onScanCompleted={handleScanCompleted}
+              onSummaryCopied={() =>
+                showToast(uiBundle.toastCopiedSummary, 'success')
+              }
+              onQuickReportScam={handleQuickReportFromScan}
+            />
+          )}
+
+          {activeModule === 'translate' && (
+            <TranslatorView
+              language={preferences.preferredLanguage}
+              copy={copy}
+              bundle={uiBundle}
+              localOnlyMode={preferences.localOnlyMode}
+              defaultTargetLanguage={preferences.defaultTranslationTarget}
+              onDefaultTargetLanguageChange={(lang: TranslationLanguageCode) =>
+                updatePreferences((prev) => ({
+                  ...prev,
+                  defaultTranslationTarget: lang,
+                }))
+              }
+              translationHistory={translationHistory}
+              onTranslationCompleted={handleTranslationCompleted}
+              onDeleteTranslationItem={handleDeleteTranslationItem}
+              onClearLocalTranslations={handleClearLocalTranslations}
+              onDisableLocalOnly={() =>
+                updatePreferences((prev) => ({ ...prev, localOnlyMode: false }))
+              }
+              onSendToMessageScanner={(text) => handleQuickCheck('message', text)}
+            />
+          )}
+
+          {activeModule === 'community' && (
+            <CommunityWatchView
+              user={user}
+              isAdmin={isAdmin}
+              language={preferences.preferredLanguage}
+              localOnlyMode={preferences.localOnlyMode}
+              bundle={uiBundle}
+              reports={communityReports}
+              isLoadingReports={isLoadingReports}
+              prefill={communityPrefill}
+              onClearPrefill={() => setCommunityPrefill(null)}
+              onReportSubmitted={(created) =>
+                setCommunityReports((prev) => mergeCommunityReports([created, ...prev]))
+              }
+              onReportUpdated={(reportId, patch) =>
+                setCommunityReports((prev) =>
+                  prev.map((item) => (item.id === reportId ? { ...item, ...patch } : item))
+                )
+              }
+              onInspectIndicator={(indicator) => {
+                const detection = classifyThreatInput(indicator);
+                handleQuickCheck(detection.channel, detection.normalized || indicator);
+              }}
+              onNotify={(message, tone) => showToast(message, tone)}
+            />
+          )}
+
+          {activeModule === 'guide' && (
+            <HowToUseView
+              bundle={guideBundle}
+              uiBundle={uiBundle}
+              localOnlyMode={preferences.localOnlyMode}
+              darkMode={preferences.darkMode}
+              largeTextMode={preferences.largeTextMode}
+              highContrastMode={highContrastMode}
+              onToggleLocalOnly={() =>
+                updatePreferences((prev) => ({
+                  ...prev,
+                  localOnlyMode: !prev.localOnlyMode,
+                }))
+              }
+              onToggleDarkMode={() =>
+                updatePreferences((prev) => ({
+                  ...prev,
+                  darkMode: !prev.darkMode,
+                }))
+              }
+              onToggleLargeText={() =>
+                updatePreferences((prev) => ({
+                  ...prev,
+                  largeTextMode: !prev.largeTextMode,
+                }))
+              }
+              onToggleHighContrast={() => setHighContrastMode((prev) => !prev)}
+              onNavigate={handleNavigate}
+              onQuickCheck={handleQuickCheck}
+              onDownloadOfflineDemo={handleDownloadOfflineDemo}
+            />
+          )}
+        </Suspense>
       </main>
 
       {/* Workspace Footer with Prominent Disclaimer */}
@@ -1342,7 +1387,11 @@ function CyberkavachWorkspace() {
         </div>
       </footer>
 
-      <SignInModal bundle={uiBundle} />
+      {isSignInModalOpen && (
+        <Suspense fallback={null}>
+          <SignInModal bundle={uiBundle} />
+        </Suspense>
+      )}
       <ToastBanner
         toast={toast}
         closeLabel={uiBundle.closeToastAriaLabel}

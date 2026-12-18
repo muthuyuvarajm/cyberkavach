@@ -257,6 +257,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
         targetLanguage,
         sourceLanguage,
         redactPii,
+        localOnly: localOnlyMode,
       });
       if (reqId !== requestIdRef.current) return;
       onTranslationCompleted(validation.normalizedText, translated);

@@ -8,12 +8,32 @@ export interface QuickCheckDetection {
   error?: string;
 }
 
+const DANGEROUS_URL_SCHEMES = [
+  'javascript:',
+  'data:',
+  'vbscript:',
+  'file:',
+  'intent:',
+  'blob:',
+  'ftp:',
+  'about:',
+] as const;
+
 const UPI_SCHEME_PATTERN = /^(upi|paytmmp|phonepe|gpay):\/\//i;
+const QR_COMMAND_SCHEME_PATTERN = /^(tel:|smsto:|sms:|wifi:)/i;
 const SINGLE_UPI_VPA_PATTERN = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/;
 const URL_SCHEME_PATTERN = /^https?:\/\/\S+$/i;
-const BARE_DOMAIN_PATTERN = /^(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:\/[^\s]*)?$/;
+const LOCALHOST_PATTERN = /^localhost(?::\d{1,5})?(?:[/?#]\S*)?$/i;
+const BARE_DOMAIN_PATTERN = /^(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:[/?#]\S*)?$/;
 
-export function detectQuickCheckTarget(rawInput: string): QuickCheckDetection {
+function matchesDangerousUrlScheme(trimmedInput: string): boolean {
+  const compact = trimmedInput
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF\s]+/g, '')
+    .toLowerCase();
+  return DANGEROUS_URL_SCHEMES.some((scheme) => compact.startsWith(scheme));
+}
+
+export function classifyThreatInput(rawInput: string): QuickCheckDetection {
   const trimmed = rawInput.trim();
   if (trimmed.length < 4) {
     return {
@@ -25,7 +45,22 @@ export function detectQuickCheckTarget(rawInput: string): QuickCheckDetection {
     };
   }
 
-  if (UPI_SCHEME_PATTERN.test(trimmed) || SINGLE_UPI_VPA_PATTERN.test(trimmed)) {
+  if (matchesDangerousUrlScheme(trimmed)) {
+    return {
+      valid: true,
+      channel: 'url',
+      label: 'Website Link',
+      normalized: trimmed,
+    };
+  }
+
+  if (
+    UPI_SCHEME_PATTERN.test(trimmed) ||
+    SINGLE_UPI_VPA_PATTERN.test(trimmed) ||
+    (!trimmed.includes('\n') &&
+      QR_COMMAND_SCHEME_PATTERN.test(trimmed) &&
+      (!trimmed.includes(' ') || /^wifi:/i.test(trimmed)))
+  ) {
     return {
       valid: true,
       channel: 'qr',
@@ -36,7 +71,9 @@ export function detectQuickCheckTarget(rawInput: string): QuickCheckDetection {
 
   if (
     !trimmed.includes(' ') &&
-    (URL_SCHEME_PATTERN.test(trimmed) || BARE_DOMAIN_PATTERN.test(trimmed))
+    (URL_SCHEME_PATTERN.test(trimmed) ||
+      LOCALHOST_PATTERN.test(trimmed) ||
+      BARE_DOMAIN_PATTERN.test(trimmed))
   ) {
     return {
       valid: true,
@@ -52,6 +89,30 @@ export function detectQuickCheckTarget(rawInput: string): QuickCheckDetection {
     label: 'Scam Message',
     normalized: trimmed,
   };
+}
+
+export function validateUrlScannerInput(rawInput: string): {
+  valid: boolean;
+  normalized: string;
+} {
+  const trimmed = rawInput.trim();
+  if (trimmed.length < 4) {
+    return { valid: false, normalized: trimmed };
+  }
+  if (matchesDangerousUrlScheme(trimmed)) {
+    return { valid: true, normalized: trimmed };
+  }
+  if (/^https?:\/\/\S/i.test(trimmed) || /^localhost(?::\d{1,5})?(?:[/?#]\S*)?$/i.test(trimmed)) {
+    return { valid: true, normalized: trimmed };
+  }
+  if (!trimmed.includes(' ') && trimmed.includes('.')) {
+    return { valid: true, normalized: trimmed };
+  }
+  return { valid: false, normalized: trimmed };
+}
+
+export function detectQuickCheckTarget(rawInput: string): QuickCheckDetection {
+  return classifyThreatInput(rawInput);
 }
 
 export function filterScanHistory(

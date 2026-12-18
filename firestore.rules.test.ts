@@ -23,7 +23,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 
-const PROJECT_ID = 'cyberkavach-rules-test';
+const PROJECT_ID = 'demo-cyberkavach-rules-test';
 const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
 
 let testEnv: RulesTestEnvironment | null = null;
@@ -31,7 +31,6 @@ let emulatorAvailable = false;
 
 before(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST) {
-    // Only connect automatically if explicitly launched inside `firebase emulators:exec`
     emulatorAvailable = false;
     return;
   }
@@ -59,7 +58,10 @@ after(async () => {
 
 function skipIfNoEmulator(t: test.TestContext): boolean {
   if (!emulatorAvailable || !testEnv) {
-    t.skip('FIRESTORE_EMULATOR_HOST is not set; run via `firebase emulators:exec --only firestore`.');
+    if (process.env.REQUIRE_FIRESTORE_EMULATOR === 'true') {
+      assert.fail('FIRESTORE_EMULATOR_HOST must be active when REQUIRE_FIRESTORE_EMULATOR=true');
+    }
+    t.skip('FIRESTORE_EMULATOR_HOST is not set; run via `npm run test:rules`.');
     return true;
   }
   return false;
@@ -85,7 +87,7 @@ test('User profile, scan history, and translation history enforce strict owner i
   const bobDb = bob.firestore();
   const unvDb = unverified.firestore();
 
-  // Owner creates private profile & scan record
+  // Owner creates private profile, scan record, and translation record
   await assertSucceeds(
     setDoc(doc(aliceDb, 'users', 'alice_uid'), {
       uid: 'alice_uid',
@@ -111,7 +113,19 @@ test('User profile, scan history, and translation history enforce strict owner i
     })
   );
 
-  // Unverified user rejected
+  await assertSucceeds(
+    setDoc(doc(aliceDb, 'users', 'alice_uid', 'translations', 'trn_1'), {
+      userId: 'alice_uid',
+      detectedLanguage: 'Hindi',
+      targetLanguage: 'en',
+      sourceSnippet: 'आपका खाता बंद हो जाएगा',
+      translatedSnippet: 'Your bank account will be closed',
+      safetyToneNote: 'Urgency scam cue detected',
+      createdAt: serverTimestamp(),
+    })
+  );
+
+  // Unverified user rejected on both scans and translations
   await assertFails(
     setDoc(doc(unvDb, 'users', 'unv_uid', 'scans', 'scan_u1'), {
       userId: 'unv_uid',
@@ -124,16 +138,53 @@ test('User profile, scan history, and translation history enforce strict owner i
       createdAt: serverTimestamp(),
     })
   );
+  await assertFails(
+    setDoc(doc(unvDb, 'users', 'unv_uid', 'translations', 'trn_u1'), {
+      userId: 'unv_uid',
+      detectedLanguage: 'Hindi',
+      targetLanguage: 'en',
+      sourceSnippet: 'Test',
+      translatedSnippet: 'Test',
+      safetyToneNote: '',
+      createdAt: serverTimestamp(),
+    })
+  );
 
   // Cross-user reads, writes, and deletes denied
   await assertFails(getDoc(doc(bobDb, 'users', 'alice_uid')));
   await assertFails(getDocs(collection(bobDb, 'users')));
   await assertFails(getDoc(doc(bobDb, 'users', 'alice_uid', 'scans', 'scan_1')));
   await assertFails(deleteDoc(doc(bobDb, 'users', 'alice_uid', 'scans', 'scan_1')));
+  await assertFails(getDoc(doc(bobDb, 'users', 'alice_uid', 'translations', 'trn_1')));
+  await assertFails(deleteDoc(doc(bobDb, 'users', 'alice_uid', 'translations', 'trn_1')));
 
-  // Owner can read & delete their own scan history
+  // Owner can read & delete their own scan & translation history
   await assertSucceeds(getDoc(doc(aliceDb, 'users', 'alice_uid', 'scans', 'scan_1')));
   await assertSucceeds(deleteDoc(doc(aliceDb, 'users', 'alice_uid', 'scans', 'scan_1')));
+  await assertSucceeds(getDoc(doc(aliceDb, 'users', 'alice_uid', 'translations', 'trn_1')));
+  await assertSucceeds(deleteDoc(doc(aliceDb, 'users', 'alice_uid', 'translations', 'trn_1')));
+
+  // Batched bulk delete (>100 docs) succeeds for owner and stays blocked for others
+  const seedBatch = writeBatch(aliceDb);
+  for (let i = 0; i < 120; i += 1) {
+    seedBatch.set(doc(aliceDb, 'users', 'alice_uid', 'scans', `bulk_${i}`), {
+      userId: 'alice_uid',
+      scanType: 'message',
+      previewSnippet: `Synthetic check ${i}`,
+      riskScore: 10,
+      riskLevel: 'Safe',
+      scamType: 'Low Observed Risk',
+      language: 'en',
+      createdAt: serverTimestamp(),
+    });
+  }
+  await assertSucceeds(seedBatch.commit());
+
+  const delBatch = writeBatch(aliceDb);
+  for (let i = 0; i < 120; i += 1) {
+    delBatch.delete(doc(aliceDb, 'users', 'alice_uid', 'scans', `bulk_${i}`));
+  }
+  await assertSucceeds(delBatch.commit());
 });
 
 test('scamReports restrict pending/dismissed visibility, enforce RBAC admin moderation, and prevent vote stuffing', async (t) => {
@@ -197,17 +248,24 @@ test('scamReports restrict pending/dismissed visibility, enforce RBAC admin mode
     .authenticatedContext('admin_uid', { email: 'mod@cyberkavach.in', email_verified: true })
     .firestore();
 
-  // Public/unauthenticated can only read verified_threat
+  // Public/unauthenticated can only query verified_threat with visibility == public
   await assertSucceeds(
-    getDocs(query(collection(anonDb, 'scamReports'), where('status', '==', 'verified_threat')))
+    getDocs(
+      query(
+        collection(anonDb, 'scamReports'),
+        where('status', '==', 'verified_threat'),
+        where('visibility', '==', 'public')
+      )
+    )
   );
   await assertFails(getDoc(doc(anonDb, 'scamReports', 'rpt_pending_alice')));
   await assertFails(getDoc(doc(anonDb, 'scamReports', 'rpt_dismissed_scam')));
 
-  // Bob cannot read Alice's pending report or dismissed report; Alice can read her own pending report
+  // Bob cannot read Alice's pending report or dismissed report; Alice can read her own pending report but not dismissed
   await assertFails(getDoc(doc(bobDb, 'scamReports', 'rpt_pending_alice')));
   await assertFails(getDoc(doc(bobDb, 'scamReports', 'rpt_dismissed_scam')));
   await assertSucceeds(getDoc(doc(aliceDb, 'scamReports', 'rpt_pending_alice')));
+  await assertFails(getDoc(doc(aliceDb, 'scamReports', 'rpt_dismissed_scam')));
 
   // Standard user cannot self-verify on create or inject shadow fields
   await assertFails(
@@ -238,6 +296,7 @@ test('scamReports restrict pending/dismissed visibility, enforce RBAC admin mode
 
   // Registered admin can inspect pending/dismissed & verify report
   await assertSucceeds(getDoc(doc(adminDb, 'scamReports', 'rpt_pending_alice')));
+  await assertSucceeds(getDoc(doc(adminDb, 'scamReports', 'rpt_dismissed_scam')));
   await assertSucceeds(
     updateDoc(doc(adminDb, 'scamReports', 'rpt_pending_alice'), {
       status: 'verified_threat',

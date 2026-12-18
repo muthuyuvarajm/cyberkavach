@@ -285,9 +285,10 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
         reporterAlias: getUiText(bundle, 'communityMemberAlias'),
       });
 
-      // Optionally sync to Firestore when signed in with a verified account
+      // Optionally sync to Firestore when signed in with a verified account and online
       let finalReport = localSave.report;
-      if (user && user.emailVerified && !localSave.wasIncremented) {
+      let cloudSyncError: string | null = null;
+      if (user && user.emailVerified && !localOnlyMode && !localSave.wasIncremented) {
         try {
           finalReport = await submitCommunityScamReport(user, {
             title,
@@ -296,8 +297,11 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
             description,
             riskLevel,
           });
-        } catch {
-          // Local report already saved cleanly
+        } catch (err: unknown) {
+          cloudSyncError =
+            err instanceof Error
+              ? localizeServiceMessage(err.message, bundle)
+              : getUiText(bundle, 'countUpdatedLocallyMsg');
         }
       }
 
@@ -305,10 +309,12 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       setTitle('');
       setIndicator('');
       setDescription('');
-      const msg = localSave.wasIncremented
-        ? bundle.reportMatchedIncremented
-        : bundle.reportSavedMasked;
-      notifyOrSet(msg, 'success', setFormSuccess);
+      const msg = cloudSyncError
+        ? `${bundle.reportSavedMasked} (${cloudSyncError})`
+        : localSave.wasIncremented
+          ? bundle.reportMatchedIncremented
+          : bundle.reportSavedMasked;
+      notifyOrSet(msg, cloudSyncError ? 'info' : 'success', setFormSuccess);
       setShowForm(false);
     } finally {
       setSubmitting(false);
@@ -335,7 +341,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       return;
     }
 
-    if (report.isSeeded || !user || !user.emailVerified) {
+    if (report.isSeeded || !user || !user.emailVerified || localOnlyMode) {
       notifyOrSet(`${bundle.reportedPlusOne} — ${report.title}`, 'success', setActionMessage);
       return;
     }
@@ -344,11 +350,22 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       await confirmCommunityScamSighting(user, report.id);
       notifyOrSet(`${bundle.reportedPlusOne} — ${report.title}`, 'success', setActionMessage);
     } catch (err: unknown) {
+      onReportUpdated(report.id, { confirmCount: previousCount });
+      const alreadyConfirmed =
+        err instanceof Error && err.message.includes('already confirmed');
+      if (!alreadyConfirmed) {
+        setConfirmedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(report.id);
+          next.delete(key);
+          return next;
+        });
+      }
       const errMsg =
-        err instanceof Error && err.message.includes('already confirmed')
+        err instanceof Error
           ? localizeServiceMessage(err.message, bundle)
           : getUiText(bundle, 'countUpdatedLocallyMsg');
-      notifyOrSet(errMsg, 'info', setActionMessage);
+      notifyOrSet(errMsg, alreadyConfirmed ? 'info' : 'error', setActionMessage);
     }
   };
 

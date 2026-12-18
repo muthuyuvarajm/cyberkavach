@@ -9,6 +9,7 @@ import {
   type ExtendedUiBundle,
 } from '../data/uiBundle';
 import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
+import { validateUrlScannerInput } from '../utils/quickCheckHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
 
@@ -93,8 +94,8 @@ export const UrlScannerView: React.FC<UrlScannerViewProps> = ({
   };
 
   const runScan = async (overrideUrl?: string) => {
-    const target = (overrideUrl ?? urlInput).trim();
-    if (target.length < 4 || !target.includes('.')) {
+    const { valid, normalized: target } = validateUrlScannerInput(overrideUrl ?? urlInput);
+    if (!valid) {
       setValidationError(bundle.validUrlError);
       return;
     }

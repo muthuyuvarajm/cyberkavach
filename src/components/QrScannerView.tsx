@@ -1,6 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import jsQR from 'jsqr';
-import QRCode from 'qrcode';
 import { Camera, CameraOff, QrCode, ShieldCheck, Upload, WifiOff } from 'lucide-react';
 import type { AnalysisReport, SupportedLanguage } from '../types/cyberkavach';
 import { SAMPLE_QR_PAYLOADS, type UiCopy } from '../data/translations';
@@ -156,7 +154,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     setQrPreviewDataUrl(dataUrl);
 
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
       if (!mountedRef.current) return;
       if (!img.width || !img.height) {
         setDecodeError(getUiText(bundle, 'qrInvalidDimensionsError'));
@@ -177,6 +175,8 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const { default: jsQR } = await import('jsqr');
+        if (!mountedRef.current) return;
         const qrResult = jsQR(imageData.data, imageData.width, imageData.height);
         if (!qrResult || !qrResult.data) {
           setDecodeError(bundle.qrNoCodeFoundError);
@@ -186,6 +186,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         setDecodeStatus(`${bundle.qrDecodedSafeStatus} (${sourceLabel})`);
         void inspectDecodedPayload(qrResult.data);
       } catch {
+        if (!mountedRef.current) return;
         setDecodeError(getUiText(bundle, 'qrPixelDecodeError'));
         setDecodeStatus(null);
       }
@@ -227,6 +228,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     stopCamera();
     setDecodeError(null);
     try {
+      const { default: QRCode } = await import('qrcode');
       const dataUrl = await QRCode.toDataURL(sample.payload, {
         width: 280,
         margin: 2,
@@ -249,9 +251,12 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     }
     const sessionId = ++cameraSessionRef.current;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
+      const [{ default: jsQR }, stream] = await Promise.all([
+        import('jsqr'),
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+        }),
+      ]);
       if (!mountedRef.current || sessionId !== cameraSessionRef.current) {
         stream.getTracks().forEach((t) => t.stop());
         return;

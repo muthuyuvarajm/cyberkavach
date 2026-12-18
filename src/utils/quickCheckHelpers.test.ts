@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectQuickCheckTarget, filterScanHistory } from './quickCheckHelpers';
+import {
+  classifyThreatInput,
+  detectQuickCheckTarget,
+  filterScanHistory,
+  validateUrlScannerInput,
+} from './quickCheckHelpers';
+import { analyzeUrlHeuristics } from './threatEngine';
 import type { ScanHistoryItem } from '../types/cyberkavach';
 
 test('detectQuickCheckTarget routes URLs, UPI QR payloads, and SMS messages accurately', () => {
@@ -27,6 +33,32 @@ test('detectQuickCheckTarget routes URLs, UPI QR payloads, and SMS messages accu
   const sms = detectQuickCheckTarget('URGENT: Your account is suspended. Click http://fake.xyz and share OTP 123456.');
   assert.equal(sms.valid, true);
   assert.equal(sms.channel, 'message');
+});
+
+test('classifyThreatInput and validateUrlScannerInput agree on dangerous schemes without requiring dots', () => {
+  const dangerousSamples = [
+    'file:///demo.txt',
+    '  FILE:///demo.txt  ',
+    '\u200Bjavascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'intent://scan/#Intent;scheme=upi;end',
+  ];
+
+  for (const sample of dangerousSamples) {
+    const classified = classifyThreatInput(sample);
+    assert.equal(classified.valid, true);
+    assert.equal(classified.channel, 'url', `Expected url channel for ${sample}`);
+    const urlValid = validateUrlScannerInput(sample);
+    assert.equal(urlValid.valid, true, `Expected valid Link Checker input for ${sample}`);
+  }
+
+  const fileHeuristic = analyzeUrlHeuristics('file:///demo.txt');
+  assert.equal(fileHeuristic.riskScore, 92);
+  assert.equal(fileHeuristic.riskLevel, 'Critical');
+
+  const localhostValid = validateUrlScannerInput('http://localhost:3000/dashboard');
+  assert.equal(localhostValid.valid, true);
+  assert.equal(classifyThreatInput('http://localhost:3000/dashboard').channel, 'url');
 });
 
 test('filterScanHistory filters by channel and keyword case-insensitively', () => {

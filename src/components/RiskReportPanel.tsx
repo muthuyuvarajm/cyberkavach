@@ -213,6 +213,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         const res = await translateAnalysisReport({
           report,
           targetLanguage: langCode,
+          localOnly: localOnlyMode,
         });
         if (!mountedRef.current || reqId !== translateReqIdRef.current) return;
         translationCacheRef.current.set(cacheKey, res);

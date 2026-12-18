@@ -67,4 +67,6 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run Firestore security rules authorization suite
-        run: npx --yes firebase-tools emulators:exec --only firestore "npx tsx --test firestore.rules.test.ts"
+        env:
+          REQUIRE_FIRESTORE_EMULATOR: 'true'
+        run: npx --yes firebase-tools@14.27.0 emulators:exec --project demo-cyberkavach-rules-test --only firestore "npx tsx --test firestore.rules.test.ts"

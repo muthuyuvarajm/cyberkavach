@@ -29,6 +29,58 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
+    build: {
+      chunkSizeWarningLimit: 500,
+      rolldownOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            if (
+              id.includes('/node_modules/firebase/auth') ||
+              id.includes('/node_modules/@firebase/auth')
+            ) {
+              return 'vendor-firebase-auth';
+            }
+            if (
+              id.includes('/node_modules/firebase/firestore') ||
+              id.includes('/node_modules/@firebase/firestore')
+            ) {
+              return 'vendor-firebase-firestore';
+            }
+            if (
+              id.includes('/node_modules/firebase/') ||
+              id.includes('/node_modules/@firebase/')
+            ) {
+              return 'vendor-firebase-core';
+            }
+            if (id.includes('/node_modules/lucide-react/')) {
+              return 'vendor-lucide';
+            }
+            if (id.includes('/node_modules/jsqr/') || id.includes('/node_modules/qrcode/')) {
+              return 'vendor-qr';
+            }
+            if (
+              id.includes('/src/data/translations') ||
+              id.includes('/src/data/en') ||
+              id.includes('/src/data/ta') ||
+              id.includes('/src/data/guideBundle')
+            ) {
+              return 'data-localization';
+            }
+            if (id.includes('/src/utils/offlineDemo')) {
+              return 'offline-demo';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

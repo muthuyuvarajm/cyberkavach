@@ -177,7 +177,9 @@ function getRootDomain(hostname: string): string {
 
 export function analyzeUrlHeuristics(rawInput: string): UrlInspectionResult {
   const trimmed = rawInput.trim();
-  const compactSchemeCheck = trimmed.replace(/[\u0000-\u001F\s]+/g, '').toLowerCase();
+  const compactSchemeCheck = trimmed
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF\s]+/g, '')
+    .toLowerCase();
   const matchedDangerousScheme = Array.from(DANGEROUS_URL_SCHEMES).find((scheme) =>
     compactSchemeCheck.startsWith(scheme)
   );
@@ -456,7 +458,8 @@ export function analyzeUrlHeuristics(rawInput: string): UrlInspectionResult {
 }
 
 export function extractUrlsFromText(text: string): string[] {
-  const regex = /(?:https?:\/\/|www\.)[^\s<>"{}|\\^`[\]]+/gi;
+  const regex =
+    /(?:https?:\/\/|www\.|file:\/\/\/?|javascript:|data:|vbscript:|intent:\/\/|blob:|ftp:\/\/|about:)[^\s<>"{}|\\^`[\]]+/gi;
   const matches = text.match(regex) ?? [];
   return Array.from(new Set(matches.map((u) => u.replace(/[.,;:!?)]+$/, ''))));
 }
@@ -629,7 +632,9 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
 
   // 1. UPI Payment URI or standalone UPI VPA handle (e.g. cashback.refund@okaxis)
   const isUpiScheme = /^(upi|paytmmp|phonepe|gpay):\/\/pay/i.test(trimmed);
-  const isBareUpiVpa = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(trimmed);
+  const isBareUpiVpa =
+    /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(trimmed) ||
+    trimmed === '[REDACTED_UPI]';
 
   if (isUpiScheme || isBareUpiVpa) {
     const signals: ThreatSignal[] = [];
@@ -659,14 +664,16 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
     const combinedText = `${payeeVpa} ${payeeName} ${note}`.toLowerCase();
     const numericAmount = amount ? Number(amount) : 0;
 
-    // Validate Payee VPA format
-    const isValidVpaFormat = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(rawPa);
+    // Validate Payee VPA format (avoid penalizing intentionally privacy-redacted handles)
+    const isValidVpaFormat =
+      rawPa === '[REDACTED_UPI]' ||
+      /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(rawPa);
     if (!isBareUpiVpa && !isValidVpaFormat) {
       score += 35;
       signals.push({
         id: 'upi-invalid-vpa',
         title: 'Missing or Malformed UPI Payee Address',
-        detail: `The payment payload is missing a valid UPI address (pa=${payeeVpa}). Do not approve payments with malformed payee metadata.`,
+        detail: 'The payment payload is missing a valid UPI address (pa parameter). Do not approve payments with malformed payee metadata.',
         severity: 'high',
         weight: 35,
       });
@@ -704,7 +711,7 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
         signals.push({
           id: 'upi-preset-amount',
           title: `Pre-Filled Debit Amount (${currency} ${numericAmount.toLocaleString('en-IN')})`,
-          detail: `The QR code automatically requests ${currency} ${numericAmount.toLocaleString('en-IN')} to be paid to "${payeeName}". Verify this amount matches what you intend to pay.`,
+          detail: `The QR code automatically requests ${currency} ${numericAmount.toLocaleString('en-IN')} to be paid out. Verify this amount and recipient inside your bank app before entering a PIN.`,
           severity: numericAmount >= 5000 ? 'high' : 'medium',
           weight,
         });
@@ -729,7 +736,7 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
       signals.push({
         id: 'upi-impersonation-vpa',
         title: 'Suspicious Impersonation VPA Handle',
-        detail: `The payment address "${payeeVpa}" uses institutional or support wording commonly abused in impersonation scams.`,
+        detail: 'The UPI payment handle uses institutional or support wording commonly abused in impersonation scams.',
         severity: 'critical',
         weight: 30,
       });
@@ -740,7 +747,7 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
       signals.push({
         id: 'upi-merchant-code',
         title: 'Unverified Merchant Code Metadata Present',
-        detail: `Includes self-declared Merchant Category Code (${merchantCode}) for "${payeeName}". This field can be spoofed in raw QR strings—always confirm the verified payee name inside your bank app.`,
+        detail: `Includes self-declared Merchant Category Code (${merchantCode}). This field can be spoofed in raw QR strings—always confirm the verified payee name inside your bank app.`,
         severity: 'info',
         weight: 0,
       });
@@ -766,7 +773,7 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
   }
 
   // 2. Website URL or dangerous-scheme QR
-  const compactQrScheme = trimmed.replace(/[\u0000-\u001F\s]+/g, '').toLowerCase();
+  const compactQrScheme = trimmed.replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF\s]+/g, '').toLowerCase();
   if (
     /^https?:\/\//i.test(trimmed) ||
     /^www\./i.test(trimmed) ||

@@ -194,3 +194,40 @@ test('dedupeRedFlags and dedupeRecommendedActions merge duplicate advice and war
     'Report at cybercrime.gov.in or call 1930.',
   ]);
 });
+
+test('mergeCommunityReports keeps distinct reports with [REDACTED_*] placeholders separate', () => {
+  const merged = mergeCommunityReports([
+    {
+      id: 'rpt_a',
+      title: 'Fake Bank Cashback UPI',
+      category: 'QR / UPI Fraud',
+      indicator: '[REDACTED_UPI]',
+      description: 'Requested UPI PIN for cashback refund.',
+      riskLevel: 'Critical',
+      status: 'verified_threat',
+      visibility: 'public',
+      reporterId: 'u1',
+      reporterAlias: 'Verified Member',
+      confirmCount: 4,
+      createdAt: '2026-01-03T10:00:00.000Z',
+    },
+    {
+      id: 'rpt_b',
+      title: 'Fake Courier Fee UPI',
+      category: 'QR / UPI Fraud',
+      indicator: '[REDACTED_UPI]',
+      description: 'Requested payment for held parcel fee.',
+      riskLevel: 'High',
+      status: 'verified_threat',
+      visibility: 'public',
+      reporterId: 'u2',
+      reporterAlias: 'Verified Member',
+      confirmCount: 2,
+      createdAt: '2026-01-04T10:00:00.000Z',
+    },
+  ]);
+
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].id, 'rpt_b');
+  assert.equal(merged[1].id, 'rpt_a');
+});

@@ -141,3 +141,17 @@ test('analyzeMessageHeuristics classifies parcel scams and UPI collect fraud acc
   assert.ok(upi.signals.some((s) => s.id === 'upi-collect-fraud'));
 });
 
+test('analyzeMessageHeuristics extracts dangerous non-HTTP schemes and analyzeQrPayload omits raw VPA PII from signal details', () => {
+  const msgWithFile = analyzeMessageHeuristics('Open attachment link file:///demo.txt to view KYC status.');
+  assert.ok(msgWithFile.extractedUrls.some((u) => u.normalizedUrl.startsWith('file:///demo.txt')));
+  assert.ok(msgWithFile.riskScore >= 75, `Expected >=75 for embedded file:/// scheme, got ${msgWithFile.riskScore}`);
+
+  const qr = analyzeQrPayload('upi://pay?pa=secret.payee@okaxis&pn=Rahul%20Sharma&am=199&cu=INR');
+  assert.equal(
+    qr.signals.some((s) => s.detail.includes('secret.payee@okaxis') || s.detail.includes('Rahul Sharma')),
+    false
+  );
+
+  const redactedQr = analyzeQrPayload('upi://pay?pa=[REDACTED_UPI]&pn=Merchant&am=250&cu=INR');
+  assert.equal(redactedQr.signals.some((s) => s.id === 'upi-invalid-vpa'), false);
+});

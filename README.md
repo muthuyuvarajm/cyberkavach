@@ -80,16 +80,18 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 | `npm run build:pages` | Builds the static GitHub Pages bundle (defaults to Local-Only scanning mode) |
 | `npm start` | Serves the production build via `node server.ts` |
 | `npm run lint` | Runs strict TypeScript type checking (`tsc --noEmit`) |
-| `npm run test` | Runs the unit and security regression test suite (`tsx --test src/utils/*.test.ts`) |
-| `npx eslint firestore.rules` | Lints Cloud Firestore security rules |
+| `npm run lint:rules` | Lints Cloud Firestore security rules (`eslint firestore.rules`) |
+| `npm run test` | Runs all unit, security, privacy, and HTTP API tests (`tsx --test src/utils/*.test.ts`) |
+| `npm run test:rules` | Executes `firestore.rules.test.ts` inside Firebase Firestore Emulator (requires Java 21 JRE) |
+| `npm run verify` | Runs type check, rules lint, unit/API tests, and both production builds |
 
 ---
 
-## API Endpoints (`server.ts`)
+## API Endpoints (`server.ts` & `src/serverApp.ts`)
 
-- `GET /api/health` — Returns `{ "status": "ok", "service": "CyberKavach" }` for liveness checks.
-- `GET /api/auth/session` — Verifies Firebase Bearer ID token (`401` on missing/invalid) and resolves role metadata cleanly.
-- `POST /api/admin/moderate` — Rate-limited, role-verified endpoint updating Community Watch moderation state via caller token.
+- `GET /api/health` — Returns `{ "status": "ok", "service": "CyberKavach", "requireAuthForAi": boolean }` for liveness checks.
+- `GET /api/auth/session` — Verifies Firebase Bearer ID token (`401` on missing/invalid) and resolves `/admins/{uid}` role metadata cleanly.
+- `POST /api/admin/moderate` — Rate-limited, role-verified endpoint updating Community Watch moderation state via verified caller token.
 - `GET /api/offline-demo` — Serves a self-contained downloadable HTML demo (`CYBERKAVACH_Offline_Demo.html`).
 - `POST /api/analyze` — Redacts PII (including UPI VPAs and regional digits), runs deterministic heuristics, validates Gemini JSON outputs inside `<untrusted_input>` bounds, and preserves heuristic safety floors.
 - `POST /api/translate` — Translates suspicious messages (`mode: "text"`), threat reports (`mode: "report"`), dynamic Community Watch advisories (`mode: "advisories"`), How to Use walkthroughs (`mode: "guide"`), or the full UI catalog (`mode: "ui"`, chunked into 60-key batches and cached by catalog hash) while preserving `[REDACTED_*]` tokens, protected security acronyms, and `{placeholders}`.
@@ -98,7 +100,8 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 
 ## Documentation & Governance
 
+- [`FINAL_REVIEW.md`](./FINAL_REVIEW.md) — Severity-ranked engineering & security audit report and readiness checklist
 - [`SECURITY.md`](./SECURITY.md) — Trust boundaries, PII redaction model, RBAC admin registry setup, and disclosure guide
 - [`DEPLOYMENT.md`](./DEPLOYMENT.md) — Full-stack Express & GitHub Pages Local-Only deployment checklists
-- [`CHANGELOG.md`](./CHANGELOG.md) — Security, privacy, threat-engine, and Firebase hardening changelog
-- [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — Automated type checking, unit tests, rules lint, emulator tests, and dual builds
+- [`CHANGELOG.md`](./CHANGELOG.md) — Security, privacy, threat-engine, performance, and Firebase hardening changelog
+- [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — Automated type checking, unit/API tests, rules lint, emulator tests, and dual builds

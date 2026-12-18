@@ -106,13 +106,13 @@ export function redactUpiStructureForAi(
 }
 
 const FABRICATED_INTEL_PATTERNS = [
-  /\bwhois\s+(?:lookup|record|shows|database)\b/i,
+  /\bwhois\b/i,
   /\bvirustotal\b/i,
   /\bshodan\b/i,
   /\bcve-\d{4}-\d{4,7}\b/i,
   /\bssl\s+certificate\s+(?:was\s+issued|verified\s+via\s+live|checked\s+live)\b/i,
   /\bdomain\s+was\s+(?:registered|created)\s+on\s+\d{4}/i,
-  /\bdns\s+(?:lookup|records)\s+(?:confirm|show|resolved)\b/i,
+  /\bdns\s+(?:lookup|records|check|query|scan)\b/i,
 ];
 
 export function containsFabricatedThreatIntel(text: string): boolean {
@@ -259,3 +259,102 @@ export function sanitizeTranslatedReportPayload(raw: Record<string, unknown>): R
       : [],
   };
 }
+
+/**
+ * Recursively redacts sensitive identifiers (OTP, PIN, Aadhaar, PAN, cards, phones, emails,
+ * UPI VPAs) from nested values before transmitting requests to backend APIs or Gemini prompts.
+ */
+export function sanitizeOutgoingAiValue<T>(value: T): T {
+  if (typeof value === 'string') {
+    return redactSensitiveInfo(value).redactedText as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeOutgoingAiValue(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'payeeVpa') {
+        out[k] = typeof v === 'string' && v !== 'Unknown VPA' ? '[REDACTED_UPI]' : v;
+      } else {
+        out[k] = sanitizeOutgoingAiValue(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+export function buildPrivacySafeAnalyzePayload(params: {
+  scanType: 'message' | 'url' | 'qr';
+  content: string;
+  language: string;
+  redactPii: boolean;
+}): {
+  scanType: 'message' | 'url' | 'qr';
+  content: string;
+  language: string;
+  redactPii: boolean;
+} {
+  return {
+    scanType: params.scanType,
+    content: redactSensitiveInfo(params.content.trim()).redactedText,
+    language: params.language,
+    redactPii: params.redactPii,
+  };
+}
+
+export function buildPrivacySafeTranslateTextPayload(params: {
+  content: string;
+  targetLanguage: string;
+  sourceLanguage?: string;
+  redactPii: boolean;
+}): {
+  mode: 'text';
+  content: string;
+  targetLanguage: string;
+  sourceLanguage: string;
+  redactPii: boolean;
+} {
+  return {
+    mode: 'text',
+    content: redactSensitiveInfo(params.content.trim()).redactedText,
+    targetLanguage: params.targetLanguage,
+    sourceLanguage: params.sourceLanguage ?? 'auto',
+    redactPii: params.redactPii,
+  };
+}
+
+export function buildPrivacySafeTranslateReportPayload(params: {
+  targetLanguage: string;
+  report: {
+    scamType: string;
+    verdictHeadline: string;
+    summary: string;
+    redFlags: Array<{ title: string; explanation: string; severity: string }>;
+    recommendedActions: string[];
+    heuristicSignals: Array<{ id: string; title: string; detail: string }>;
+  };
+}): {
+  mode: 'report';
+  targetLanguage: string;
+  report: Record<string, unknown>;
+} {
+  return {
+    mode: 'report',
+    targetLanguage: params.targetLanguage,
+    report: sanitizeOutgoingAiValue({
+      scamType: params.report.scamType,
+      verdictHeadline: params.report.verdictHeadline,
+      summary: params.report.summary,
+      redFlags: params.report.redFlags,
+      recommendedActions: params.report.recommendedActions,
+      heuristicSignals: params.report.heuristicSignals.map((s) => ({
+        id: s.id,
+        title: s.title,
+        detail: s.detail,
+      })),
+    }),
+  };
+}
+

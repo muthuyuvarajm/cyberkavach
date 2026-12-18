@@ -30,7 +30,7 @@ Copy `.env.example` to `.env` (or configure secrets in your hosting provider):
 bun install --frozen-lockfile
 npm run lint
 npm run test
-npx eslint firestore.rules
+npm run lint:rules
 npm run build
 NODE_ENV=production npm start
 ```
@@ -39,23 +39,26 @@ NODE_ENV=production npm start
 
 ## 2. Static Local-Only Deployment (GitHub Pages)
 
-1. Push repository changes to `main` (GitHub Actions workflow `.github/workflows/ci.yml` verifies TypeScript types, unit tests, rules lint, and dual production builds automatically).
+1. Push repository changes to `main` (GitHub Actions workflow `.github/workflows/ci.yml` verifies TypeScript types, unit/API tests, rules lint, and dual production builds automatically).
 2. Under repository **Settings → Pages**, configure GitHub Actions (or upload the `dist/` artifact from `npm run build:pages`).
 3. Note on Pages mode:
-   - Forces `localOnlyMode: true` by default so scan content stays 100% on device.
+   - Forces `localOnlyMode: true` on initialization so scan, translation, and history workflows remain strictly on-device.
    - `/api/analyze` and `/api/translate` are unavailable without an Express backend; deterministic URL/SMS/QR heuristics, PII masking, static English/Tamil UI catalogs, and downloadable offline HTML demo all run locally in browser.
    - If enabling optional Firebase Auth/Firestore Cloud Sync from Pages, add your Pages hostname (e.g. `https://<owner>.github.io`) under **Firebase Console → Authentication → Settings → Authorized domains** and restrict your Firebase Web API key HTTP referrers in Google Cloud Console.
 
 ---
 
-## 3. Firebase Rules & Role-Based Admin Setup
+## 3. Firebase Rules, Indexes & Role-Based Admin Setup
 
-1. Deploy `firestore.rules` to your Firebase project (`firebase deploy --only firestore:rules`).
+1. Deploy `firestore.rules` and `firestore.indexes.json` via `firebase.json`:
+   ```bash
+   npx firebase-tools@14.27.0 deploy --only firestore
+   ```
 2. Add your moderator UID document in Cloud Firestore:
    - Collection: `admins`
    - Document ID: `<VERIFIED_FIREBASE_UID>`
    - Body: `{ "role": "admin" }`
 3. Run the Firestore Emulator Rules Suite locally or in CI (requires Java 21 JRE):
    ```bash
-   npx firebase-tools emulators:exec --only firestore "npx tsx --test firestore.rules.test.ts"
+   npm run test:rules
    ```

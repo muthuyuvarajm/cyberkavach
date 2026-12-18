@@ -483,11 +483,15 @@ export function buildPortableOfflineDemoHtml(): string {
         return { text: out, count, types: Array.from(types) };
       }
 
+      function isDangerousScheme(raw) {
+        const compact = raw.replace(/[\\u0000-\\u001F\\u007F\\u200B-\\u200D\\uFEFF\\s]+/g, '').toLowerCase();
+        return /^(javascript|data|vbscript|file|intent|blob|ftp|about):/.test(compact);
+      }
+
       function inspectUrl(raw, signals) {
         let score = 0;
-        const compact = raw.replace(/[\\u0000-\\u001F\\s]+/g, '').toLowerCase();
-        if (/^(javascript|data|vbscript|file|intent|blob|ftp|about):/.test(compact)) {
-          signals.push(['Dangerous non-web URL scheme', 'Non-HTTPS scheme such as javascript:, data:, or intent: can trigger unsafe actions.', 'high', 92]);
+        if (isDangerousScheme(raw)) {
+          signals.push(['Dangerous non-web URL scheme', 'Non-HTTPS scheme such as javascript:, file:, data:, or intent: can trigger unsafe actions.', 'high', 92]);
           return 92;
         }
         const candidate = /^[a-z]+:\\/\\//i.test(raw) ? raw : 'https://' + raw;
@@ -535,20 +539,21 @@ export function buildPortableOfflineDemoHtml(): string {
       function analyze(text, mode) {
         const signals = [];
         let score = 0;
-        const isVpa = isStandaloneUpiVpa(text);
+        const trimmed = text.trim();
+        const isVpa = isStandaloneUpiVpa(trimmed);
         const detectedMode = mode !== 'auto'
           ? mode
-          : (/^upi:\\/\\/pay/i.test(text) || isVpa)
+          : (/^(upi|paytmmp|phonepe|gpay):\\/\\//i.test(trimmed) || isVpa || /^(tel:|smsto:|sms:|wifi:)/i.test(trimmed))
             ? 'qr'
-            : /^(https?:\\/\\/|www\\.)\\S+$/i.test(text)
+            : (isDangerousScheme(trimmed) || /^(https?:\\/\\/|www\\.)\\S+$/i.test(trimmed) || /^localhost(?::\\d{1,5})?(?:[/?#]\\S*)?$/i.test(trimmed))
               ? 'url'
               : 'message';
 
-        if (detectedMode === 'qr' && (/^upi:\\/\\/pay/i.test(text) || isVpa)) {
+        if (detectedMode === 'qr' && (/^(upi|paytmmp|phonepe|gpay):\\/\\/pay/i.test(trimmed) || isVpa)) {
           score += 10;
-          const query = text.includes('?') ? (text.split('?')[1] || '') : '';
+          const query = trimmed.includes('?') ? (trimmed.split('?')[1] || '') : '';
           const params = new URLSearchParams(query);
-          const pa = isVpa ? text.trim() : (params.get('pa') || 'Unknown VPA');
+          const pa = isVpa ? trimmed : (params.get('pa') || 'Unknown VPA');
           const pn = params.get('pn') || 'Unspecified Payee';
           const am = params.get('am');
           const tn = params.get('tn') || '';
@@ -560,18 +565,18 @@ export function buildPortableOfflineDemoHtml(): string {
           if (am && parseFloat(am) > 0) {
             const w = parseFloat(am) >= 5000 ? 22 : 12;
             score += w;
-            signals.push(['Pre-filled debit amount (INR ' + am + ')', 'Requests an outgoing payment of INR ' + am + ' to ' + pn + ' (' + pa + ').', w >= 22 ? 'high' : 'med', w]);
+            signals.push(['Pre-filled debit amount (INR ' + am + ')', 'Requests an outgoing payment of INR ' + am + '. Verify the recipient inside your bank app before confirming.', w >= 22 ? 'high' : 'med', w]);
           }
           if (/(support|helpdesk|refund|kyc|sbi|hdfc|paytmcare)/i.test(pa)) {
             score += 30;
-            signals.push(['Suspicious impersonation VPA handle', 'Payee VPA "' + pa + '" uses institutional or refund keywords commonly abused by scammers.', 'high', 30]);
+            signals.push(['Suspicious impersonation VPA handle', 'The UPI handle uses institutional or refund keywords commonly abused by scammers.', 'high', 30]);
           }
-        } else if (detectedMode === 'url') {
-          score += inspectUrl(text, signals);
+        } else if (detectedMode === 'url' || (detectedMode === 'qr' && (isDangerousScheme(trimmed) || /^(https?:\\/\\/|www\\.)/i.test(trimmed)))) {
+          score += inspectUrl(trimmed, signals);
         } else {
-          const urls = text.match(/(?:https?:\\/\\/|www\\.)[^\\s<>"]+/gi) || [];
+          const urls = trimmed.match(/(?:https?:\\/\\/|www\\.|file:\\/\\/\\/?|javascript:|data:|vbscript:|intent:\\/\\/|blob:|ftp:\\/\\/|about:)[^\\s<>"]+/gi) || [];
           if (urls.length > 0) {
-            score += Math.min(45, inspectUrl(urls[0].replace(/[.,;:!?)]+$/, ''), signals));
+            score += inspectUrl(urls[0].replace(/[.,;:!?)]+$/, ''), signals);
           }
           const rules = [
             [/\\b(urgent|immediately|act now|final warning|within 24 hours|digital arrest)\\b/i, 'Urgency or pressure tactics', 'Pressures you to act hastily before verifying independently.', 'high', 25],
@@ -580,7 +585,7 @@ export function buildPortableOfflineDemoHtml(): string {
             [/\\b(verify|suspended|blocked|deactivated|kyc|disconnected)\\b/i, 'Account restriction or KYC threat', 'Claims an account or utility will be blocked unless verified.', 'med', 18]
           ];
           for (const [re, title, detail, sev, weight] of rules) {
-            if (re.test(text)) {
+            if (re.test(trimmed)) {
               score += weight;
               signals.push([title, detail, sev, weight]);
             }
