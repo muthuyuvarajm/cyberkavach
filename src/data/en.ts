@@ -520,6 +520,8 @@ export interface ExtendedUiBundle {
   errValNameShort: string;
   errValNameLong: string;
   errAuthGeneric: string;
+  aiAuthRequiredNotice: string;
+  translateAuthRequiredNotice: string;
 }
 
 export const EN_UI_CATALOG: ExtendedUiBundle = {
@@ -1123,6 +1125,8 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
   errValNameShort: 'Name must be at least 2 characters.',
   errValNameLong: 'Name must be 100 characters or fewer.',
   errAuthGeneric: 'Unable to complete sign-in right now. Check your details or connection and try again.',
+  aiAuthRequiredNotice: 'Sign in to enable Gemini AI explanations on this deployment. Showing rule-based structural analysis.',
+  translateAuthRequiredNotice: 'Sign in (or continue as Anonymous Guest) to unlock AI translation across additional languages.',
 };
 
 export function computeCatalogHash(catalog: unknown): string {

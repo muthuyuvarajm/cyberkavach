@@ -305,7 +305,7 @@ function CyberkavachWorkspace() {
     return () => {
       active = false;
     };
-  }, [preferences.preferredLanguage, preferences.localOnlyMode]);
+  }, [preferences.preferredLanguage, preferences.localOnlyMode, Boolean(user)]);
 
   useEffect(() => {
     const lang = preferences.preferredLanguage;
@@ -1051,16 +1051,29 @@ function CyberkavachWorkspace() {
               <span>
                 {uiTranslationNotice === 'local_only_uncached'
                   ? uiBundle.translateLocalOnlyNotice
-                  : uiBundle.translateFallbackNotice}
+                  : uiTranslationNotice === 'auth_required'
+                    ? uiBundle.translateAuthRequiredNotice
+                    : uiBundle.translateFallbackNotice}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setUiTranslationNotice(null)}
-              className="font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
-            >
-              {uiBundle.dismissLabel}
-            </button>
+            <div className="flex items-center gap-3">
+              {uiTranslationNotice === 'auth_required' && !user && (
+                <button
+                  type="button"
+                  onClick={() => openSignInModal('signin')}
+                  className="px-3 py-1 font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors whitespace-nowrap"
+                >
+                  {uiBundle.signInBtnShort}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setUiTranslationNotice(null)}
+                className="font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
+              >
+                {uiBundle.dismissLabel}
+              </button>
+            </div>
           </div>
         )}
 

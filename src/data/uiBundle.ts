@@ -343,6 +343,12 @@ export function localizeServiceMessage(message: string, bundle: ExtendedUiBundle
     return bundle.reportTranslateFailedError;
   }
   if (
+    msg.startsWith('Sign-in required for AI endpoints') ||
+    msg.startsWith('Sign in to enable Gemini AI explanations')
+  ) {
+    return bundle.aiAuthRequiredNotice;
+  }
+  if (
     msg.startsWith('Unable to reach the AI analysis server.') ||
     msg.startsWith('AI explanation service is not configured') ||
     msg.startsWith('AI analysis is temporarily rate-limited') ||

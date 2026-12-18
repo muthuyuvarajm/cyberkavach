@@ -89,3 +89,18 @@ export type ModerationStatus = (typeof MODERATION_STATUSES)[number];
 export function isValidModerationStatus(status: unknown): status is ModerationStatus {
   return typeof status === 'string' && (MODERATION_STATUSES as readonly string[]).includes(status);
 }
+
+export function resolveFirestoreDatabaseId(
+  envDatabaseId: string | undefined,
+  configDatabaseId: string | undefined
+): string {
+  const trimmedEnv = envDatabaseId?.trim();
+  const trimmedConfig = configDatabaseId?.trim();
+  if (trimmedEnv && trimmedEnv !== '(default)') {
+    return trimmedEnv;
+  }
+  if (trimmedConfig && trimmedConfig !== 'remixed-firestore-database-id') {
+    return trimmedConfig;
+  }
+  return trimmedEnv || '(default)';
+}

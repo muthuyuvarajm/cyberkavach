@@ -26,7 +26,8 @@ import {
   validateTranslationText,
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
-import { translateTextContent } from '../services/cyberkavachService';
+import { isAiAuthRequired, translateTextContent } from '../services/cyberkavachService';
+import { useOptionalAuth } from '../context/AuthContext';
 import { copyTextWithFallback } from '../utils/browserCompat';
 import { LanguagePicker } from './LanguagePicker';
 
@@ -159,12 +160,18 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
   const [result, setResult] = useState<TextTranslationResult | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const authCtx = useOptionalAuth();
+  const [aiAuthRequired, setAiAuthRequired] = useState(false);
+
   const prevUiLanguageRef = useRef<SupportedLanguage>(language);
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
+    void isAiAuthRequired().then((required) => {
+      if (mountedRef.current) setAiAuthRequired(required);
+    });
     return () => {
       mountedRef.current = false;
     };
@@ -308,6 +315,24 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             >
               {bundle.translatorEnableOnlineBtn}
             </button>
+          </div>
+        )}
+
+        {!localOnlyMode && aiAuthRequired && !authCtx?.user && (
+          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950 dark:text-amber-100">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden="true" />
+              <span>{bundle.translateAuthRequiredNotice}</span>
+            </div>
+            {authCtx && (
+              <button
+                type="button"
+                onClick={() => authCtx.openSignInModal('signin')}
+                className="px-3 py-1.5 font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] rounded-lg transition-colors text-center"
+              >
+                {bundle.signInBtnShort}
+              </button>
+            )}
           </div>
         )}
 

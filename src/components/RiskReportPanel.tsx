@@ -43,8 +43,10 @@ import {
 } from '../utils/browserCompat';
 import {
   getCachedTranslatedUiBundle,
+  isAiAuthRequiredSync,
   translateAnalysisReport,
 } from '../services/cyberkavachService';
+import { useOptionalAuth } from '../context/AuthContext';
 import { dedupeRecommendedActions, dedupeRedFlags } from '../utils/dedupeHelpers';
 import { LanguagePicker } from './LanguagePicker';
 
@@ -130,7 +132,9 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const speechSupported = isSpeechSynthesisSupported();
+  const authCtx = useOptionalAuth();
   const translateReqIdRef = useRef(0);
+  const inFlightTranslateKeyRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
   const prevScanKeyRef = useRef<string>(`${report.scanType}:${report.redaction.redactedText}`);
   const translationCacheRef = useRef<
@@ -197,6 +201,11 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
         return;
       }
 
+      if (inFlightTranslateKeyRef.current === cacheKey) {
+        return;
+      }
+      inFlightTranslateKeyRef.current = cacheKey;
+
       const reqId = ++translateReqIdRef.current;
       setTranslateError(null);
       setIsTranslating(true);
@@ -220,6 +229,9 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
             : getUiText(activeExtras, 'reportTranslateFailedError')
         );
       } finally {
+        if (inFlightTranslateKeyRef.current === cacheKey) {
+          inFlightTranslateKeyRef.current = null;
+        }
         if (mountedRef.current && reqId === translateReqIdRef.current) {
           setIsTranslating(false);
         }
@@ -246,10 +258,21 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
 
     setTargetLang(uiLanguage);
     if (localOnlyMode) return;
+    // Static EN/TA local reports are localized client-side without requiring /api/translate
+    if (report.analysisMode === 'local_only' && (uiLanguage === 'en' || uiLanguage === 'ta')) {
+      setTranslateError(null);
+      setTranslatedReport(null);
+      setTranslatedLang(null);
+      setTranslatedLabel(null);
+      return;
+    }
+    if (!authCtx?.user && isAiAuthRequiredSync()) {
+      return;
+    }
     if (translatedLang === uiLanguage && translatedReport) return;
 
     void performTranslate(uiLanguage);
-  }, [uiLanguage, report.language, isEnhancingWithAi, localOnlyMode, performTranslate, translatedLang, translatedReport]);
+  }, [uiLanguage, report.language, report.analysisMode, isEnhancingWithAi, localOnlyMode, performTranslate, translatedLang, translatedReport, authCtx?.user]);
 
   const effectiveLang: SupportedLanguage =
     translatedLang && translatedLang in UI_TRANSLATIONS
@@ -610,23 +633,36 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
           </div>
         )}
 
-        {/* Honest AI Error Banner if fallback occurred */}
+        {/* Honest AI Error / Sign-In Banner if fallback occurred */}
         {activeReport.aiNotice && (
           <div
             role="alert"
             className="mt-4 pt-3 border-t border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200"
           >
             <span>{activeReport.aiNotice}</span>
-            {onRetryAi && (
-              <button
-                type="button"
-                onClick={onRetryAi}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-medium text-[#0F294A] dark:text-[#071526] bg-white dark:bg-[#38BDF8] border border-amber-300 dark:border-transparent rounded-lg hover:bg-amber-50 dark:hover:bg-[#7DD3FC] transition-colors text-center"
-              >
-                <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{extras.retryAiBtn}</span>
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {authCtx &&
+                !authCtx.user &&
+                (report.aiNotice?.toLowerCase().includes('sign-in') || isAiAuthRequiredSync()) && (
+                  <button
+                    type="button"
+                    onClick={() => authCtx.openSignInModal('signin')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-semibold text-white dark:text-[#071526] bg-[#0F294A] dark:bg-[#38BDF8] rounded-lg hover:bg-[#091c34] dark:hover:bg-[#7DD3FC] transition-colors text-center"
+                  >
+                    <span>{extras.signInBtnShort}</span>
+                  </button>
+                )}
+              {onRetryAi && (
+                <button
+                  type="button"
+                  onClick={onRetryAi}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-medium text-[#0F294A] dark:text-[#071526] bg-white dark:bg-[#38BDF8] border border-amber-300 dark:border-transparent rounded-lg hover:bg-amber-50 dark:hover:bg-[#7DD3FC] transition-colors text-center"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{extras.retryAiBtn}</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

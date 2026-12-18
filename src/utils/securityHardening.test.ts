@@ -24,6 +24,7 @@ import {
   isOriginAllowed,
   isValidFirestoreDocId,
   isValidModerationStatus,
+  resolveFirestoreDatabaseId,
 } from './serverSecurity';
 import { buildPortableOfflineDemoHtml } from './offlineDemo';
 
@@ -291,6 +292,16 @@ test('Bearer token extractor and Firestore doc ID / moderation validators handle
   assert.equal(isValidModerationStatus('verified_threat'), true);
   assert.equal(isValidModerationStatus('dismissed'), true);
   assert.equal(isValidModerationStatus('arbitrary'), false);
+
+  assert.equal(
+    resolveFirestoreDatabaseId('(default)', 'ai-studio-cyberkavach-b7377553-4de7-4a30-9afc-5a9819885fb4'),
+    'ai-studio-cyberkavach-b7377553-4de7-4a30-9afc-5a9819885fb4'
+  );
+  assert.equal(
+    resolveFirestoreDatabaseId('custom-db', 'ai-studio-cyberkavach-b7377553-4de7-4a30-9afc-5a9819885fb4'),
+    'custom-db'
+  );
+  assert.equal(resolveFirestoreDatabaseId(undefined, undefined), '(default)');
 });
 
 // --- 5. Portable Offline Demo Security Parity ---

@@ -37,6 +37,7 @@ import {
   isOriginAllowed,
   isValidFirestoreDocId,
   isValidModerationStatus,
+  resolveFirestoreDatabaseId,
 } from './src/utils/serverSecurity.ts';
 import {
   buildPortableOfflineDemoHtml,
@@ -95,10 +96,10 @@ function loadFirebaseServerConfig(): FirebaseAppletConfigFile {
 const FIREBASE_SERVER_CONFIG = loadFirebaseServerConfig();
 const FIREBASE_PROJECT_ID =
   process.env.FIREBASE_PROJECT_ID?.trim() || FIREBASE_SERVER_CONFIG.projectId || '';
-const FIRESTORE_DATABASE_ID =
-  process.env.FIRESTORE_DATABASE_ID?.trim() ||
-  FIREBASE_SERVER_CONFIG.firestoreDatabaseId ||
-  '(default)';
+const FIRESTORE_DATABASE_ID = resolveFirestoreDatabaseId(
+  process.env.FIRESTORE_DATABASE_ID,
+  FIREBASE_SERVER_CONFIG.firestoreDatabaseId
+);
 
 function getFirebaseAdminAuthInstance() {
   if (!FIREBASE_PROJECT_ID) return null;
@@ -1041,7 +1042,11 @@ async function startServer() {
   app.use('/api', verifyOptionalAuthMiddleware, generalApiLimiter);
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'CyberKavach' });
+    res.json({
+      status: 'ok',
+      service: 'CyberKavach',
+      requireAuthForAi: REQUIRE_AUTH_FOR_AI,
+    });
   });
 
   app.get('/api/auth/session', requireAuthMiddleware, async (req: AuthedRequest, res: Response) => {

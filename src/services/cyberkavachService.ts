@@ -95,6 +95,38 @@ async function getAuthJsonHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
+let cachedRequireAuthForAi: boolean | null = null;
+let healthProbePromise: Promise<boolean> | null = null;
+
+export async function isAiAuthRequired(): Promise<boolean> {
+  if (cachedRequireAuthForAi !== null) {
+    return cachedRequireAuthForAi;
+  }
+  if (!healthProbePromise) {
+    healthProbePromise = fetch('/api/health', { method: 'GET' })
+      .then(async (resp) => {
+        if (!resp.ok) return false;
+        const json = (await resp.json().catch(() => null)) as { requireAuthForAi?: unknown } | null;
+        const required = Boolean(json && json.requireAuthForAi === true);
+        cachedRequireAuthForAi = required;
+        return required;
+      })
+      .catch(() => false);
+  }
+  return healthProbePromise;
+}
+
+export function isAiAuthRequiredSync(): boolean {
+  return cachedRequireAuthForAi === true;
+}
+
+export async function shouldDeferUnauthAiCall(): Promise<boolean> {
+  if (auth.currentUser) {
+    return false;
+  }
+  return isAiAuthRequired();
+}
+
 export async function checkAdminRole(user: User | null): Promise<boolean> {
   if (!user || user.isAnonymous || !user.emailVerified) {
     return false;
@@ -158,27 +190,31 @@ export async function analyzeDigitalContent(params: {
   let responseOk = false;
   let networkErrorMessage: string | null = null;
 
-  try {
-    const headers = await getAuthJsonHeaders();
-    const response = await fetch('/api/analyze', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        scanType,
-        content: trimmed,
-        language,
-        redactPii,
-      }),
-    });
+  if (await shouldDeferUnauthAiCall()) {
+    networkErrorMessage = 'Sign-in required for AI endpoints on this deployment.';
+  } else {
+    try {
+      const headers = await getAuthJsonHeaders();
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          scanType,
+          content: trimmed,
+          language,
+          redactPii,
+        }),
+      });
 
-    payload = (await response.json().catch(() => ({ error: 'Invalid server response' }))) as Record<
-      string,
-      unknown
-    >;
-    responseOk = response.ok;
-  } catch {
-    networkErrorMessage =
-      'Unable to reach the AI analysis server. Showing local rule-based structural analysis instead.';
+      payload = (await response.json().catch(() => ({ error: 'Invalid server response' }))) as Record<
+        string,
+        unknown
+      >;
+      responseOk = response.ok;
+    } catch {
+      networkErrorMessage =
+        'Unable to reach the AI analysis server. Showing local rule-based structural analysis instead.';
+    }
   }
 
   if (responseOk && typeof payload.riskScore === 'number') {
@@ -254,6 +290,10 @@ export async function translateTextContent(params: {
   sourceLanguage?: TranslationLanguageCode | 'auto';
   redactPii: boolean;
 }): Promise<TextTranslationResult> {
+  if (await shouldDeferUnauthAiCall()) {
+    throw new Error('Sign-in required for AI endpoints on this deployment.');
+  }
+
   let response: Response;
   try {
     const headers = await getAuthJsonHeaders();
@@ -296,6 +336,10 @@ export async function translateAnalysisReport(params: {
   targetLanguage: TranslationLanguageCode;
   targetLanguageLabel: string;
 }> {
+  if (await shouldDeferUnauthAiCall()) {
+    throw new Error('Sign-in required for AI endpoints on this deployment.');
+  }
+
   let response: Response;
   try {
     const headers = await getAuthJsonHeaders();
@@ -344,7 +388,7 @@ export async function translateAnalysisReport(params: {
   };
 }
 
-export type UiTranslationFallbackReason = 'local_only_uncached' | 'error' | null;
+export type UiTranslationFallbackReason = 'local_only_uncached' | 'auth_required' | 'error' | null;
 
 export interface TranslatedUiFetchResult {
   bundle: ExtendedUiBundle;
@@ -400,6 +444,14 @@ export async function fetchTranslatedUiBundle(
     };
   }
 
+  if (await shouldDeferUnauthAiCall()) {
+    return {
+      bundle: ENGLISH_EXTENDED_UI_BUNDLE,
+      fromCache: false,
+      fallbackReason: 'auth_required',
+    };
+  }
+
   const cacheKey = `${LOCAL_UI_BUNDLE_PREFIX}${targetLanguage}`;
   try {
     const headers = await getAuthJsonHeaders();
@@ -413,6 +465,13 @@ export async function fetchTranslatedUiBundle(
           catalogHash: EN_CATALOG_HASH,
         }),
       });
+      if (response.status === 401) {
+        return {
+          bundle: ENGLISH_EXTENDED_UI_BUNDLE,
+          fromCache: false,
+          fallbackReason: 'auth_required',
+        };
+      }
       if (
         (response.status === 429 ||
           response.status === 502 ||
@@ -470,7 +529,7 @@ export async function fetchTranslatedGuideBundle(
     // Ignore invalid cached guide bundle
   }
 
-  if (options?.localOnly) {
+  if (options?.localOnly || (await shouldDeferUnauthAiCall())) {
     return getStaticGuideBundle(targetLanguage);
   }
 
@@ -536,7 +595,7 @@ export async function fetchTranslatedAdvisories(
     // Ignore invalid advisory cache
   }
 
-  if (options?.localOnly) {
+  if (options?.localOnly || (await shouldDeferUnauthAiCall())) {
     return advisories;
   }
 
