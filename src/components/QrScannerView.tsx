@@ -11,7 +11,7 @@ import {
 import { buildInstantOptimisticReport } from '../utils/optimisticHelpers';
 import { analyzeDigitalContent } from '../services/cyberkavachService';
 import { RiskReportPanel } from './RiskReportPanel';
-import qrDeskVerifyImg from '../assets/images/cyberkavach_qr_desk_verify_1797442314984.jpg';
+import qrDeskVerifyImg from '../assets/images/cyberkavach_qr_desk_verify_1797442314984.webp';
 
 interface QrScannerViewProps {
   language: SupportedLanguage;
@@ -492,6 +492,8 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
               <img
                 src={qrDeskVerifyImg}
                 alt={getUiText(bundle, 'qrDeskGuideAlt')}
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setGuideImgFailed(true)}
                 className="w-full h-full object-cover object-center"

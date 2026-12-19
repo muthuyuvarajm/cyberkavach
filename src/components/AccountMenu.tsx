@@ -24,6 +24,8 @@ interface AccountMenuProps {
   authReady: boolean;
   isAuthenticating: boolean;
   localOnlyMode: boolean;
+  savedScanCount?: number;
+  savedTranslationCount?: number;
   copy: UiCopy;
   bundle: ExtendedUiBundle;
   onOpenSignIn: () => void;
@@ -39,6 +41,8 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
   authReady,
   isAuthenticating,
   localOnlyMode,
+  savedScanCount = 0,
+  savedTranslationCount = 0,
   copy,
   bundle,
   onOpenSignIn,
@@ -219,6 +223,20 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
                 )}
                 <span>{localizedSyncLabel}</span>
               </div>
+              {session.isVerified && !localOnlyMode && (
+                <div
+                  data-testid="account-cloud-counts"
+                  className="ps-5 flex items-center gap-3 text-[11px] font-mono tabular-nums text-slate-500 dark:text-[#94A3B8]"
+                >
+                  <span>
+                    {savedScanCount} {bundle.checksRunLabel}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {savedTranslationCount} {copy.navTranslate}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 

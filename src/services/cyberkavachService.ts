@@ -60,6 +60,12 @@ import {
   mergeTranslationHistoryItems,
   normalizeIndicatorKey,
 } from '../utils/dedupeHelpers';
+import {
+  findUnsyncedLocalScans,
+  findUnsyncedLocalTranslations,
+  isFirestoreMissingIndexError,
+  isFirestoreNotFoundError,
+} from '../utils/cloudSyncHelpers';
 import { computeCatalogHash } from '../data/en';
 import {
   EN_CATALOG_HASH,
@@ -670,6 +676,17 @@ export function clearLocalScanHistory(): void {
   safeStorageRemove(LOCAL_HISTORY_KEY);
 }
 
+export function removeLocalScanHistoryIds(ids: ReadonlySet<string>): ScanHistoryItem[] {
+  if (ids.size === 0) return loadLocalScanHistory();
+  const remaining = loadLocalScanHistory().filter((item) => !ids.has(item.id));
+  if (remaining.length === 0) {
+    safeStorageRemove(LOCAL_HISTORY_KEY);
+  } else {
+    safeStorageSet(LOCAL_HISTORY_KEY, JSON.stringify(remaining));
+  }
+  return remaining;
+}
+
 // --- Local Translation History (Privacy-first browser fallback) ---
 export function loadLocalTranslationHistory(): TranslationHistoryItem[] {
   try {
@@ -702,6 +719,17 @@ export function saveLocalTranslationHistory(item: TranslationHistoryItem): Trans
 
 export function clearLocalTranslationHistory(): void {
   safeStorageRemove(LOCAL_TRANSLATIONS_KEY);
+}
+
+export function removeLocalTranslationHistoryIds(ids: ReadonlySet<string>): TranslationHistoryItem[] {
+  if (ids.size === 0) return loadLocalTranslationHistory();
+  const remaining = loadLocalTranslationHistory().filter((item) => !ids.has(item.id));
+  if (remaining.length === 0) {
+    safeStorageRemove(LOCAL_TRANSLATIONS_KEY);
+  } else {
+    safeStorageSet(LOCAL_TRANSLATIONS_KEY, JSON.stringify(remaining));
+  }
+  return remaining;
 }
 
 // --- Local Community Scam Reports (in-memory + localStorage with zero PII) ---
@@ -879,37 +907,65 @@ export async function updateCloudUserPreferences(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    if (isFirestoreNotFoundError(error)) {
+      await syncUserProfile(user, prefs);
+      return;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
+
+function mapTranslationSnapshotDoc(d: { id: string; data: () => Record<string, unknown> }): TranslationHistoryItem {
+  const data = d.data();
+  const rawTarget = String(data.targetLanguage ?? 'en');
+  return {
+    id: d.id,
+    detectedLanguage: String(data.detectedLanguage ?? 'Detected').slice(0, 60),
+    targetLanguage: isSupportedTranslationLanguage(rawTarget) ? rawTarget : 'en',
+    sourceSnippet: String(data.sourceSnippet ?? '').slice(0, 240),
+    translatedSnippet: String(data.translatedSnippet ?? '').slice(0, 400),
+    safetyToneNote: String(data.safetyToneNote ?? '').slice(0, 240),
+    createdAt: toIsoDate(data.createdAt),
+    source: 'cloud' as const,
+  };
+}
+
+let missingScanIndex = false;
+let missingTranslationIndex = false;
 
 // --- Firestore Private Translation History ---
 export async function fetchCloudTranslationHistory(uid: string): Promise<TranslationHistoryItem[]> {
   const path = `users/${uid}/translations`;
   try {
-    const q = query(
-      collection(db, 'users', uid, 'translations'),
-      where('userId', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(25)
-    );
-    const snap = await getDocs(q);
+    let snap;
+    if (missingTranslationIndex) {
+      snap = await getDocs(
+        query(collection(db, 'users', uid, 'translations'), where('userId', '==', uid), limit(50))
+      );
+    } else {
+      const orderedQuery = query(
+        collection(db, 'users', uid, 'translations'),
+        where('userId', '==', uid),
+        orderBy('createdAt', 'desc'),
+        limit(25)
+      );
+      try {
+        snap = await getDocs(orderedQuery);
+      } catch (queryErr) {
+        if (!isFirestoreMissingIndexError(queryErr)) {
+          throw queryErr;
+        }
+        missingTranslationIndex = true;
+        // Fall back to single-field query when composite index is not yet created
+        snap = await getDocs(
+          query(collection(db, 'users', uid, 'translations'), where('userId', '==', uid), limit(50))
+        );
+      }
+    }
     return snap.docs
-      .map((d) => {
-        const data = d.data();
-        const rawTarget = String(data.targetLanguage ?? 'en');
-        return {
-          id: d.id,
-          detectedLanguage: String(data.detectedLanguage ?? 'Detected').slice(0, 60),
-          targetLanguage: isSupportedTranslationLanguage(rawTarget) ? rawTarget : 'en',
-          sourceSnippet: String(data.sourceSnippet ?? '').slice(0, 240),
-          translatedSnippet: String(data.translatedSnippet ?? '').slice(0, 400),
-          safetyToneNote: String(data.safetyToneNote ?? '').slice(0, 240),
-          createdAt: toIsoDate(data.createdAt),
-          source: 'cloud' as const,
-        };
-      })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .map(mapTranslationSnapshotDoc)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 25);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -928,12 +984,15 @@ export async function saveCloudTranslationRecord(
   const translatedSnippet = (redactSensitiveInfo(result.translatedText.trim()).redactedText || 'Translated output').slice(0, 395);
   const detectedLanguage = (result.detectedLanguage || 'Detected').trim().slice(0, 58) || 'Detected';
   const safetyToneNote = (result.safetyToneNote || '').trim().slice(0, 235);
+  const safeTargetLanguage: TranslationLanguageCode = isSupportedTranslationLanguage(result.targetLanguage)
+    ? result.targetLanguage
+    : 'en';
 
   try {
     await setDoc(doc(db, 'users', uid, 'translations', translationId), {
       userId: uid,
       detectedLanguage,
-      targetLanguage: result.targetLanguage,
+      targetLanguage: safeTargetLanguage,
       sourceSnippet,
       translatedSnippet,
       safetyToneNote,
@@ -943,7 +1002,7 @@ export async function saveCloudTranslationRecord(
     return {
       id: translationId,
       detectedLanguage,
-      targetLanguage: result.targetLanguage,
+      targetLanguage: safeTargetLanguage,
       sourceSnippet,
       translatedSnippet,
       safetyToneNote,
@@ -993,36 +1052,221 @@ export async function deleteAllCloudTranslationRecords(uid: string): Promise<num
   }
 }
 
+function mapScanSnapshotDoc(d: { id: string; data: () => Record<string, unknown> }): ScanHistoryItem {
+  const data = d.data();
+  const rawType = String(data.scanType ?? 'message');
+  const scanType: ScanType = rawType === 'url' || rawType === 'qr' ? rawType : 'message';
+  const rawLang = String(data.language ?? 'en');
+  return {
+    id: d.id,
+    scanType,
+    previewSnippet: String(data.previewSnippet ?? ''),
+    riskScore: Number(data.riskScore ?? 0),
+    riskLevel: (data.riskLevel ?? 'Low') as RiskLevel,
+    scamType: String(data.scamType ?? 'Scan'),
+    language: isSupportedUiLanguage(rawLang) ? rawLang : 'en',
+    createdAt: toIsoDate(data.createdAt),
+    source: 'cloud' as const,
+  };
+}
+
 // --- Firestore Private Scan History ---
 export async function fetchCloudScanHistory(uid: string): Promise<ScanHistoryItem[]> {
   const path = `users/${uid}/scans`;
   try {
-    const q = query(
-      collection(db, 'users', uid, 'scans'),
-      where('userId', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(25)
-    );
-    const snap = await getDocs(q);
+    let snap;
+    if (missingScanIndex) {
+      snap = await getDocs(
+        query(collection(db, 'users', uid, 'scans'), where('userId', '==', uid), limit(50))
+      );
+    } else {
+      const orderedQuery = query(
+        collection(db, 'users', uid, 'scans'),
+        where('userId', '==', uid),
+        orderBy('createdAt', 'desc'),
+        limit(25)
+      );
+      try {
+        snap = await getDocs(orderedQuery);
+      } catch (queryErr) {
+        if (!isFirestoreMissingIndexError(queryErr)) {
+          throw queryErr;
+        }
+        missingScanIndex = true;
+        // Fall back to single-field query when composite index is not yet created
+        snap = await getDocs(
+          query(collection(db, 'users', uid, 'scans'), where('userId', '==', uid), limit(50))
+        );
+      }
+    }
     return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          scanType: data.scanType as ScanType,
-          previewSnippet: String(data.previewSnippet ?? ''),
-          riskScore: Number(data.riskScore ?? 0),
-          riskLevel: (data.riskLevel ?? 'Low') as RiskLevel,
-          scamType: String(data.scamType ?? 'Scan'),
-          language: (data.language ?? 'en') as SupportedLanguage,
-          createdAt: toIsoDate(data.createdAt),
-          source: 'cloud' as const,
-        };
-      })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .map(mapScanSnapshotDoc)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 25);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+/**
+ * Uploads unsynced local scan and translation history entries into the verified
+ * member's private Firestore subcollections in a single writeBatch roundtrip
+ * (with parallel fallback) and removes only confirmed uploads from localStorage.
+ */
+export async function syncLocalHistoryToCloud(
+  uid: string,
+  cloudScans: ScanHistoryItem[],
+  cloudTranslations: TranslationHistoryItem[]
+): Promise<{
+  scans: ScanHistoryItem[];
+  translations: TranslationHistoryItem[];
+  uploadedScans: number;
+  uploadedTranslations: number;
+}> {
+  const pendingScans = findUnsyncedLocalScans(loadLocalScanHistory(), cloudScans, 20);
+  const pendingTranslations = findUnsyncedLocalTranslations(
+    loadLocalTranslationHistory(),
+    cloudTranslations,
+    20
+  );
+
+  if (pendingScans.length === 0 && pendingTranslations.length === 0) {
+    return {
+      scans: mergeScanHistoryItems(cloudScans, 25),
+      translations: mergeTranslationHistoryItems(cloudTranslations, 25),
+      uploadedScans: 0,
+      uploadedTranslations: 0,
+    };
+  }
+
+  const scanPayloads = pendingScans.map((item) => {
+    const scanId = makeCleanId('scan');
+    const scrubbed = redactSensitiveInfo(item.previewSnippet.trim()).redactedText.trim();
+    const previewSnippet = (scrubbed || 'Scanned content').slice(0, 235);
+    const scamType = (item.scamType?.trim() || 'Security Scan').slice(0, 118);
+    const safeLanguage: SupportedLanguage = isSupportedUiLanguage(item.language)
+      ? item.language
+      : 'en';
+    const safeRiskScore = Math.max(0, Math.min(100, Math.round(Number(item.riskScore) || 0)));
+    const safeScanType: ScanType =
+      item.scanType === 'url' || item.scanType === 'qr' ? item.scanType : 'message';
+    return {
+      localId: item.id,
+      ref: doc(db, 'users', uid, 'scans', scanId),
+      data: {
+        userId: uid,
+        scanType: safeScanType,
+        previewSnippet,
+        riskScore: safeRiskScore,
+        riskLevel: item.riskLevel,
+        scamType,
+        language: safeLanguage,
+        createdAt: serverTimestamp(),
+      },
+      record: {
+        id: scanId,
+        scanType: safeScanType,
+        previewSnippet,
+        riskScore: safeRiskScore,
+        riskLevel: item.riskLevel,
+        scamType,
+        language: safeLanguage,
+        createdAt: item.createdAt || new Date().toISOString(),
+        source: 'cloud' as const,
+      },
+    };
+  });
+
+  const translationPayloads = pendingTranslations.map((item) => {
+    const translationId = makeCleanId('trn');
+    const sourceSnippet = (
+      redactSensitiveInfo(item.sourceSnippet.trim()).redactedText || 'Translated text'
+    ).slice(0, 235);
+    const translatedSnippet = (
+      redactSensitiveInfo(item.translatedSnippet.trim()).redactedText || 'Translated output'
+    ).slice(0, 395);
+    const detectedLanguage = (item.detectedLanguage || 'Detected').trim().slice(0, 58) || 'Detected';
+    const safetyToneNote = (item.safetyToneNote || '').trim().slice(0, 235);
+    const safeTargetLanguage: TranslationLanguageCode = isSupportedTranslationLanguage(
+      item.targetLanguage
+    )
+      ? item.targetLanguage
+      : 'en';
+    return {
+      localId: item.id,
+      ref: doc(db, 'users', uid, 'translations', translationId),
+      data: {
+        userId: uid,
+        detectedLanguage,
+        targetLanguage: safeTargetLanguage,
+        sourceSnippet,
+        translatedSnippet,
+        safetyToneNote,
+        createdAt: serverTimestamp(),
+      },
+      record: {
+        id: translationId,
+        detectedLanguage,
+        targetLanguage: safeTargetLanguage,
+        sourceSnippet,
+        translatedSnippet,
+        safetyToneNote,
+        createdAt: item.createdAt || new Date().toISOString(),
+        source: 'cloud' as const,
+      },
+    };
+  });
+
+  const uploadedScanItems: ScanHistoryItem[] = [];
+  const uploadedScanIds = new Set<string>();
+  const uploadedTranslationItems: TranslationHistoryItem[] = [];
+  const uploadedTranslationIds = new Set<string>();
+
+  try {
+    const batch = writeBatch(db);
+    scanPayloads.forEach((p) => batch.set(p.ref, p.data));
+    translationPayloads.forEach((p) => batch.set(p.ref, p.data));
+    await batch.commit();
+    scanPayloads.forEach((p) => {
+      uploadedScanIds.add(p.localId);
+      uploadedScanItems.push(p.record);
+    });
+    translationPayloads.forEach((p) => {
+      uploadedTranslationIds.add(p.localId);
+      uploadedTranslationItems.push(p.record);
+    });
+  } catch {
+    // Fallback to parallel individual writes so one rejected doc does not block valid items
+    const [scanResults, translationResults] = await Promise.all([
+      Promise.allSettled(scanPayloads.map((p) => setDoc(p.ref, p.data))),
+      Promise.allSettled(translationPayloads.map((p) => setDoc(p.ref, p.data))),
+    ]);
+    scanResults.forEach((res, idx) => {
+      if (res.status === 'fulfilled') {
+        uploadedScanIds.add(scanPayloads[idx].localId);
+        uploadedScanItems.push(scanPayloads[idx].record);
+      }
+    });
+    translationResults.forEach((res, idx) => {
+      if (res.status === 'fulfilled') {
+        uploadedTranslationIds.add(translationPayloads[idx].localId);
+        uploadedTranslationItems.push(translationPayloads[idx].record);
+      }
+    });
+  }
+
+  const remainingLocalScans = removeLocalScanHistoryIds(uploadedScanIds);
+  const remainingLocalTranslations = removeLocalTranslationHistoryIds(uploadedTranslationIds);
+
+  return {
+    scans: mergeScanHistoryItems([...uploadedScanItems, ...cloudScans, ...remainingLocalScans], 25),
+    translations: mergeTranslationHistoryItems(
+      [...uploadedTranslationItems, ...cloudTranslations, ...remainingLocalTranslations],
+      25
+    ),
+    uploadedScans: uploadedScanIds.size,
+    uploadedTranslations: uploadedTranslationIds.size,
+  };
 }
 
 export async function saveCloudScanRecord(
@@ -1129,7 +1373,7 @@ export async function fetchCommunityScamReports(
 ): Promise<CommunityScamReport[]> {
   const path = 'scamReports';
   try {
-    if (user && user.emailVerified && isAdmin) {
+    if (user && user.emailVerified && !user.isAnonymous && isAdmin) {
       const adminSnap = await getDocs(query(collection(db, 'scamReports'), limit(40)));
       return adminSnap.docs
         .map(mapScamReportSnapshotDoc)
@@ -1142,27 +1386,30 @@ export async function fetchCommunityScamReports(
       where('visibility', '==', 'public'),
       limit(40)
     );
-    const publicSnap = await getDocs(publicQuery);
-    const publicReports = publicSnap.docs.map(mapScamReportSnapshotDoc);
 
     if (user && user.emailVerified && !user.isAnonymous) {
-      try {
-        const ownQuery = query(
-          collection(db, 'scamReports'),
-          where('reporterId', '==', user.uid),
-          where('status', 'in', ['pending_review', 'verified_threat']),
-          limit(20)
-        );
-        const ownSnap = await getDocs(ownQuery);
-        const ownReports = ownSnap.docs.map(mapScamReportSnapshotDoc);
+      const ownQuery = query(
+        collection(db, 'scamReports'),
+        where('reporterId', '==', user.uid),
+        where('status', 'in', ['pending_review', 'verified_threat']),
+        limit(20)
+      );
+      const [publicSnap, ownResult] = await Promise.all([
+        getDocs(publicQuery),
+        getDocs(ownQuery).catch(() => null),
+      ]);
+      const publicReports = publicSnap.docs.map(mapScamReportSnapshotDoc);
+      const ownReports = ownResult ? ownResult.docs.map(mapScamReportSnapshotDoc) : [];
+      if (ownReports.length > 0) {
         return mergeCommunityReports([...ownReports, ...publicReports]).sort((a, b) =>
           b.createdAt.localeCompare(a.createdAt)
         );
-      } catch {
-        // Return public verified reports cleanly if owner sub-query cannot run
       }
+      return publicReports.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }
 
+    const publicSnap = await getDocs(publicQuery);
+    const publicReports = publicSnap.docs.map(mapScamReportSnapshotDoc);
     return publicReports.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);

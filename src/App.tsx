@@ -18,7 +18,6 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { testFirestoreConnection } from './lib/firebase';
 import {
   clearLocalScanHistory,
   clearLocalTranslationHistory,
@@ -41,6 +40,7 @@ import {
   saveLocalScanHistory,
   saveLocalTranslationHistory,
   submitCommunityScamReport,
+  syncLocalHistoryToCloud,
   syncUserProfile,
   updateCloudUserPreferences,
   type UiTranslationFallbackReason,
@@ -105,29 +105,73 @@ import { ToastBanner, type ToastNotice } from './components/ToastBanner';
 import { OverviewView } from './components/OverviewView';
 import type { CommunityReportPrefill } from './components/CommunityWatchView';
 
+const MODULE_LOADERS = {
+  signin: () => import('./components/SignInModal'),
+  message: () => import('./components/MessageScannerView'),
+  url: () => import('./components/UrlScannerView'),
+  qr: () => import('./components/QrScannerView'),
+  translate: () => import('./components/TranslatorView'),
+  awareness: () => import('./components/AwarenessView'),
+  community: () => import('./components/CommunityWatchView'),
+  guide: () => import('./components/HowToUseView'),
+} as const;
+
+const prefetchedModules = new Set<keyof typeof MODULE_LOADERS>();
+
+function prefetchModule(key: keyof typeof MODULE_LOADERS | 'overview'): void {
+  if (key === 'overview' || prefetchedModules.has(key)) return;
+  prefetchedModules.add(key);
+  void MODULE_LOADERS[key]().catch(() => {
+    prefetchedModules.delete(key);
+  });
+}
+
+const REGIONAL_FONT_STYLESHEETS = {
+  indic:
+    'https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Noto+Sans+Meetei+Mayek:wght@400;500;600;700&family=Noto+Sans+Ol+Chiki:wght@400;500;600;700&family=Noto+Sans+Oriya:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap',
+  global:
+    'https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap',
+} as const;
+
+const loadedFontGroups = new Set<keyof typeof REGIONAL_FONT_STYLESHEETS>();
+
+function ensureRegionalFontStylesheet(group: keyof typeof REGIONAL_FONT_STYLESHEETS): void {
+  if (typeof document === 'undefined' || loadedFontGroups.has(group)) return;
+  loadedFontGroups.add(group);
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = REGIONAL_FONT_STYLESHEETS[group];
+  link.crossOrigin = 'anonymous';
+  document.head.appendChild(link);
+}
+
+const GLOBAL_SCRIPT_LANGS = new Set([
+  'ar', 'fa', 'ur', 'he', 'am', 'ja', 'ko', 'zh', 'zh-TW', 'yue', 'th', 'km', 'my',
+]);
+
 const SignInModal = lazy(() =>
-  import('./components/SignInModal').then((m) => ({ default: m.SignInModal }))
+  MODULE_LOADERS.signin().then((m) => ({ default: m.SignInModal }))
 );
 const MessageScannerView = lazy(() =>
-  import('./components/MessageScannerView').then((m) => ({ default: m.MessageScannerView }))
+  MODULE_LOADERS.message().then((m) => ({ default: m.MessageScannerView }))
 );
 const UrlScannerView = lazy(() =>
-  import('./components/UrlScannerView').then((m) => ({ default: m.UrlScannerView }))
+  MODULE_LOADERS.url().then((m) => ({ default: m.UrlScannerView }))
 );
 const QrScannerView = lazy(() =>
-  import('./components/QrScannerView').then((m) => ({ default: m.QrScannerView }))
+  MODULE_LOADERS.qr().then((m) => ({ default: m.QrScannerView }))
 );
 const TranslatorView = lazy(() =>
-  import('./components/TranslatorView').then((m) => ({ default: m.TranslatorView }))
+  MODULE_LOADERS.translate().then((m) => ({ default: m.TranslatorView }))
 );
 const AwarenessView = lazy(() =>
-  import('./components/AwarenessView').then((m) => ({ default: m.AwarenessView }))
+  MODULE_LOADERS.awareness().then((m) => ({ default: m.AwarenessView }))
 );
 const CommunityWatchView = lazy(() =>
-  import('./components/CommunityWatchView').then((m) => ({ default: m.CommunityWatchView }))
+  MODULE_LOADERS.community().then((m) => ({ default: m.CommunityWatchView }))
 );
 const HowToUseView = lazy(() =>
-  import('./components/HowToUseView').then((m) => ({ default: m.HowToUseView }))
+  MODULE_LOADERS.guide().then((m) => ({ default: m.HowToUseView }))
 );
 
 const PREFERENCES_STORAGE_KEY = 'cyberkavach_preferences_v1';
@@ -398,7 +442,20 @@ function CyberkavachWorkspace() {
     safeStorageSet(HIGH_CONTRAST_STORAGE_KEY, highContrastMode ? 'true' : 'false');
   }, [highContrastMode]);
 
-  // Initial & auth-scoped Firestore public + own Community Watch report load
+  // Load regional Noto Sans webfonts asynchronously without blocking first paint
+  useEffect(() => {
+    if (preferences.localOnlyMode) return;
+    const needsGlobal =
+      GLOBAL_SCRIPT_LANGS.has(preferences.preferredLanguage) || activeModule === 'translate';
+    const needsIndic = preferences.preferredLanguage !== 'en' || activeModule === 'translate';
+    const timer = window.setTimeout(() => {
+      if (needsIndic) ensureRegionalFontStylesheet('indic');
+      if (needsGlobal) ensureRegionalFontStylesheet('global');
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [preferences.preferredLanguage, preferences.localOnlyMode, activeModule]);
+
+  // Initial & auth-scoped Firestore public + own Community Watch report load (single parallel roundtrip)
   useEffect(() => {
     let active = true;
     const local = loadLocalCommunityReports();
@@ -413,10 +470,6 @@ function CyberkavachWorkspace() {
     const loadReports = async () => {
       setIsLoadingReports(true);
       try {
-        const online = await testFirestoreConnection();
-        if (!online || !active) {
-          return;
-        }
         const live = await fetchCommunityScamReports(user, isAdmin);
         if (!active) return;
         setCommunityReports(
@@ -434,6 +487,19 @@ function CyberkavachWorkspace() {
     };
   }, [user, isAdmin, preferences.localOnlyMode]);
 
+  const preferencesRef = useRef<UserPreferences>(preferences);
+  preferencesRef.current = preferences;
+  const prefSyncTimerRef = useRef<number | null>(null);
+  const lastSyncedPrefsJsonRef = useRef<string>('');
+
+  useEffect(() => {
+    return () => {
+      if (prefSyncTimerRef.current !== null) {
+        window.clearTimeout(prefSyncTimerRef.current);
+      }
+    };
+  }, []);
+
   // Hydrate cloud preferences & private scan/translation histories for verified accounts
   useEffect(() => {
     let active = true;
@@ -446,26 +512,42 @@ function CyberkavachWorkspace() {
     const hydrateCloud = async () => {
       try {
         const [cloudPrefs, cloudScans, cloudTranslations] = await Promise.all([
-          syncUserProfile(user, preferences),
+          syncUserProfile(user, preferencesRef.current),
           fetchCloudScanHistory(user.uid),
           fetchCloudTranslationHistory(user.uid),
         ]);
         if (!active) return;
-        setPreferences((prev) => ({
+        const resolvedPrefs: UserPreferences = {
           ...cloudPrefs,
-          localOnlyMode: prev.localOnlyMode
+          localOnlyMode: preferencesRef.current.localOnlyMode
             ? true
             : typeof cloudPrefs.localOnlyMode === 'boolean'
               ? cloudPrefs.localOnlyMode
-              : prev.localOnlyMode,
-        }));
-        const localScans = loadLocalScanHistory();
-        setScanHistory(mergeScanHistoryItems([...cloudScans, ...localScans], 25));
+              : preferencesRef.current.localOnlyMode,
+        };
+        lastSyncedPrefsJsonRef.current = JSON.stringify(resolvedPrefs);
+        setPreferences(resolvedPrefs);
 
-        const localTrn = loadLocalTranslationHistory();
+        // Render merged history immediately without waiting for background cloud upload
+        const localScans = loadLocalScanHistory();
+        const localTranslations = loadLocalTranslationHistory();
+        setScanHistory(mergeScanHistoryItems([...cloudScans, ...localScans], 25));
         setTranslationHistory(
-          mergeTranslationHistoryItems([...cloudTranslations, ...localTrn], 25)
+          mergeTranslationHistoryItems([...cloudTranslations, ...localTranslations], 25)
         );
+
+        // Batch-upload any unsynced pre-sign-in local history in the background
+        void syncLocalHistoryToCloud(user.uid, cloudScans, cloudTranslations)
+          .then((synced) => {
+            if (!active) return;
+            if (synced.uploadedScans > 0 || synced.uploadedTranslations > 0) {
+              setScanHistory(synced.scans);
+              setTranslationHistory(synced.translations);
+            }
+          })
+          .catch(() => {
+            // Keep merged local items cleanly until next online hydration
+          });
       } catch {
         // Fall back seamlessly to local history if Firestore read fails
       }
@@ -475,11 +557,7 @@ function CyberkavachWorkspace() {
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid, user?.isAnonymous, user?.emailVerified, sessionRevision, preferences.localOnlyMode]);
-
-  const preferencesRef = useRef<UserPreferences>(preferences);
-  preferencesRef.current = preferences;
+  }, [user, sessionRevision, preferences.localOnlyMode]);
 
   const updatePreferences = useCallback(
     (updater: (prev: UserPreferences) => UserPreferences) => {
@@ -487,9 +565,19 @@ function CyberkavachWorkspace() {
       preferencesRef.current = next;
       setPreferences(next);
       if (user && user.emailVerified && !user.isAnonymous && !next.localOnlyMode) {
-        void updateCloudUserPreferences(user, next).catch(() => {
-          // Silently keep local preference if cloud sync is offline
-        });
+        const serialized = JSON.stringify(next);
+        if (serialized === lastSyncedPrefsJsonRef.current) return;
+        if (prefSyncTimerRef.current !== null) {
+          window.clearTimeout(prefSyncTimerRef.current);
+        }
+        prefSyncTimerRef.current = window.setTimeout(() => {
+          prefSyncTimerRef.current = null;
+          lastSyncedPrefsJsonRef.current = serialized;
+          void updateCloudUserPreferences(user, next).catch(() => {
+            lastSyncedPrefsJsonRef.current = '';
+            // Silently keep local preference if cloud sync is offline
+          });
+        }, 1000);
       }
     },
     [user]
@@ -1027,6 +1115,10 @@ function CyberkavachWorkspace() {
                 authReady={authReady}
                 isAuthenticating={isAuthenticating}
                 localOnlyMode={preferences.localOnlyMode}
+                savedScanCount={scanHistory.filter((item) => item.source === 'cloud').length}
+                savedTranslationCount={
+                  translationHistory.filter((item) => item.source === 'cloud').length
+                }
                 copy={copy}
                 bundle={uiBundle}
                 onOpenSignIn={() => openSignInModal('signin')}
@@ -1052,6 +1144,8 @@ function CyberkavachWorkspace() {
                     type="button"
                     data-testid={`nav-tab-${id}`}
                     aria-current={active ? 'page' : undefined}
+                    onMouseEnter={() => prefetchModule(id)}
+                    onFocus={() => prefetchModule(id)}
                     onClick={() => handleNavigate(id)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       active
@@ -1070,6 +1164,8 @@ function CyberkavachWorkspace() {
               type="button"
               data-testid="nav-tab-guide"
               aria-current={activeModule === 'guide' ? 'page' : undefined}
+              onMouseEnter={() => prefetchModule('guide')}
+              onFocus={() => prefetchModule('guide')}
               onClick={() => handleNavigate('guide')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 activeModule === 'guide'

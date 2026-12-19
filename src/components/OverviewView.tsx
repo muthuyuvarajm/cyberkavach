@@ -39,7 +39,7 @@ import {
   detectQuickCheckTarget,
   filterScanHistory,
 } from '../utils/quickCheckHelpers';
-import heroShieldImg from '../assets/images/emerald_titanium_shield_1797592069816.jpg';
+import heroShieldImg from '../assets/images/emerald_titanium_shield_1797592069816.webp';
 
 interface OverviewViewProps {
   language: SupportedLanguage;
@@ -351,6 +351,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <img
                 src={heroShieldImg}
                 alt={bundle.heroImgAlt}
+                fetchPriority="high"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgFailed(true)}
                 className="w-full h-full object-cover object-left"
