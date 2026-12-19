@@ -1768,6 +1768,7 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
   });
 
   app.post('/api/translate-ui', aiAuthGuard, aiEndpointLimiter, async (req, res) => {
+    res.setTimeout?.(120000);
     const body = (req.body ?? {}) as { targetLanguage?: unknown };
     const targetLanguageRaw =
       typeof body.targetLanguage === 'string' ? body.targetLanguage.trim() : 'en';
@@ -1787,6 +1788,7 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
   });
 
   app.post('/api/translate-guide', aiAuthGuard, aiEndpointLimiter, async (req, res) => {
+    res.setTimeout?.(120000);
     const body = (req.body ?? {}) as { targetLanguage?: unknown };
     const targetLanguageRaw =
       typeof body.targetLanguage === 'string' ? body.targetLanguage.trim() : 'en';

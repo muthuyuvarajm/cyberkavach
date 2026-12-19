@@ -69,6 +69,7 @@ import {
   findUnsyncedLocalTranslations,
   isFirestoreMissingIndexError,
   isFirestoreNotFoundError,
+  isFirestorePermissionDeniedError,
 } from '../utils/cloudSyncHelpers';
 import { computeCatalogHash } from '../data/en';
 import {
@@ -186,6 +187,21 @@ function toIsoDate(value: unknown): string {
   }
   if (typeof value === 'string') return value;
   return new Date().toISOString();
+}
+
+const VALID_RISK_LEVELS: ReadonlySet<string> = new Set([
+  'Safe',
+  'Low',
+  'Medium',
+  'High',
+  'Critical',
+]);
+
+function toSafeRiskLevel(raw: unknown, fallbackScore: number): RiskLevel {
+  if (typeof raw === 'string' && VALID_RISK_LEVELS.has(raw)) {
+    return raw as RiskLevel;
+  }
+  return classifyRiskLevel(fallbackScore);
 }
 
 export async function analyzeDigitalContent(params: {
@@ -1202,6 +1218,7 @@ export async function syncLocalHistoryToCloud(
     const safeRiskScore = Math.max(0, Math.min(100, Math.round(Number(item.riskScore) || 0)));
     const safeScanType: ScanType =
       item.scanType === 'url' || item.scanType === 'qr' ? item.scanType : 'message';
+    const safeRiskLevel = toSafeRiskLevel(item.riskLevel, safeRiskScore);
     return {
       localId: item.id,
       ref: doc(db, 'users', uid, 'scans', scanId),
@@ -1210,7 +1227,7 @@ export async function syncLocalHistoryToCloud(
         scanType: safeScanType,
         previewSnippet,
         riskScore: safeRiskScore,
-        riskLevel: item.riskLevel,
+        riskLevel: safeRiskLevel,
         scamType,
         language: safeLanguage,
         createdAt: serverTimestamp(),
@@ -1220,7 +1237,7 @@ export async function syncLocalHistoryToCloud(
         scanType: safeScanType,
         previewSnippet,
         riskScore: safeRiskScore,
-        riskLevel: item.riskLevel,
+        riskLevel: safeRiskLevel,
         scamType,
         language: safeLanguage,
         createdAt: item.createdAt || new Date().toISOString(),
@@ -1336,14 +1353,17 @@ export async function saveCloudScanRecord(
     ? report.language
     : 'en';
   const safeRiskScore = Math.max(0, Math.min(100, Math.round(Number(report.riskScore) || 0)));
+  const safeScanType: ScanType =
+    report.scanType === 'url' || report.scanType === 'qr' ? report.scanType : 'message';
+  const safeRiskLevel = toSafeRiskLevel(report.riskLevel, safeRiskScore);
 
   try {
     await setDoc(doc(db, 'users', uid, 'scans', scanId), {
       userId: uid,
-      scanType: report.scanType,
+      scanType: safeScanType,
       previewSnippet,
       riskScore: safeRiskScore,
-      riskLevel: report.riskLevel,
+      riskLevel: safeRiskLevel,
       scamType,
       language: safeLanguage,
       createdAt: serverTimestamp(),
@@ -1351,10 +1371,10 @@ export async function saveCloudScanRecord(
 
     return {
       id: scanId,
-      scanType: report.scanType,
+      scanType: safeScanType,
       previewSnippet,
       riskScore: safeRiskScore,
-      riskLevel: report.riskLevel,
+      riskLevel: safeRiskLevel,
       scamType,
       language: safeLanguage,
       createdAt: new Date().toISOString(),
@@ -1443,7 +1463,7 @@ export async function fetchCommunityScamReports(
       const ownQuery = query(
         collection(db, 'scamReports'),
         where('reporterId', '==', user.uid),
-        where('status', 'in', ['pending_review', 'verified_threat']),
+        where('status', '==', 'pending_review'),
         limit(20)
       );
       const [publicSnap, ownResult] = await Promise.all([
@@ -1509,7 +1529,10 @@ export async function submitCommunityScamReport(
       let permissionBlockedOnCanonical = false;
       try {
         existingSnap = await getDoc(doc(db, 'scamReports', targetReportId));
-      } catch {
+      } catch (getErr) {
+        if (!isFirestorePermissionDeniedError(getErr)) {
+          throw getErr;
+        }
         // Canonical hash doc is private pending_review / dismissed from another user: persist under a unique doc ID
         permissionBlockedOnCanonical = true;
       }
@@ -1541,13 +1564,15 @@ export async function submitCommunityScamReport(
       }
     }
 
+    const safeRiskLevel = toSafeRiskLevel(input.riskLevel, 70);
+
     await setDoc(doc(db, 'scamReports', targetReportId), {
       title,
       category: input.category,
       indicator,
       indicatorHash: canonicalHash,
       description,
-      riskLevel: input.riskLevel,
+      riskLevel: safeRiskLevel,
       status: 'pending_review',
       visibility: 'public',
       reporterId: user.uid,
@@ -1563,7 +1588,7 @@ export async function submitCommunityScamReport(
       category: input.category,
       indicator,
       description,
-      riskLevel: input.riskLevel,
+      riskLevel: safeRiskLevel,
       status: 'pending_review',
       visibility: 'public',
       reporterId: user.uid,

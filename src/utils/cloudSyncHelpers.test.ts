@@ -6,6 +6,7 @@ import {
   findUnsyncedLocalTranslations,
   isFirestoreMissingIndexError,
   isFirestoreNotFoundError,
+  isFirestorePermissionDeniedError,
 } from './cloudSyncHelpers.ts';
 
 test('isFirestoreMissingIndexError detects failed-precondition and missing index messages', () => {
@@ -25,6 +26,18 @@ test('isFirestoreNotFoundError detects missing document errors on updateDoc', ()
     true
   );
   assert.equal(isFirestoreNotFoundError({ code: 'permission-denied' }), false);
+});
+
+test('isFirestorePermissionDeniedError detects permission denials without matching transient errors', () => {
+  assert.equal(isFirestorePermissionDeniedError({ code: 'permission-denied' }), true);
+  assert.equal(isFirestorePermissionDeniedError({ code: 'firestore/permission-denied' }), true);
+  assert.equal(
+    isFirestorePermissionDeniedError(new Error('Missing or insufficient permissions.')),
+    true
+  );
+  assert.equal(isFirestorePermissionDeniedError({ code: 'unavailable' }), false);
+  assert.equal(isFirestorePermissionDeniedError(new Error('Network offline')), false);
+  assert.equal(isFirestorePermissionDeniedError({ code: 'resource-exhausted' }), false);
 });
 
 test('findUnsyncedLocalScans skips cloud duplicates and caps batch size', () => {

@@ -42,6 +42,22 @@ export function isFirestoreNotFoundError(error: unknown): boolean {
   );
 }
 
+/**
+ * Returns true when a Firestore operation fails explicitly due to security
+ * rules / insufficient permissions rather than a transient network or quota error.
+ */
+export function isFirestorePermissionDeniedError(error: unknown): boolean {
+  const code = readErrorCode(error);
+  const msg = readErrorMessage(error);
+  return (
+    code === 'permission-denied' ||
+    code === 'firestore/permission-denied' ||
+    msg.includes('permission-denied') ||
+    msg.includes('permission_denied') ||
+    msg.includes('missing or insufficient permissions')
+  );
+}
+
 function buildScanSyncKey(item: Pick<ScanHistoryItem, 'scanType' | 'previewSnippet' | 'id'>): string {
   return `${item.scanType}:${normalizeIndicatorKey(item.previewSnippet || item.id)}`;
 }

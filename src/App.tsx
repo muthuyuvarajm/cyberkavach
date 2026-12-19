@@ -511,22 +511,30 @@ function CyberkavachWorkspace() {
 
     const hydrateCloud = async () => {
       try {
-        const [cloudPrefs, cloudScans, cloudTranslations] = await Promise.all([
+        const [profileRes, scansRes, translationsRes] = await Promise.allSettled([
           syncUserProfile(user, preferencesRef.current),
           fetchCloudScanHistory(user.uid),
           fetchCloudTranslationHistory(user.uid),
         ]);
         if (!active) return;
-        const resolvedPrefs: UserPreferences = {
-          ...cloudPrefs,
-          localOnlyMode: preferencesRef.current.localOnlyMode
-            ? true
-            : typeof cloudPrefs.localOnlyMode === 'boolean'
-              ? cloudPrefs.localOnlyMode
-              : preferencesRef.current.localOnlyMode,
-        };
-        lastSyncedPrefsJsonRef.current = JSON.stringify(resolvedPrefs);
-        setPreferences(resolvedPrefs);
+
+        if (profileRes.status === 'fulfilled') {
+          const cloudPrefs = profileRes.value;
+          const resolvedPrefs: UserPreferences = {
+            ...cloudPrefs,
+            localOnlyMode: preferencesRef.current.localOnlyMode
+              ? true
+              : typeof cloudPrefs.localOnlyMode === 'boolean'
+                ? cloudPrefs.localOnlyMode
+                : preferencesRef.current.localOnlyMode,
+          };
+          lastSyncedPrefsJsonRef.current = JSON.stringify(resolvedPrefs);
+          setPreferences(resolvedPrefs);
+        }
+
+        const cloudScans = scansRes.status === 'fulfilled' ? scansRes.value : [];
+        const cloudTranslations =
+          translationsRes.status === 'fulfilled' ? translationsRes.value : [];
 
         // Render merged history immediately without waiting for background cloud upload
         const localScans = loadLocalScanHistory();
@@ -536,18 +544,20 @@ function CyberkavachWorkspace() {
           mergeTranslationHistoryItems([...cloudTranslations, ...localTranslations], 25)
         );
 
-        // Batch-upload any unsynced pre-sign-in local history in the background
-        void syncLocalHistoryToCloud(user.uid, cloudScans, cloudTranslations)
-          .then((synced) => {
-            if (!active) return;
-            if (synced.uploadedScans > 0 || synced.uploadedTranslations > 0) {
-              setScanHistory(synced.scans);
-              setTranslationHistory(synced.translations);
-            }
-          })
-          .catch(() => {
-            // Keep merged local items cleanly until next online hydration
-          });
+        // Batch-upload unsynced pre-sign-in local history only when both remote lists loaded cleanly (avoids duplicate uploads)
+        if (scansRes.status === 'fulfilled' && translationsRes.status === 'fulfilled') {
+          void syncLocalHistoryToCloud(user.uid, cloudScans, cloudTranslations)
+            .then((synced) => {
+              if (!active) return;
+              if (synced.uploadedScans > 0 || synced.uploadedTranslations > 0) {
+                setScanHistory(synced.scans);
+                setTranslationHistory(synced.translations);
+              }
+            })
+            .catch(() => {
+              // Keep merged local items cleanly until next online hydration
+            });
+        }
       } catch {
         // Fall back seamlessly to local history if Firestore read fails
       }

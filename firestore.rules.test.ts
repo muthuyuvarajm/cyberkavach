@@ -261,10 +261,28 @@ test('scamReports restrict pending/dismissed visibility, enforce RBAC admin mode
   await assertFails(getDoc(doc(anonDb, 'scamReports', 'rpt_pending_alice')));
   await assertFails(getDoc(doc(anonDb, 'scamReports', 'rpt_dismissed_scam')));
 
-  // Bob cannot read Alice's pending report or dismissed report; Alice can read her own pending report but not dismissed
+  // Bob cannot read Alice's pending report or dismissed report; Alice can read & query her own pending report but not dismissed
   await assertFails(getDoc(doc(bobDb, 'scamReports', 'rpt_pending_alice')));
   await assertFails(getDoc(doc(bobDb, 'scamReports', 'rpt_dismissed_scam')));
   await assertSucceeds(getDoc(doc(aliceDb, 'scamReports', 'rpt_pending_alice')));
+  await assertSucceeds(
+    getDocs(
+      query(
+        collection(aliceDb, 'scamReports'),
+        where('reporterId', '==', 'alice_uid'),
+        where('status', '==', 'pending_review')
+      )
+    )
+  );
+  await assertFails(
+    getDocs(
+      query(
+        collection(bobDb, 'scamReports'),
+        where('reporterId', '==', 'alice_uid'),
+        where('status', '==', 'pending_review')
+      )
+    )
+  );
   await assertFails(getDoc(doc(aliceDb, 'scamReports', 'rpt_dismissed_scam')));
 
   // Standard user cannot self-verify on create or inject shadow fields
