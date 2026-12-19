@@ -275,15 +275,18 @@ export async function analyzeDigitalContent(params: {
       aiResult.riskScore,
       mergeAiAndHeuristicScores(effectiveHeuristicScore, aiRawScore)
     );
+    const aiSignals = Array.isArray(aiResult.heuristicSignals)
+      ? aiResult.heuristicSignals
+      : [];
     return {
       ...aiResult,
       riskScore: combinedScore,
       heuristicScore: effectiveHeuristicScore,
       riskLevel: classifyRiskLevel(combinedScore),
       heuristicSignals:
-        localOffline.heuristicSignals.length > aiResult.heuristicSignals.length
+        localOffline.heuristicSignals.length > aiSignals.length
           ? localOffline.heuristicSignals
-          : aiResult.heuristicSignals,
+          : aiSignals,
       qrHeuristic: !redactPii && localOffline.qrHeuristic ? localOffline.qrHeuristic : aiResult.qrHeuristic,
       redaction: localRedaction,
       analysisMode: 'ai_hybrid',

@@ -539,4 +539,39 @@ test('localizeAnalysisReport and localizeServiceMessage translate offline report
     ),
     TAMIL_EXTENDED_UI_BUNDLE.errAuthGeneric
   );
+  assert.equal(
+    localizeServiceMessage(
+      'Guest session upgraded with Google. Private Cloud Sync and Community Watch reporting are now enabled.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.authGuestUpgradedGoogleNotice
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'Google account linked as an additional sign-in method for this account.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.authGoogleLinkedNotice
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'Guest session upgraded to an email account. Check your inbox to verify your email address and unlock Cloud Sync.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.authGuestUpgradedEmailNotice
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'This sign-in method is already linked to another account. Sign in directly with that account instead.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.errAuthGeneric
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'Firebase Authentication encountered a temporary error. Please try again.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.errAuthGeneric
+  );
 });

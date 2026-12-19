@@ -3,9 +3,12 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   getAuth,
   GoogleAuthProvider,
   inMemoryPersistence,
+  linkWithCredential,
+  linkWithPopup,
   reload,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -25,6 +28,7 @@ import {
   where,
 } from 'firebase/firestore/lite';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { shouldFallbackFromAnonymousLink } from '../utils/authHelpers';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -66,7 +70,48 @@ googleAuthProvider.setCustomParameters({
 
 export const signInWithGoogle = async () => {
   await ensureAuthPersistence();
-  return signInWithPopup(auth, googleAuthProvider);
+  const current = auth.currentUser;
+  if (current?.isAnonymous) {
+    try {
+      const linked = await linkWithPopup(current, googleAuthProvider);
+      try {
+        await reload(linked.user);
+      } catch {
+        // Proceed with linked session even if immediate reload is delayed
+      }
+      try {
+        await linked.user.getIdToken(true);
+      } catch {
+        // Proceed with upgraded session even if immediate token refresh is delayed
+      }
+      return { credential: linked, linkedFromGuest: true };
+    } catch (err: unknown) {
+      if (!shouldFallbackFromAnonymousLink(err, 'google')) {
+        throw err;
+      }
+    }
+  }
+  const credential = await signInWithPopup(auth, googleAuthProvider);
+  return { credential, linkedFromGuest: false };
+};
+
+export const linkGoogleProviderToCurrentUser = async () => {
+  await ensureAuthPersistence();
+  if (!auth.currentUser) {
+    throw new Error('No active account found.');
+  }
+  const credential = await linkWithPopup(auth.currentUser, googleAuthProvider);
+  try {
+    await reload(credential.user);
+  } catch {
+    // Keep linked session even if immediate reload is delayed
+  }
+  try {
+    await credential.user.getIdToken(true);
+  } catch {
+    // Keep linked session even if token refresh waits for next request
+  }
+  return credential;
 };
 
 export const signInWithEmail = async (email: string, password: string) => {
@@ -80,7 +125,28 @@ export const signUpWithEmail = async (
   password: string
 ) => {
   await ensureAuthPersistence();
-  const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  const trimmedEmail = email.trim();
+  const current = auth.currentUser;
+  let credential;
+  let linkedFromGuest = false;
+
+  if (current?.isAnonymous) {
+    try {
+      credential = await linkWithCredential(
+        current,
+        EmailAuthProvider.credential(trimmedEmail, password)
+      );
+      linkedFromGuest = true;
+    } catch (err: unknown) {
+      if (!shouldFallbackFromAnonymousLink(err, 'password')) {
+        throw err;
+      }
+      credential = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
+    }
+  } else {
+    credential = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
+  }
+
   const cleanName = displayName.trim();
   if (cleanName) {
     await updateProfile(credential.user, { displayName: cleanName });
@@ -90,12 +156,19 @@ export const signUpWithEmail = async (
       // Display name still persists server-side even if immediate reload fails
     }
   }
+  if (linkedFromGuest) {
+    try {
+      await credential.user.getIdToken(true);
+    } catch {
+      // Proceed even if immediate token refresh is delayed
+    }
+  }
   try {
     await sendEmailVerification(credential.user);
   } catch {
     // User can resend verification email from the top banner if initial send is throttled
   }
-  return credential;
+  return { credential, linkedFromGuest };
 };
 
 export const resetUserPassword = (email: string) =>

@@ -80,6 +80,37 @@ export function hasAuthProvider(
   );
 }
 
+export function getLinkedProviderIds(
+  providerData?: AuthProviderLike[] | null,
+  isAnonymous?: boolean | null
+): string[] {
+  if (isAnonymous) return ['anonymous'];
+  const unique = new Set<string>();
+  for (const provider of providerData ?? []) {
+    const id = (provider?.providerId ?? '').trim().toLowerCase();
+    if (id) unique.add(id);
+  }
+  return Array.from(unique);
+}
+
+export function shouldFallbackFromAnonymousLink(
+  error: unknown,
+  method: 'google' | 'password'
+): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '').toLowerCase()
+      : '';
+  if (code === 'auth/credential-already-in-use' || code === 'auth/provider-already-linked') {
+    return true;
+  }
+  // For Google upgrades, also fall back to regular popup sign-in if the email already owns a separate account
+  if (method === 'google' && code === 'auth/email-already-in-use') {
+    return true;
+  }
+  return false;
+}
+
 export function getAuthProviderLabel(
   providerData?: AuthProviderLike[] | null,
   isAnonymous?: boolean | null
@@ -143,6 +174,12 @@ export function formatFirebaseAuthError(
       return 'This account has been disabled by an administrator.';
     case 'auth/account-exists-with-different-credential':
       return 'An account already exists with this email using a different sign-in method. Sign in with your original method instead.';
+    case 'auth/credential-already-in-use':
+      return 'This sign-in method is already linked to another account. Sign in directly with that account instead.';
+    case 'auth/provider-already-linked':
+      return 'This sign-in provider is already connected to your current account.';
+    case 'auth/email-change-needs-verification':
+      return 'Verify your new email address using the link sent to your inbox before continuing.';
     case 'auth/requires-recent-login':
       return 'For security, please sign out and sign back in before completing this action.';
     case 'auth/expired-action-code':

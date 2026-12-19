@@ -280,6 +280,10 @@ export interface ExtendedUiBundle {
   authBackToSignInBtn: string;
   authContinueGuestBtn: string;
   authGuestHint: string;
+  authActiveMethodLabel: string;
+  authLinkGoogleBtn: string;
+  authActiveGuestBtn: string;
+  authUpgradeGuestHint: string;
   // Sample Labels & Risk/Confidence/Checklist Details
   quickSampleLink: string;
   quickSampleSms: string;
@@ -505,6 +509,9 @@ export interface ExtendedUiBundle {
   authVerificationSentNotice: string;
   authEmailVerifiedNotice: string;
   authEmailStillUnverifiedNotice: string;
+  authGuestUpgradedGoogleNotice: string;
+  authGoogleLinkedNotice: string;
+  authGuestUpgradedEmailNotice: string;
   errTranslationUnreachable: string;
   errTranslationEmpty: string;
   errReportTitleTooShort: string;
@@ -831,6 +838,10 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
   authContinueGuestBtn: 'Continue as Anonymous Guest',
   authGuestHint:
     'Anonymous sessions keep scans local on this device; verify an email or sign in with Google to sync across devices.',
+  authActiveMethodLabel: 'Current sign-in method',
+  authLinkGoogleBtn: 'Link Google Account',
+  authActiveGuestBtn: 'Active Anonymous Guest Session',
+  authUpgradeGuestHint: 'Upgrade this guest session by connecting Google or creating an email account.',
   quickSampleLink: 'Fake SBI link',
   quickSampleSms: 'Fake KYC SMS',
   quickSampleQr: 'Fake UPI QR',
@@ -1109,6 +1120,12 @@ export const EN_UI_CATALOG: ExtendedUiBundle = {
     'Email verified. Private Cloud Sync and Community Watch reporting are now enabled.',
   authEmailStillUnverifiedNotice:
     'Email is still unverified. Click the verification link in your inbox, then refresh again.',
+  authGuestUpgradedGoogleNotice:
+    'Guest session upgraded with Google. Private Cloud Sync and Community Watch reporting are now enabled.',
+  authGoogleLinkedNotice:
+    'Google account linked as an additional sign-in method for this account.',
+  authGuestUpgradedEmailNotice:
+    'Guest session upgraded to an email account. Check your inbox to verify your email address and unlock Cloud Sync.',
   errTranslationUnreachable:
     'Unable to reach the translation service. Check your connection and try again.',
   errTranslationEmpty: 'Translation service returned an empty result. Please try again.',

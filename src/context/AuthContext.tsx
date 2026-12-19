@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
+  linkGoogleProviderToCurrentUser,
   logOutUser,
   refreshCurrentUserSession,
   resendCurrentUserVerification,
@@ -33,6 +34,7 @@ interface AuthContextValue {
   closeSignInModal: () => void;
   setSignInDialogMode: (mode: SignInDialogMode) => void;
   signIn: () => Promise<boolean>;
+  linkGoogle: () => Promise<boolean>;
   signInEmail: (email: string, password: string) => Promise<boolean>;
   signUpEmail: (displayName: string, email: string, password: string) => Promise<boolean>;
   sendPasswordReset: (email: string) => Promise<boolean>;
@@ -103,8 +105,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthenticating(true);
     setActiveMethod('google');
     try {
-      await signInWithGoogle();
+      const { credential, linkedFromGuest } = await signInWithGoogle();
+      if (linkedFromGuest && credential.user) {
+        setUser(credential.user);
+        setSessionRevision((prev) => prev + 1);
+        setAuthNotice(
+          'Guest session upgraded with Google. Private Cloud Sync and Community Watch reporting are now enabled.'
+        );
+      }
       setIsSignInModalOpen(false);
+      return true;
+    } catch (err: unknown) {
+      setAuthError(formatFirebaseAuthError(err, 'google'));
+      return false;
+    } finally {
+      authBusyRef.current = false;
+      setIsAuthenticating(false);
+      setActiveMethod(null);
+    }
+  }, []);
+
+  const runLinkGoogle = useCallback(async (): Promise<boolean> => {
+    if (authBusyRef.current) return false;
+    authBusyRef.current = true;
+    setAuthError(null);
+    setAuthNotice(null);
+    setIsAuthenticating(true);
+    setActiveMethod('google');
+    try {
+      const credential = await linkGoogleProviderToCurrentUser();
+      setUser(credential.user);
+      setSessionRevision((prev) => prev + 1);
+      if (credential.user.emailVerified && !credential.user.isAnonymous) {
+        const adminFlag = await checkAdminRole(credential.user).catch(() => false);
+        setIsAdmin(adminFlag);
+      }
+      setIsSignInModalOpen(false);
+      setAuthNotice('Google account linked as an additional sign-in method for this account.');
       return true;
     } catch (err: unknown) {
       setAuthError(formatFirebaseAuthError(err, 'google'));
@@ -149,14 +186,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsAuthenticating(true);
       setActiveMethod('password');
       try {
-        await signUpWithEmail(displayName, email, password);
+        const { linkedFromGuest } = await signUpWithEmail(displayName, email, password);
         if (auth.currentUser) {
           setUser(auth.currentUser);
           setSessionRevision((prev) => prev + 1);
         }
         setIsSignInModalOpen(false);
         setAuthNotice(
-          'Account created. Check your inbox to verify your email address and unlock Cloud Sync and Community Watch reporting.'
+          linkedFromGuest
+            ? 'Guest session upgraded to an email account. Check your inbox to verify your email address and unlock Cloud Sync.'
+            : 'Account created. Check your inbox to verify your email address and unlock Cloud Sync and Community Watch reporting.'
         );
         return true;
       } catch (err: unknown) {
@@ -309,6 +348,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         closeSignInModal,
         setSignInDialogMode,
         signIn: runGoogleSignIn,
+        linkGoogle: runLinkGoogle,
         signInEmail: runEmailSignIn,
         signUpEmail: runEmailSignUp,
         sendPasswordReset: runPasswordReset,

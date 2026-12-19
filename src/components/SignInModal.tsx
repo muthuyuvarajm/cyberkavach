@@ -11,6 +11,9 @@ import {
 } from 'lucide-react';
 import { useAuth, type SignInDialogMode } from '../context/AuthContext';
 import {
+  getAuthProviderLabel,
+  getLinkedProviderIds,
+  hasAuthProvider,
   validateDisplayName,
   validateEmailAddress,
   validatePassword,
@@ -31,6 +34,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
   bundle = ENGLISH_EXTENDED_UI_BUNDLE,
 }) => {
   const {
+    user,
     isSignInModalOpen,
     signInDialogMode,
     setSignInDialogMode,
@@ -42,6 +46,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
     clearAuthError,
     clearAuthNotice,
     signIn,
+    linkGoogle,
     signInEmail,
     signUpEmail,
     sendPasswordReset,
@@ -82,7 +87,9 @@ export const SignInModal: React.FC<SignInModalProps> = ({
       const dialog = dialogRef.current;
       if (!dialog) return;
       const primaryTarget =
-        dialog.querySelector<HTMLElement>('[data-testid="signin-method-google"]:not([disabled])') ||
+        dialog.querySelector<HTMLElement>(
+          '[data-testid="signin-method-google"]:not([disabled]), [data-testid="signin-link-google"]:not([disabled])'
+        ) ||
         dialog.querySelector<HTMLElement>(
           'input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
         );
@@ -235,31 +242,97 @@ export const SignInModal: React.FC<SignInModalProps> = ({
         </div>
 
         <div className="p-6 space-y-5">
-          {/* Method 1: Google Sign-In */}
+          {/* Active Sign-in Provider Summary when already signed in */}
+          {user && (() => {
+            const linkedIds = getLinkedProviderIds(user.providerData, user.isAnonymous);
+            const activeLabel = user.isAnonymous
+              ? bundle.anonymousGuestLabel
+              : linkedIds
+                  .map((id) =>
+                    id === 'google.com'
+                      ? 'Google'
+                      : id === 'password'
+                        ? 'Email & Password'
+                        : getAuthProviderLabel([{ providerId: id }], false)
+                  )
+                  .join(' · ');
+            return (
+              <div
+                data-testid="active-signin-method-banner"
+                className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-[#94A3B8]">
+                    {bundle.authActiveMethodLabel}
+                  </span>
+                  <span className="font-semibold text-[#0F766E] dark:text-[#2DD4BF]">
+                    {activeLabel}
+                  </span>
+                </div>
+                {user.isAnonymous ? (
+                  <p className="text-[11px] text-slate-600 dark:text-[#94A3B8] leading-snug">
+                    {bundle.authUpgradeGuestHint}
+                  </p>
+                ) : user.email ? (
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-[#94A3B8] truncate">
+                    {user.email}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })()}
+
+          {/* Method 1: Google Sign-In (or Link Google for signed-in Email users) */}
           <div className="space-y-2">
-            <button
-              type="button"
-              disabled={isAuthenticating}
-              onClick={() => void signIn()}
-              data-testid="signin-method-google"
-              className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white dark:text-[#042F2E] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:hover:bg-[#5EEAD4] disabled:opacity-60 transition-colors"
-            >
-              {isAuthenticating && activeMethod === 'google' ? (
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-              ) : (
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="currentColor"
-                    d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.48-1.74 4.35-5.27 4.35-3.17 0-5.76-2.63-5.76-5.88s2.59-5.88 5.76-5.88c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 4.14 14.69 3.2 12.17 3.2 7.21 3.2 3.2 7.21 3.2 12.17s4.01 8.97 8.97 8.97c5.18 0 8.61-3.64 8.61-8.77 0-.59-.06-1.04-.14-1.27z"
-                  />
-                </svg>
-              )}
-              <span>
-                {isAuthenticating && activeMethod === 'google'
-                  ? bundle.authGoogleConnecting
-                  : bundle.authGoogleBtn}
-              </span>
-            </button>
+            {user && !user.isAnonymous && !hasAuthProvider(user.providerData, 'google.com') ? (
+              <button
+                type="button"
+                disabled={isAuthenticating}
+                onClick={() => void linkGoogle()}
+                data-testid="signin-link-google"
+                className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white dark:text-[#042F2E] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:hover:bg-[#5EEAD4] disabled:opacity-60 transition-colors"
+              >
+                {isAuthenticating && activeMethod === 'google' ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="currentColor"
+                      d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.48-1.74 4.35-5.27 4.35-3.17 0-5.76-2.63-5.76-5.88s2.59-5.88 5.76-5.88c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 4.14 14.69 3.2 12.17 3.2 7.21 3.2 3.2 7.21 3.2 12.17s4.01 8.97 8.97 8.97c5.18 0 8.61-3.64 8.61-8.77 0-.59-.06-1.04-.14-1.27z"
+                    />
+                  </svg>
+                )}
+                <span>
+                  {isAuthenticating && activeMethod === 'google'
+                    ? bundle.authGoogleConnecting
+                    : bundle.authLinkGoogleBtn}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isAuthenticating}
+                onClick={() => void signIn()}
+                data-testid="signin-method-google"
+                className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white dark:text-[#042F2E] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:hover:bg-[#5EEAD4] disabled:opacity-60 transition-colors"
+              >
+                {isAuthenticating && activeMethod === 'google' ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="currentColor"
+                      d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.48-1.74 4.35-5.27 4.35-3.17 0-5.76-2.63-5.76-5.88s2.59-5.88 5.76-5.88c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 4.14 14.69 3.2 12.17 3.2 7.21 3.2 3.2 7.21 3.2 12.17s4.01 8.97 8.97 8.97c5.18 0 8.61-3.64 8.61-8.77 0-.59-.06-1.04-.14-1.27z"
+                    />
+                  </svg>
+                )}
+                <span>
+                  {isAuthenticating && activeMethod === 'google'
+                    ? bundle.authGoogleConnecting
+                    : bundle.authGoogleBtn}
+                </span>
+              </button>
+            )}
             <p className="text-[11px] text-center text-slate-500 dark:text-[#94A3B8]">
               {bundle.authGoogleHint}
             </p>
@@ -480,7 +553,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
           <div className="pt-3 border-t border-slate-200 dark:border-[#1E293B] space-y-2">
             <button
               type="button"
-              disabled={isAuthenticating}
+              disabled={isAuthenticating || Boolean(user?.isAnonymous)}
               onClick={() => void signInGuest()}
               data-testid="signin-method-guest"
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-[#CBD5E1] bg-white dark:bg-[#0B111C] border border-slate-200 dark:border-[#2D3F59] hover:bg-slate-50 dark:hover:bg-[#162235] disabled:opacity-60 transition-colors"
@@ -490,7 +563,9 @@ export const SignInModal: React.FC<SignInModalProps> = ({
               ) : (
                 <UserCheck className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8] shrink-0" aria-hidden="true" />
               )}
-              <span>{bundle.authContinueGuestBtn}</span>
+              <span>
+                {user?.isAnonymous ? bundle.authActiveGuestBtn : bundle.authContinueGuestBtn}
+              </span>
             </button>
             <p className="text-[11px] text-center text-slate-500 dark:text-[#94A3B8]">
               {bundle.authGuestHint}

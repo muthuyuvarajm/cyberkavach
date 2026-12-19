@@ -336,6 +336,15 @@ export function localizeServiceMessage(message: string, bundle: ExtendedUiBundle
   if (msg.startsWith('Verification email sent.')) return bundle.authVerificationSentNotice;
   if (msg.startsWith('Email verified. Private Cloud Sync')) return bundle.authEmailVerifiedNotice;
   if (msg.startsWith('Email is still unverified.')) return bundle.authEmailStillUnverifiedNotice;
+  if (msg.startsWith('Guest session upgraded with Google.')) {
+    return bundle.authGuestUpgradedGoogleNotice;
+  }
+  if (msg.startsWith('Google account linked as an additional sign-in method')) {
+    return bundle.authGoogleLinkedNotice;
+  }
+  if (msg.startsWith('Guest session upgraded to an email account.')) {
+    return bundle.authGuestUpgradedEmailNotice;
+  }
   if (msg.startsWith('Unable to reach the translation service.')) return bundle.errTranslationUnreachable;
   if (msg.startsWith('Translation service returned an empty result.')) return bundle.errTranslationEmpty;
   if (msg.startsWith('Unable to translate this text right now.')) return bundle.trnFailedError;
@@ -376,8 +385,22 @@ export function localizeServiceMessage(message: string, bundle: ExtendedUiBundle
     msg.startsWith('That email address format') ||
     msg.startsWith('Incorrect email or password') ||
     msg.startsWith('An account with this email already exists') ||
+    msg.startsWith('An account already exists with this email') ||
+    msg.startsWith('This sign-in method is already linked') ||
+    msg.startsWith('This sign-in provider is already connected') ||
+    msg.startsWith('Verify your new email address') ||
+    msg.startsWith('For security, please sign out') ||
+    msg.startsWith('This verification or reset link has expired') ||
+    msg.startsWith('Your sign-in session has expired') ||
+    msg.startsWith('Your browser has storage disabled') ||
+    msg.startsWith('Popup sign-in is restricted') ||
+    msg.startsWith('Firebase configuration appears invalid') ||
+    msg.startsWith('Authentication service quota was temporarily exceeded') ||
+    msg.startsWith('Authentication timed out') ||
+    msg.startsWith('Firebase Authentication encountered a temporary error') ||
     msg.startsWith('Choose a stronger password') ||
     msg.startsWith('Enter your password to continue') ||
+    msg.startsWith('Enter your email address to continue') ||
     msg.startsWith('Too many authentication attempts') ||
     msg.startsWith('This account has been disabled') ||
     msg.startsWith('This sign-in method is restricted') ||

@@ -4,8 +4,10 @@ import {
   formatFirebaseAuthError,
   getAuthProviderLabel,
   getAuthSessionSummary,
+  getLinkedProviderIds,
   getUserInitials,
   hasAuthProvider,
+  shouldFallbackFromAnonymousLink,
   validateDisplayName,
   validateEmailAddress,
   validatePassword,
@@ -61,9 +63,34 @@ test('formatFirebaseAuthError maps Google, Email/Password, and Anonymous error c
     /session has expired/i
   );
   assert.match(
+    formatFirebaseAuthError({ code: 'auth/credential-already-in-use' }, 'google'),
+    /already linked to another account/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/provider-already-linked' }, 'google'),
+    /already connected/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/email-change-needs-verification' }, 'password'),
+    /Verify your new email/i
+  );
+  assert.match(
     formatFirebaseAuthError(new Error('unexpected failure'), 'password'),
     /email sign-in/i
   );
+});
+
+test('getLinkedProviderIds and shouldFallbackFromAnonymousLink handle provider linking cleanly', () => {
+  assert.deepEqual(getLinkedProviderIds([], true), ['anonymous']);
+  assert.deepEqual(
+    getLinkedProviderIds([{ providerId: 'google.com' }, { providerId: 'password' }, { providerId: 'GOOGLE.COM' }], false),
+    ['google.com', 'password']
+  );
+  assert.equal(shouldFallbackFromAnonymousLink({ code: 'auth/credential-already-in-use' }, 'google'), true);
+  assert.equal(shouldFallbackFromAnonymousLink({ code: 'auth/email-already-in-use' }, 'google'), true);
+  assert.equal(shouldFallbackFromAnonymousLink({ code: 'auth/email-already-in-use' }, 'password'), false);
+  assert.equal(shouldFallbackFromAnonymousLink({ code: 'auth/provider-already-linked' }, 'password'), true);
+  assert.equal(shouldFallbackFromAnonymousLink({ code: 'auth/popup-closed-by-user' }, 'google'), false);
 });
 
 test('email, password, and display name validators enforce sign-in and sign-up rules', () => {

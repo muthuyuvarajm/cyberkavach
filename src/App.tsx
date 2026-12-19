@@ -301,6 +301,8 @@ function CyberkavachWorkspace() {
   const guideBundleReqRef = useRef(0);
   const prevLanguageRef = useRef(preferences.preferredLanguage);
 
+  const hasUser = Boolean(user);
+
   useEffect(() => {
     const lang = preferences.preferredLanguage;
     const reqId = ++uiBundleReqRef.current;
@@ -368,7 +370,7 @@ function CyberkavachWorkspace() {
     return () => {
       active = false;
     };
-  }, [preferences.preferredLanguage, preferences.localOnlyMode, Boolean(user)]);
+  }, [preferences.preferredLanguage, preferences.localOnlyMode, hasUser]);
 
   useEffect(() => {
     const lang = preferences.preferredLanguage;
@@ -485,7 +487,7 @@ function CyberkavachWorkspace() {
     return () => {
       active = false;
     };
-  }, [user, isAdmin, preferences.localOnlyMode]);
+  }, [user, isAdmin, sessionRevision, preferences.localOnlyMode]);
 
   const preferencesRef = useRef<UserPreferences>(preferences);
   preferencesRef.current = preferences;
