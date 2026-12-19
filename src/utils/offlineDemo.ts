@@ -52,9 +52,9 @@ export function buildPortableOfflineDemoHtml(): string {
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: "DM Sans", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 16px;
-      line-height: 1.55;
+      font-family: "Public Sans", "Outfit", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 17px;
+      line-height: 1.6;
       min-height: 100vh;
     }
     .shell {

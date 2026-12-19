@@ -227,10 +227,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <p className="text-xs font-medium tracking-wide text-[#0F766E] dark:text-[#2DD4BF]">
               {copy.tagline} · {langOption.nativeLabel}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl lg:text-[2.25rem] font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.025em] leading-[1.16] text-balance">
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.02em] leading-[1.12] text-balance">
               {copy.heroTitle}
             </h1>
-            <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#94A3B8] leading-relaxed max-w-xl">
+            <p className="text-[15px] sm:text-base text-slate-600 dark:text-[#94A3B8] leading-relaxed max-w-xl">
               {copy.heroSubtitle}
             </p>
           </div>
@@ -363,7 +363,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-[#090F14] text-[#F1F5F9]">
               <CyberkavachLogo size={56} className="mb-3" />
-              <span className="font-brand text-sm tracking-wider">CYBERKAVACH</span>
+              <span className="font-brand text-base font-bold tracking-[0.06em]">CYBERKAVACH</span>
             </div>
           )}
         </div>
@@ -382,7 +382,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <span>{bundle.checksRunLabel}</span>
             <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+          <div className="text-3xl font-bold font-mono tabular-nums tracking-tight text-[#0F172A] dark:text-[#F1F5F9]">
             {scanHistory.length}
           </div>
           <div className="text-xs text-slate-500 dark:text-[#94A3B8]">
@@ -391,7 +391,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </a>
         <div className="p-5 sm:p-6 space-y-1.5">
           <div className="text-xs text-slate-500 dark:text-[#94A3B8]">{bundle.threatsSpottedLabel}</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-[#DC2626] dark:text-[#EF4444]">
+          <div className="text-3xl font-bold font-mono tabular-nums tracking-tight text-[#DC2626] dark:text-[#EF4444]">
             {highRiskCount}
           </div>
           <div className="text-xs text-slate-500 dark:text-[#94A3B8]">{bundle.threatsSpottedSub}</div>
@@ -405,14 +405,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <span>{bundle.recentReportsNav}</span>
             <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-[#0F766E] dark:text-[#2DD4BF]">
+          <div className="text-3xl font-bold font-mono tabular-nums tracking-tight text-[#0F766E] dark:text-[#2DD4BF]">
             {totalReportsCount}
           </div>
           <div className="text-xs text-slate-500 dark:text-[#94A3B8]">{bundle.trackedAlertsSub}</div>
         </button>
         <div className="p-5 sm:p-6 space-y-1.5">
           <div className="text-xs text-slate-500 dark:text-[#94A3B8]">{bundle.detailsMaskedLabel}</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-[#047857] dark:text-[#10B981]">
+          <div className="text-3xl font-bold font-mono tabular-nums tracking-tight text-[#047857] dark:text-[#10B981]">
             {totalRedactions}
           </div>
           <div className="text-xs text-slate-500 dark:text-[#94A3B8]">
@@ -425,7 +425,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       <section className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="font-display text-xl font-bold tracking-[-0.015em] text-[#0F172A] dark:text-[#F1F5F9]">
               {copy.toolsHeading}
             </h2>
             <span className="text-xs text-slate-500 dark:text-[#94A3B8]">
@@ -535,7 +535,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="px-6 py-4 border-b border-slate-200 dark:border-[#1E293B] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              <h2 className="font-display text-lg font-bold tracking-[-0.01em] text-[#0F172A] dark:text-[#F1F5F9]">
                 {copy.recentHistoryHeading}
               </h2>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8]">

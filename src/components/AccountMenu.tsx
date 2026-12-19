@@ -16,7 +16,7 @@ import {
 import type { UiCopy } from '../data/translations';
 import type { ExtendedUiBundle } from '../data/uiBundle';
 import { getUiText } from '../data/en';
-import { getAuthSessionSummary } from '../utils/authHelpers';
+import { getAuthSessionSummary, hasAuthProvider } from '../utils/authHelpers';
 
 interface AccountMenuProps {
   user: User | null;
@@ -268,19 +268,21 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
               {bundle.changeSignInMethodBtn}
             </button>
 
-            <button
-              type="button"
-              role="menuitem"
-              disabled={isAuthenticating}
-              onClick={() => {
-                setMenuOpen(false);
-                onSwitchGoogleAccount();
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235] disabled:opacity-50 rounded-lg transition-colors text-start"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8] shrink-0" aria-hidden="true" />
-              {bundle.switchGoogleAccountBtn}
-            </button>
+            {hasAuthProvider(user.providerData, 'google.com') && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isAuthenticating}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onSwitchGoogleAccount();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235] disabled:opacity-50 rounded-lg transition-colors text-start"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8] shrink-0" aria-hidden="true" />
+                {bundle.switchGoogleAccountBtn}
+              </button>
+            )}
 
             <button
               type="button"

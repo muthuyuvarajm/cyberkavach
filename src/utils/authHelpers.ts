@@ -69,6 +69,17 @@ export function validateDisplayName(displayName: string): string | null {
   return null;
 }
 
+export function hasAuthProvider(
+  providerData: AuthProviderLike[] | null | undefined,
+  providerId: string
+): boolean {
+  const target = providerId.trim().toLowerCase();
+  if (!target) return false;
+  return (providerData ?? []).some(
+    (p) => (p?.providerId ?? '').trim().toLowerCase() === target
+  );
+}
+
 export function getAuthProviderLabel(
   providerData?: AuthProviderLike[] | null,
   isAnonymous?: boolean | null
@@ -76,14 +87,10 @@ export function getAuthProviderLabel(
   if (isAnonymous) {
     return 'Anonymous Guest';
   }
-  const ids = (providerData ?? [])
-    .map((p) => (p?.providerId ?? '').toLowerCase())
-    .filter(Boolean);
-
-  if (ids.includes('google.com')) {
+  if (hasAuthProvider(providerData, 'google.com')) {
     return 'Google';
   }
-  if (ids.includes('password')) {
+  if (hasAuthProvider(providerData, 'password')) {
     return 'Email & Password';
   }
   return 'Firebase Account';
@@ -134,6 +141,29 @@ export function formatFirebaseAuthError(
       return 'Too many authentication attempts in a short time. Wait a moment and try again.';
     case 'auth/user-disabled':
       return 'This account has been disabled by an administrator.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method. Sign in with your original method instead.';
+    case 'auth/requires-recent-login':
+      return 'For security, please sign out and sign back in before completing this action.';
+    case 'auth/expired-action-code':
+    case 'auth/invalid-action-code':
+      return 'This verification or reset link has expired or is invalid. Request a new link and try again.';
+    case 'auth/missing-email':
+      return 'Enter your email address to continue.';
+    case 'auth/user-token-expired':
+      return 'Your sign-in session has expired. Please sign in again.';
+    case 'auth/web-storage-unsupported':
+      return 'Your browser has storage disabled or blocked. Allow cookies/storage for sign-in, or continue locally.';
+    case 'auth/operation-not-supported-in-this-environment':
+      return 'Popup sign-in is restricted in this embedded browser view. Open the app in a full tab or use another sign-in method.';
+    case 'auth/invalid-api-key':
+      return 'Firebase configuration appears invalid. Verify your Firebase project settings.';
+    case 'auth/quota-exceeded':
+      return 'Authentication service quota was temporarily exceeded. Please try again later.';
+    case 'auth/timeout':
+      return 'Authentication timed out. Check your connection and try again.';
+    case 'auth/internal-error':
+      return 'Firebase Authentication encountered a temporary error. Please try again.';
     case 'auth/admin-restricted-operation':
       return 'This sign-in method is restricted by project policy. Enable it in Firebase Console > Authentication > Sign-in method.';
     default:

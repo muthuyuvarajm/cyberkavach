@@ -288,7 +288,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       // Optionally sync to Firestore when signed in with a verified account and online
       let finalReport = localSave.report;
       let cloudSyncError: string | null = null;
-      if (user && user.emailVerified && !localOnlyMode && !localSave.wasIncremented) {
+      if (user && !user.isAnonymous && user.emailVerified && !localOnlyMode && !localSave.wasIncremented) {
         try {
           finalReport = await submitCommunityScamReport(user, {
             title,
@@ -341,7 +341,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
       return;
     }
 
-    if (report.isSeeded || !user || !user.emailVerified || localOnlyMode) {
+    if (report.isSeeded || !user || user.isAnonymous || !user.emailVerified || localOnlyMode) {
       notifyOrSet(`${bundle.reportedPlusOne} — ${report.title}`, 'success', setActionMessage);
       return;
     }
@@ -396,7 +396,7 @@ export const CommunityWatchView: React.FC<CommunityWatchViewProps> = ({
     <div className="space-y-6" data-testid="recent-reports-view">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
+          <h1 className="font-display text-3xl sm:text-[2.125rem] font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.02em] leading-[1.15]">
             {bundle.recentReportsNav}
           </h1>
           <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#94A3B8]">

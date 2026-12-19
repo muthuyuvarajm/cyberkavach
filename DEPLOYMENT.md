@@ -40,7 +40,7 @@ NODE_ENV=production npm start
 ## 2. Static Local-Only Deployment (GitHub Pages)
 
 1. Push repository changes to `main` (GitHub Actions workflow `.github/workflows/ci.yml` verifies TypeScript types, unit/API tests, rules lint, and dual production builds automatically).
-2. Under repository **Settings → Pages**, configure GitHub Actions (or upload the `dist/` artifact from `npm run build:pages`).
+2. Under repository **Settings → Pages**, configure GitHub Actions (or upload the `dist-pages/` artifact from `npm run build:pages`).
 3. Note on Pages mode:
    - Forces `localOnlyMode: true` on initialization so scan, translation, and history workflows remain strictly on-device.
    - `/api/analyze` and `/api/translate` are unavailable without an Express backend; deterministic URL/SMS/QR heuristics, PII masking, static English/Tamil UI catalogs, and downloadable offline HTML demo all run locally in browser.

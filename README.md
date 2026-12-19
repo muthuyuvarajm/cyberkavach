@@ -77,7 +77,7 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 | :--- | :--- |
 | `npm run dev` | Starts the Express + Vite full-stack development server on port `3000` |
 | `npm run build` | Builds the production frontend bundle into `dist/` |
-| `npm run build:pages` | Builds the static GitHub Pages bundle (defaults to Local-Only scanning mode) |
+| `npm run build:pages` | Builds the static GitHub Pages bundle into `dist-pages/` (defaults to Local-Only scanning mode) |
 | `npm start` | Serves the production build via `node server.ts` |
 | `npm run lint` | Runs strict TypeScript type checking (`tsc --noEmit`) |
 | `npm run lint:rules` | Lints Cloud Firestore security rules (`eslint firestore.rules`) |

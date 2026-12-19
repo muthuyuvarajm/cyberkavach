@@ -274,41 +274,43 @@ export const SignInModal: React.FC<SignInModalProps> = ({
             <div className="flex-grow border-t border-slate-200 dark:border-[#1E293B]" />
           </div>
 
-          {/* Method 2: Email & Password Tabs */}
-          <div
-            role="tablist"
-            aria-label={getUiText(bundle, 'authModeTablistAriaLabel')}
-            className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-xl"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={signInDialogMode === 'signin'}
-              onClick={() => switchMode('signin')}
-              data-testid="auth-tab-signin"
-              className={`py-2 text-xs font-medium rounded-lg transition-colors ${
-                signInDialogMode === 'signin'
-                  ? 'bg-white dark:bg-[#101827] text-[#0F766E] dark:text-[#2DD4BF] font-semibold'
-                  : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
-              }`}
+          {/* Method 2: Email & Password Tabs (hidden while resetting password) */}
+          {signInDialogMode !== 'reset' && (
+            <div
+              role="tablist"
+              aria-label={getUiText(bundle, 'authModeTablistAriaLabel')}
+              className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-xl"
             >
-              {bundle.authTabSignIn}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={signInDialogMode === 'signup'}
-              onClick={() => switchMode('signup')}
-              data-testid="auth-tab-signup"
-              className={`py-2 text-xs font-medium rounded-lg transition-colors ${
-                signInDialogMode === 'signup'
-                  ? 'bg-white dark:bg-[#101827] text-[#0F766E] dark:text-[#2DD4BF] font-semibold'
-                  : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
-              }`}
-            >
-              {bundle.authTabCreate}
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={signInDialogMode === 'signin'}
+                onClick={() => switchMode('signin')}
+                data-testid="auth-tab-signin"
+                className={`py-2 text-xs font-medium rounded-lg transition-colors ${
+                  signInDialogMode === 'signin'
+                    ? 'bg-white dark:bg-[#101827] text-[#0F766E] dark:text-[#2DD4BF] font-semibold'
+                    : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                }`}
+              >
+                {bundle.authTabSignIn}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={signInDialogMode === 'signup'}
+                onClick={() => switchMode('signup')}
+                data-testid="auth-tab-signup"
+                className={`py-2 text-xs font-medium rounded-lg transition-colors ${
+                  signInDialogMode === 'signup'
+                    ? 'bg-white dark:bg-[#101827] text-[#0F766E] dark:text-[#2DD4BF] font-semibold'
+                    : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                }`}
+              >
+                {bundle.authTabCreate}
+              </button>
+            </div>
+          )}
 
           {/* Inline Error or Success Notice */}
           {combinedError && (

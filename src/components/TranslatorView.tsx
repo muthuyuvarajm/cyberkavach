@@ -295,7 +295,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
   return (
     <div className="space-y-6">
       <header className="space-y-1.5">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
+        <h1 className="font-display text-3xl sm:text-[2.125rem] font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.02em] leading-[1.15]">
           {copy.navTranslate}
         </h1>
         <p className="text-sm sm:text-base text-slate-600 dark:text-[#94A3B8]">

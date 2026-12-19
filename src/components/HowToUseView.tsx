@@ -147,7 +147,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
           <p className="text-xs font-medium tracking-wide text-[#0F766E] dark:text-[#2DD4BF]">
             {bundle.eyebrow}
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.025em] leading-[1.15] text-balance">
+          <h1 className="font-display text-3xl sm:text-[2.125rem] font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.02em] leading-[1.15] text-balance">
             {bundle.title}
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-[#94A3B8] leading-relaxed">

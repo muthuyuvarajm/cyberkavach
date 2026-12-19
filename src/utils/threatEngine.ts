@@ -628,7 +628,6 @@ export function analyzeMessageHeuristics(text: string): MessageHeuristicResult {
 
 export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
   const trimmed = rawPayload.trim();
-  const lower = trimmed.toLowerCase();
 
   // 1. UPI Payment URI or standalone UPI VPA handle (e.g. cashback.refund@okaxis)
   const isUpiScheme = /^(upi|paytmmp|phonepe|gpay):\/\/pay/i.test(trimmed);

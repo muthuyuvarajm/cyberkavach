@@ -196,7 +196,9 @@ function CyberkavachWorkspace() {
     authReady,
     isAuthenticating,
     isSignInModalOpen,
+    authError,
     authNotice,
+    clearAuthError,
     clearAuthNotice,
     openSignInModal,
     resendVerification,
@@ -435,7 +437,7 @@ function CyberkavachWorkspace() {
   // Hydrate cloud preferences & private scan/translation histories for verified accounts
   useEffect(() => {
     let active = true;
-    if (!user || !user.emailVerified || preferences.localOnlyMode) {
+    if (!user || user.isAnonymous || !user.emailVerified || preferences.localOnlyMode) {
       setScanHistory(loadLocalScanHistory());
       setTranslationHistory(loadLocalTranslationHistory());
       return;
@@ -474,19 +476,21 @@ function CyberkavachWorkspace() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid, user?.emailVerified, sessionRevision, preferences.localOnlyMode]);
+  }, [user?.uid, user?.isAnonymous, user?.emailVerified, sessionRevision, preferences.localOnlyMode]);
+
+  const preferencesRef = useRef<UserPreferences>(preferences);
+  preferencesRef.current = preferences;
 
   const updatePreferences = useCallback(
     (updater: (prev: UserPreferences) => UserPreferences) => {
-      setPreferences((prev) => {
-        const next = updater(prev);
-        if (user && user.emailVerified && !next.localOnlyMode) {
-          void updateCloudUserPreferences(user, next).catch(() => {
-            // Silently keep local preference if cloud sync is offline
-          });
-        }
-        return next;
-      });
+      const next = updater(preferencesRef.current);
+      preferencesRef.current = next;
+      setPreferences(next);
+      if (user && user.emailVerified && !user.isAnonymous && !next.localOnlyMode) {
+        void updateCloudUserPreferences(user, next).catch(() => {
+          // Silently keep local preference if cloud sync is offline
+        });
+      }
     },
     [user]
   );
@@ -527,7 +531,7 @@ function CyberkavachWorkspace() {
 
       setCommunityReports((prev) => mergeCommunityReports([saved.report, ...prev]));
 
-      if (user && user.emailVerified && !preferences.localOnlyMode && !saved.wasIncremented) {
+      if (user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode && !saved.wasIncremented) {
         void submitCommunityScamReport(user, input)
           .then((cloudCreated) => {
             setCommunityReports((prev) => mergeCommunityReports([cloudCreated, ...prev]));
@@ -571,7 +575,7 @@ function CyberkavachWorkspace() {
 
       const snippet = (report.redaction.redactedText || rawInput).trim().slice(0, 220);
 
-      if (user && user.emailVerified && !preferences.localOnlyMode) {
+      if (user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode) {
         void saveCloudScanRecord(user.uid, report, rawInput)
           .then((saved) => {
             setScanHistory((prev) => mergeScanHistoryItems([saved, ...prev], 25));
@@ -638,7 +642,7 @@ function CyberkavachWorkspace() {
         },
       });
 
-      if (removedItem.source === 'cloud' && user && user.emailVerified && !preferences.localOnlyMode) {
+      if (removedItem.source === 'cloud' && user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode) {
         window.setTimeout(() => {
           if (undone) return;
           void deleteCloudScanRecord(user.uid, removedItem.id).catch(() => {
@@ -655,7 +659,7 @@ function CyberkavachWorkspace() {
     const previous = scanHistory;
     clearLocalScanHistory();
     setScanHistory([]);
-    if (user && user.emailVerified && !preferences.localOnlyMode) {
+    if (user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode) {
       try {
         await deleteAllCloudScanRecords(user.uid);
       } catch {
@@ -676,7 +680,7 @@ function CyberkavachWorkspace() {
       const sourceSnippet = (result.redaction.redactedText || rawSourceText).trim().slice(0, 220);
       const translatedSnippet = result.translatedText.trim().slice(0, 380);
 
-      if (user && user.emailVerified && !preferences.localOnlyMode) {
+      if (user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode) {
         void saveCloudTranslationRecord(user.uid, rawSourceText, result)
           .then((saved) => {
             setTranslationHistory((prev) =>
@@ -750,7 +754,7 @@ function CyberkavachWorkspace() {
         },
       });
 
-      if (removedItem.source === 'cloud' && user && user.emailVerified && !preferences.localOnlyMode) {
+      if (removedItem.source === 'cloud' && user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode) {
         window.setTimeout(() => {
           if (undone) return;
           void deleteCloudTranslationRecord(user.uid, removedItem.id).catch(() => {
@@ -769,7 +773,7 @@ function CyberkavachWorkspace() {
     const previous = translationHistory;
     clearLocalTranslationHistory();
     setTranslationHistory([]);
-    if (user && user.emailVerified && !preferences.localOnlyMode) {
+    if (user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode) {
       try {
         await deleteAllCloudTranslationRecords(user.uid);
       } catch {
@@ -842,7 +846,7 @@ function CyberkavachWorkspace() {
             >
               <CyberkavachLogo size={30} />
               <div>
-                <div className="font-brand text-sm sm:text-base font-bold tracking-wider text-[#0F172A] dark:text-[#F1F5F9] leading-none">
+                <div className="font-brand text-base sm:text-[1.125rem] font-extrabold tracking-[0.06em] text-[#0F172A] dark:text-[#F1F5F9] leading-none">
                   CYBERKAVACH
                 </div>
                 <div className="text-[11px] font-medium text-[#0F766E] dark:text-[#2DD4BF] hidden sm:block mt-1">
@@ -1119,6 +1123,26 @@ function CyberkavachWorkspace() {
           </div>
         )}
 
+        {authError && !isSignInModalOpen && (
+          <div
+            role="alert"
+            data-testid="global-auth-error"
+            className="no-print p-3.5 rounded-xl bg-red-50 dark:bg-[#EF4444]/10 border border-red-200 dark:border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-3 text-xs text-[#DC2626] dark:text-[#FCA5A5]"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-[#DC2626] dark:text-[#EF4444] shrink-0" aria-hidden="true" />
+              <span>{localizeServiceMessage(authError, uiBundle)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={clearAuthError}
+              className="font-medium text-[#DC2626] dark:text-[#FCA5A5] hover:underline whitespace-nowrap"
+            >
+              {uiBundle.dismissLabel}
+            </button>
+          </div>
+        )}
+
         {authNotice && !isSignInModalOpen && (
           <div
             role="status"
@@ -1350,7 +1374,7 @@ function CyberkavachWorkspace() {
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-[#0F172A] dark:text-[#F1F5F9] font-medium">
               <ShieldCheck className="w-4 h-4 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
-              <span className="font-brand font-bold tracking-wider text-xs">CYBERKAVACH</span>
+              <span className="font-brand font-bold tracking-[0.06em] text-[13px]">CYBERKAVACH</span>
               <span aria-hidden="true">·</span>
               <span className="text-[#0F766E] dark:text-[#2DD4BF]">{copy.tagline}</span>
             </div>

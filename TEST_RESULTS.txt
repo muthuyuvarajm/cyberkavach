@@ -6,524 +6,524 @@ TAP version 13
 # Subtest: formatFirebaseAuthError maps Google, Email/Password, and Anonymous error codes accurately
 ok 1 - formatFirebaseAuthError maps Google, Email/Password, and Anonymous error codes accurately
   ---
-  duration_ms: 1.696832
+  duration_ms: 1.727908
   type: 'test'
   ...
 # Subtest: email, password, and display name validators enforce sign-in and sign-up rules
 ok 2 - email, password, and display name validators enforce sign-in and sign-up rules
   ---
-  duration_ms: 0.759911
+  duration_ms: 0.513132
   type: 'test'
   ...
 # Subtest: getAuthProviderLabel and getUserInitials handle Google, Email, and Anonymous accounts
 ok 3 - getAuthProviderLabel and getUserInitials handle Google, Email, and Anonymous accounts
   ---
-  duration_ms: 0.453853
+  duration_ms: 0.44642
   type: 'test'
   ...
 # Subtest: getAuthSessionSummary accurately classifies guest, anonymous, verified email/google, admin, and local-only states
 ok 4 - getAuthSessionSummary accurately classifies guest, anonymous, verified email/google, admin, and local-only states
   ---
-  duration_ms: 0.80111
+  duration_ms: 0.681026
   type: 'test'
   ...
 # Subtest: getDocumentDirection identifies RTL and LTR languages including regional subtags
 ok 5 - getDocumentDirection identifies RTL and LTR languages including regional subtags
   ---
-  duration_ms: 1.744435
+  duration_ms: 1.841482
   type: 'test'
   ...
 # Subtest: safeStorage helpers handle working storage and throwing restricted storage gracefully
 ok 6 - safeStorage helpers handle working storage and throwing restricted storage gracefully
   ---
-  duration_ms: 0.967086
+  duration_ms: 0.694366
   type: 'test'
   ...
 # Subtest: copyTextWithFallback succeeds via modern clipboard and falls back cleanly on permission denial
 ok 7 - copyTextWithFallback succeeds via modern clipboard and falls back cleanly on permission denial
   ---
-  duration_ms: 0.717971
+  duration_ms: 0.560393
   type: 'test'
   ...
 # Subtest: buildReadableAlertSpeechText builds clear spoken advisory text with top actions
 ok 8 - buildReadableAlertSpeechText builds clear spoken advisory text with top actions
   ---
-  duration_ms: 0.858628
+  duration_ms: 0.619284
   type: 'test'
   ...
 # Subtest: normalizeIndicatorKey unifies http/https, www, trailing slash, and case for URLs
 ok 9 - normalizeIndicatorKey unifies http/https, www, trailing slash, and case for URLs
   ---
-  duration_ms: 1.845649
+  duration_ms: 2.165929
   type: 'test'
   ...
 # Subtest: mergeCommunityReports merges duplicate indicators by combining counts and upgrading risk/status
 ok 10 - mergeCommunityReports merges duplicate indicators by combining counts and upgrading risk/status
   ---
-  duration_ms: 0.804514
+  duration_ms: 0.975352
   type: 'test'
   ...
 # Subtest: mergeCommunityReports collapses local + cloud mirror of same report without doubling count
 ok 11 - mergeCommunityReports collapses local + cloud mirror of same report without doubling count
   ---
-  duration_ms: 0.692307
+  duration_ms: 0.784328
   type: 'test'
   ...
 # Subtest: mergeScanHistoryItems deduplicates repeated scans of same URL or snippet and keeps latest
 ok 12 - mergeScanHistoryItems deduplicates repeated scans of same URL or snippet and keeps latest
   ---
-  duration_ms: 0.877302
+  duration_ms: 2.20586
   type: 'test'
   ...
 # Subtest: mergeTranslationHistoryItems deduplicates repeated translations into same target language
 ok 13 - mergeTranslationHistoryItems deduplicates repeated translations into same target language
   ---
-  duration_ms: 1.833336
+  duration_ms: 1.577356
   type: 'test'
   ...
 # Subtest: dedupeRedFlags and dedupeRecommendedActions merge duplicate advice and warnings cleanly
 ok 14 - dedupeRedFlags and dedupeRecommendedActions merge duplicate advice and warnings cleanly
   ---
-  duration_ms: 3.153168
+  duration_ms: 3.430958
   type: 'test'
   ...
 # Subtest: mergeCommunityReports keeps distinct reports with [REDACTED_*] placeholders separate
 ok 15 - mergeCommunityReports keeps distinct reports with [REDACTED_*] placeholders separate
   ---
-  duration_ms: 0.402359
+  duration_ms: 0.565012
   type: 'test'
   ...
 # Subtest: classifyGeminiError triggers failover on 429 RESOURCE_EXHAUSTED quota errors
 ok 16 - classifyGeminiError triggers failover on 429 RESOURCE_EXHAUSTED quota errors
   ---
-  duration_ms: 1.325954
+  duration_ms: 1.181241
   type: 'test'
   ...
 # Subtest: classifyGeminiError triggers failover on 503 high demand and timeout aborts
 ok 17 - classifyGeminiError triggers failover on 503 high demand and timeout aborts
   ---
-  duration_ms: 0.239209
+  duration_ms: 0.183916
   type: 'test'
   ...
 # Subtest: classifyGeminiError does not failover on invalid API key errors
 ok 18 - classifyGeminiError does not failover on invalid API key errors
   ---
-  duration_ms: 0.189631
+  duration_ms: 0.179845
   type: 'test'
   ...
 # Subtest: extractJsonFromModelText strips markdown json code fences and surrounding prose cleanly
 ok 19 - extractJsonFromModelText strips markdown json code fences and surrounding prose cleanly
   ---
-  duration_ms: 0.587302
+  duration_ms: 0.516024
   type: 'test'
   ...
 # Subtest: classifyGeminiError triggers failover on malformed JSON or empty model responses
 ok 20 - classifyGeminiError triggers failover on malformed JSON or empty model responses
   ---
-  duration_ms: 0.234759
+  duration_ms: 0.289905
   type: 'test'
   ...
 # Subtest: privacy payload builders scrub OTP, phone, Aadhaar, PAN, UPI ID, and email before transmission
 ok 21 - privacy payload builders scrub OTP, phone, Aadhaar, PAN, UPI ID, and email before transmission
   ---
-  duration_ms: 52.852217
+  duration_ms: 29.728893
   type: 'test'
   ...
 # Subtest: GUIDE_QUICK_STEPS provides 3 clear sequential onboarding steps
 ok 22 - GUIDE_QUICK_STEPS provides 3 clear sequential onboarding steps
   ---
-  duration_ms: 5.133208
+  duration_ms: 4.09621
   type: 'test'
   ...
 # Subtest: ARCHITECTURE_STAGES and ARCHITECTURE_LAYERS describe the end-to-end flow and offline bypass
 ok 23 - ARCHITECTURE_STAGES and ARCHITECTURE_LAYERS describe the end-to-end flow and offline bypass
   ---
-  duration_ms: 0.757113
+  duration_ms: 1.709216
   type: 'test'
   ...
 # Subtest: GUIDE_TOOL_WALKTHROUGHS covers all 6 core user workflows with concise steps
 ok 24 - GUIDE_TOOL_WALKTHROUGHS covers all 6 core user workflows with concise steps
   ---
-  duration_ms: 0.484374
+  duration_ms: 0.451439
   type: 'test'
   ...
 # Subtest: RISK_SCORE_BANDS covers 0 to 100 contiguously with 1-5 segments
 ok 25 - RISK_SCORE_BANDS covers 0 to 100 contiguously with 1-5 segments
   ---
-  duration_ms: 0.430118
+  duration_ms: 0.413576
   type: 'test'
   ...
 # Subtest: filterGuideFaqs searches across questions, answers, and keywords case-insensitively
 ok 26 - filterGuideFaqs searches across questions, answers, and keywords case-insensitively
   ---
-  duration_ms: 0.488353
+  duration_ms: 0.556888
   type: 'test'
   ...
 # Subtest: filterLanguageGroups filters by English name, native script, ISO code, and world region
 ok 27 - filterLanguageGroups filters by English name, native script, ISO code, and world region
   ---
-  duration_ms: 2.395532
+  duration_ms: 3.191593
   type: 'test'
   ...
 # Subtest: getShortRegionLabel returns concise labels for UI and translation world regions
 ok 28 - getShortRegionLabel returns concise labels for UI and translation world regions
   ---
-  duration_ms: 0.236964
+  duration_ms: 0.35018
   type: 'test'
   ...
 # Subtest: formatRiskSummaryForShare builds clean plain-language warning summary
 ok 29 - formatRiskSummaryForShare builds clean plain-language warning summary
   ---
-  duration_ms: 0.523156
+  duration_ms: 0.449539
   type: 'test'
   ...
 # Subtest: buildPortableOfflineDemoHtml generates a complete self-contained HTML document
 ok 30 - buildPortableOfflineDemoHtml generates a complete self-contained HTML document
   ---
-  duration_ms: 1.848025
+  duration_ms: 2.325819
   type: 'test'
   ...
 # Subtest: portable offline demo has zero external script or stylesheet dependencies
 ok 31 - portable offline demo has zero external script or stylesheet dependencies
   ---
-  duration_ms: 0.3856
+  duration_ms: 0.435457
   type: 'test'
   ...
 # Subtest: portable offline demo embedded script compiles with valid JavaScript syntax
 ok 32 - portable offline demo embedded script compiles with valid JavaScript syntax
   ---
-  duration_ms: 1.302105
+  duration_ms: 1.481307
   type: 'test'
   ...
 # Subtest: portable offline demo auto-routes file:///demo.txt to 92 Dangerous and omits raw VPA PII in signals
 ok 33 - portable offline demo auto-routes file:///demo.txt to 92 Dangerous and omits raw VPA PII in signals
   ---
-  duration_ms: 5.051553
+  duration_ms: 39.601018
   type: 'test'
   ...
 # Subtest: buildInstantOptimisticReport produces deterministic risk score and PII redaction synchronously
 ok 34 - buildInstantOptimisticReport produces deterministic risk score and PII redaction synchronously
   ---
-  duration_ms: 12.123075
+  duration_ms: 9.816049
   type: 'test'
   ...
 # Subtest: optimisticallyRemoveById and restoreRemovedItem support exact-position Undo idempotently
 ok 35 - optimisticallyRemoveById and restoreRemovedItem support exact-position Undo idempotently
   ---
-  duration_ms: 3.947045
+  duration_ms: 2.654987
   type: 'test'
   ...
 # Subtest: applyOptimisticSighting increments and rolls back safely without negative counts
 ok 36 - applyOptimisticSighting increments and rolls back safely without negative counts
   ---
-  duration_ms: 0.450563
+  duration_ms: 0.367891
   type: 'test'
   ...
 # Subtest: detectQuickCheckTarget routes URLs, UPI QR payloads, and SMS messages accurately
 ok 37 - detectQuickCheckTarget routes URLs, UPI QR payloads, and SMS messages accurately
   ---
-  duration_ms: 3.926885
+  duration_ms: 2.490544
   type: 'test'
   ...
 # Subtest: classifyThreatInput and validateUrlScannerInput agree on dangerous schemes without requiring dots
 ok 38 - classifyThreatInput and validateUrlScannerInput agree on dangerous schemes without requiring dots
   ---
-  duration_ms: 1.09832
+  duration_ms: 1.318252
   type: 'test'
   ...
 # Subtest: filterScanHistory filters by channel and keyword case-insensitively
 ok 39 - filterScanHistory filters by channel and keyword case-insensitively
   ---
-  duration_ms: 0.355303
+  duration_ms: 0.384547
   type: 'test'
   ...
 # Subtest: getReportFilename produces predictable YYYY-MM-DD .txt filename
 ok 40 - getReportFilename produces predictable YYYY-MM-DD .txt filename
   ---
-  duration_ms: 2.349935
+  duration_ms: 1.527605
   type: 'test'
   ...
 # Subtest: buildScanHistoryTextReport summarizes counts, average risk score, and redacted entries
 ok 41 - buildScanHistoryTextReport summarizes counts, average risk score, and redacted entries
   ---
-  duration_ms: 1.136483
+  duration_ms: 1.078051
   type: 'test'
   ...
 # Subtest: buildScanHistoryTextReport handles empty history gracefully
 ok 42 - buildScanHistoryTextReport handles empty history gracefully
   ---
-  duration_ms: 0.402178
+  duration_ms: 0.492676
   type: 'test'
   ...
 # Subtest: normalizeRegionalDigits converts Devanagari, Tamil, Bengali, and Arabic-Indic numerals to ASCII
 ok 43 - normalizeRegionalDigits converts Devanagari, Tamil, Bengali, and Arabic-Indic numerals to ASCII
   ---
-  duration_ms: 5.063858
+  duration_ms: 2.117352
   type: 'test'
   ...
 # Subtest: redactSensitiveInfo masks regional-language digits (OTP, phone, Aadhaar) without offset drift
 ok 44 - redactSensitiveInfo masks regional-language digits (OTP, phone, Aadhaar) without offset drift
   ---
-  duration_ms: 10.666326
+  duration_ms: 27.876261
   type: 'test'
   ...
 # Subtest: redactSensitiveInfo masks UPI IDs in pa= URIs and standalone VPA handles while preserving email precedence
 ok 45 - redactSensitiveInfo masks UPI IDs in pa= URIs and standalone VPA handles while preserving email precedence
   ---
-  duration_ms: 2.342208
+  duration_ms: 2.605415
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics blocks dangerous non-HTTP schemes as Critical
 ok 46 - analyzeUrlHeuristics blocks dangerous non-HTTP schemes as Critical
   ---
-  duration_ms: 1.25426
+  duration_ms: 1.3535
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics detects raw Unicode homographs, zero-width chars, and open redirects
 ok 47 - analyzeUrlHeuristics detects raw Unicode homographs, zero-width chars, and open redirects
   ---
-  duration_ms: 1.71677
+  duration_ms: 1.712994
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics distinguishes legitimate domains from spoofs using tightened allowlist
 ok 48 - analyzeUrlHeuristics distinguishes legitimate domains from spoofs using tightened allowlist
   ---
-  duration_ms: 0.808449
+  duration_ms: 0.849509
   type: 'test'
   ...
 # Subtest: analyzeQrPayload never lets &mc= merchant code suppress fraudulent refund or impersonation VPAs
 ok 49 - analyzeQrPayload never lets &mc= merchant code suppress fraudulent refund or impersonation VPAs
   ---
-  duration_ms: 26.720491
+  duration_ms: 30.030344
   type: 'test'
   ...
 # Subtest: analyzeQrPayload routes dangerous javascript: QR payloads directly through URL scheme check
 ok 50 - analyzeQrPayload routes dangerous javascript: QR payloads directly through URL scheme check
   ---
-  duration_ms: 0.638592
+  duration_ms: 0.618013
   type: 'test'
   ...
 # Subtest: mergeAiAndHeuristicScores enforces strong safety floors at >= 65 and >= 40 thresholds
 ok 51 - mergeAiAndHeuristicScores enforces strong safety floors at >= 65 and >= 40 thresholds
   ---
-  duration_ms: 0.902414
+  duration_ms: 0.745443
   type: 'test'
   ...
 # Subtest: computeIndicatorHash produces stable canonical IDs regardless of case or surrounding whitespace
 ok 52 - computeIndicatorHash produces stable canonical IDs regardless of case or surrounding whitespace
   ---
-  duration_ms: 1.478006
+  duration_ms: 1.266043
   type: 'test'
   ...
 # Subtest: legitimate vs suspicious message evaluation preserves balanced verdicts
 ok 53 - legitimate vs suspicious message evaluation preserves balanced verdicts
   ---
-  duration_ms: 2.443923
+  duration_ms: 1.968102
   type: 'test'
   ...
 # Subtest: wrapUntrustedPromptInput neutralizes delimiter breakout tags and enforces length bounds
 ok 54 - wrapUntrustedPromptInput neutralizes delimiter breakout tags and enforces length bounds
   ---
-  duration_ms: 0.779729
+  duration_ms: 0.664039
   type: 'test'
   ...
 # Subtest: redactUpiStructureForAi strips payeeVpa PII before sending QR metadata to Gemini
 ok 55 - redactUpiStructureForAi strips payeeVpa PII before sending QR metadata to Gemini
   ---
-  duration_ms: 0.649416
+  duration_ms: 0.538501
   type: 'test'
   ...
 # Subtest: containsFabricatedThreatIntel & sanitizeAiAnalysisResponse strip fake intel and preserve safety floor
 ok 56 - containsFabricatedThreatIntel & sanitizeAiAnalysisResponse strip fake intel and preserve safety floor
   ---
-  duration_ms: 2.244466
+  duration_ms: 1.634031
   type: 'test'
   ...
 # Subtest: sanitizeTranslatedReportPayload strips HTML and bounds arrays
 ok 57 - sanitizeTranslatedReportPayload strips HTML and bounds arrays
   ---
-  duration_ms: 1.140808
+  duration_ms: 0.490064
   type: 'test'
   ...
 # Subtest: CORS origin validation blocks arbitrary cross-origin abuse and respects configured origins
 ok 58 - CORS origin validation blocks arbitrary cross-origin abuse and respects configured origins
   ---
-  duration_ms: 0.580709
+  duration_ms: 0.46331
   type: 'test'
   ...
 # Subtest: Bearer token extractor and Firestore doc ID / moderation validators handle malformed inputs
 ok 59 - Bearer token extractor and Firestore doc ID / moderation validators handle malformed inputs
   ---
-  duration_ms: 0.824242
+  duration_ms: 0.641326
   type: 'test'
   ...
 # Subtest: buildPortableOfflineDemoHtml reflects hardened checks and non-unconditional verdict labels
 ok 60 - buildPortableOfflineDemoHtml reflects hardened checks and non-unconditional verdict labels
   ---
-  duration_ms: 1.083351
+  duration_ms: 1.182408
   type: 'test'
   ...
 # Subtest: Express HTTP API enforces Helmet/CSP headers, CORS allowlist, JSON size cap, and malformed JSON rejection
 ok 61 - Express HTTP API enforces Helmet/CSP headers, CORS allowlist, JSON size cap, and malformed JSON rejection
   ---
-  duration_ms: 120.287331
+  duration_ms: 106.794873
   type: 'test'
   ...
 # Subtest: GET /api/auth/session and POST /api/admin/moderate enforce Firebase Bearer tokens and /admins/{uid} RBAC
 ok 62 - GET /api/auth/session and POST /api/admin/moderate enforce Firebase Bearer tokens and /admins/{uid} RBAC
   ---
-  duration_ms: 51.033613
+  duration_ms: 41.695789
   type: 'test'
   ...
 # Subtest: POST /api/analyze and POST /api/translate scrub PII from AI prompts, isolate prompt injection, and enforce safety floors + rate limits
 ok 63 - POST /api/analyze and POST /api/translate scrub PII from AI prompts, isolate prompt injection, and enforce safety floors + rate limits
   ---
-  duration_ms: 81.910299
+  duration_ms: 75.248667
   type: 'test'
   ...
 # Subtest: redactSensitiveInfo masks phone, email, OTP, Aadhaar, PAN, and card numbers
 ok 64 - redactSensitiveInfo masks phone, email, OTP, Aadhaar, PAN, and card numbers
   ---
-  duration_ms: 10.615562
+  duration_ms: 9.831195
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics flags brand-impersonating phishing URL as High/Critical
 ok 65 - analyzeUrlHeuristics flags brand-impersonating phishing URL as High/Critical
   ---
-  duration_ms: 1.489182
+  duration_ms: 2.191492
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics recognizes legitimate official HTTPS domain as Safe
 ok 66 - analyzeUrlHeuristics recognizes legitimate official HTTPS domain as Safe
   ---
-  duration_ms: 0.469704
+  duration_ms: 0.549257
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics catches punycode homograph and IP host attacks
 ok 67 - analyzeUrlHeuristics catches punycode homograph and IP host attacks
   ---
-  duration_ms: 1.156528
+  duration_ms: 1.739988
   type: 'test'
   ...
 # Subtest: analyzeMessageHeuristics catches fake KYC urgency + phishing URL scam
 ok 68 - analyzeMessageHeuristics catches fake KYC urgency + phishing URL scam
   ---
-  duration_ms: 2.646829
+  duration_ms: 3.003181
   type: 'test'
   ...
 # Subtest: analyzeQrPayload detects fraudulent UPI refund collect QR as Critical
 ok 69 - analyzeQrPayload detects fraudulent UPI refund collect QR as Critical
   ---
-  duration_ms: 33.807131
+  duration_ms: 28.192802
   type: 'test'
   ...
 # Subtest: analyzeQrPayload recognizes verified merchant UPI QR as Safe
 ok 70 - analyzeQrPayload recognizes verified merchant UPI QR as Safe
   ---
-  duration_ms: 0.588498
+  duration_ms: 0.634222
   type: 'test'
   ...
 # Subtest: analyzeQrPayload detects standalone suspicious UPI VPA handles routed from Instant Smart Check
 ok 71 - analyzeQrPayload detects standalone suspicious UPI VPA handles routed from Instant Smart Check
   ---
-  duration_ms: 0.369897
+  duration_ms: 1.048086
   type: 'test'
   ...
 # Subtest: classifyRiskLevel and mergeAiAndHeuristicScores preserve safety floor
 ok 72 - classifyRiskLevel and mergeAiAndHeuristicScores preserve safety floor
   ---
-  duration_ms: 0.733424
+  duration_ms: 1.482019
   type: 'test'
   ...
 # Subtest: buildOfflineHeuristicReport evaluates demo OTP + unencrypted HTTP sample locally with High risk
 ok 73 - buildOfflineHeuristicReport evaluates demo OTP + unencrypted HTTP sample locally with High risk
   ---
-  duration_ms: 1.463407
+  duration_ms: 1.697706
   type: 'test'
   ...
 # Subtest: analyzeUrlHeuristics flags .live TLD, secure/free keywords, and very long URLs
 ok 74 - analyzeUrlHeuristics flags .live TLD, secure/free keywords, and very long URLs
   ---
-  duration_ms: 0.456539
+  duration_ms: 0.516509
   type: 'test'
   ...
 # Subtest: analyzeMessageHeuristics classifies parcel scams and UPI collect fraud accurately
 ok 75 - analyzeMessageHeuristics classifies parcel scams and UPI collect fraud accurately
   ---
-  duration_ms: 0.330534
+  duration_ms: 0.446161
   type: 'test'
   ...
 # Subtest: analyzeMessageHeuristics extracts dangerous non-HTTP schemes and analyzeQrPayload omits raw VPA PII from signal details
 ok 76 - analyzeMessageHeuristics extracts dangerous non-HTTP schemes and analyzeQrPayload omits raw VPA PII from signal details
   ---
-  duration_ms: 0.552227
+  duration_ms: 0.633632
   type: 'test'
   ...
 # [CyberKavach i18n] Missing UI translation key: "checkLinkBtn"
 # Subtest: UI language catalog supports exact 57 languages across 6 regions with complete UI copy
 ok 77 - UI language catalog supports exact 57 languages across 6 regions with complete UI copy
   ---
-  duration_ms: 3.785512
+  duration_ms: 4.749903
   type: 'test'
   ...
 # Subtest: detectBrowserUiLanguage and RTL direction helper handle regional browser tags
 ok 78 - detectBrowserUiLanguage and RTL direction helper handle regional browser tags
   ---
-  duration_ms: 0.780802
+  duration_ms: 0.910831
   type: 'test'
   ...
 # Subtest: translation language catalog supports 115 languages across 7 world regions with RTL metadata
 ok 79 - translation language catalog supports 115 languages across 7 world regions with RTL metadata
   ---
-  duration_ms: 0.620595
+  duration_ms: 0.799001
   type: 'test'
   ...
 # Subtest: validateTranslationText rejects empty, too short, and overly long inputs
 ok 80 - validateTranslationText rejects empty, too short, and overly long inputs
   ---
-  duration_ms: 0.337475
+  duration_ms: 0.411662
   type: 'test'
   ...
 # Subtest: mergeTranslatedReportFields updates copy while keeping deterministic risk scores immutable
 ok 81 - mergeTranslatedReportFields updates copy while keeping deterministic risk scores immutable
   ---
-  duration_ms: 0.574589
+  duration_ms: 2.897913
   type: 'test'
   ...
 # Subtest: mergeExtendedUiBundle merges translated strings and awareness cards safely with fallbacks
 ok 82 - mergeExtendedUiBundle merges translated strings and awareness cards safely with fallbacks
   ---
-  duration_ms: 0.890249
+  duration_ms: 0.994717
   type: 'test'
   ...
 # Subtest: EN_UI_CATALOG and TA_UI_CATALOG have full key and placeholder parity plus localization helpers
 ok 83 - EN_UI_CATALOG and TA_UI_CATALOG have full key and placeholder parity plus localization helpers
   ---
-  duration_ms: 5.06402
+  duration_ms: 5.584804
   type: 'test'
   ...
 # Subtest: guide bundles have full parity and mergeGuideBundle preserves IDs and fallbacks
 ok 84 - guide bundles have full parity and mergeGuideBundle preserves IDs and fallbacks
   ---
-  duration_ms: 1.165142
+  duration_ms: 1.106727
   type: 'test'
   ...
 # Subtest: README documents exact language counts and translation modes accurately
 ok 85 - README documents exact language counts and translation modes accurately
   ---
-  duration_ms: 1.602079
+  duration_ms: 0.841264
   type: 'test'
   ...
 # Subtest: formatRiskSummaryForShare supports localized share labels and getUiText warns once in dev
 ok 86 - formatRiskSummaryForShare supports localized share labels and getUiText warns once in dev
   ---
-  duration_ms: 1.432992
+  duration_ms: 1.29723
   type: 'test'
   ...
 # Subtest: localizeAnalysisReport and localizeServiceMessage translate offline reports, signals, and notices into Tamil
 ok 87 - localizeAnalysisReport and localizeServiceMessage translate offline reports, signals, and notices into Tamil
   ---
-  duration_ms: 0.91368
+  duration_ms: 1.20448
   type: 'test'
   ...
 1..87
@@ -534,4 +534,4 @@ ok 87 - localizeAnalysisReport and localizeServiceMessage translate offline repo
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 3157.058473
+# duration_ms 3286.429052

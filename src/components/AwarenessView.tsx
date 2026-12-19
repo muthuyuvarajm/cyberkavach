@@ -23,7 +23,7 @@ export const AwarenessView: React.FC<AwarenessViewProps> = ({
             <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{bundle.awarenessNav}</span>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
+          <h1 className="font-display text-3xl sm:text-[2.125rem] font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.02em] leading-[1.15]">
             {bundle.awarenessTitle}
           </h1>
           <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#94A3B8] leading-relaxed">

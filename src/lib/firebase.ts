@@ -1,9 +1,11 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  inMemoryPersistence,
   reload,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -28,11 +30,33 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
-// Keep signed-in session across reloads when browser storage allows it
+// Keep signed-in session across reloads, with graceful fallback inside restricted iframes
+let persistencePromise: Promise<void> | null = null;
+
+async function ensureAuthPersistence(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  if (!persistencePromise) {
+    persistencePromise = (async () => {
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch {
+        try {
+          await setPersistence(auth, browserSessionPersistence);
+        } catch {
+          try {
+            await setPersistence(auth, inMemoryPersistence);
+          } catch {
+            // Proceed with SDK default persistence if browser blocks all storage APIs
+          }
+        }
+      }
+    })();
+  }
+  await persistencePromise;
+}
+
 if (typeof window !== 'undefined') {
-  void setPersistence(auth, browserLocalPersistence).catch(() => {
-    // Gracefully fall back to in-memory persistence in restricted iframe environments
-  });
+  void ensureAuthPersistence();
 }
 
 export const googleAuthProvider = new GoogleAuthProvider();
@@ -40,20 +64,31 @@ googleAuthProvider.setCustomParameters({
   prompt: 'select_account',
 });
 
-export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
+export const signInWithGoogle = async () => {
+  await ensureAuthPersistence();
+  return signInWithPopup(auth, googleAuthProvider);
+};
 
-export const signInWithEmail = (email: string, password: string) =>
-  signInWithEmailAndPassword(auth, email.trim(), password);
+export const signInWithEmail = async (email: string, password: string) => {
+  await ensureAuthPersistence();
+  return signInWithEmailAndPassword(auth, email.trim(), password);
+};
 
 export const signUpWithEmail = async (
   displayName: string,
   email: string,
   password: string
 ) => {
+  await ensureAuthPersistence();
   const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
   const cleanName = displayName.trim();
   if (cleanName) {
     await updateProfile(credential.user, { displayName: cleanName });
+    try {
+      await reload(credential.user);
+    } catch {
+      // Display name still persists server-side even if immediate reload fails
+    }
   }
   try {
     await sendEmailVerification(credential.user);
@@ -76,10 +111,19 @@ export const resendCurrentUserVerification = async () => {
 export const refreshCurrentUserSession = async () => {
   if (!auth.currentUser) return null;
   await reload(auth.currentUser);
+  // Refresh the cached JWT so Firestore rules and backend APIs immediately see updated claims (e.g. email_verified)
+  try {
+    await auth.currentUser.getIdToken(true);
+  } catch {
+    // Keep reloaded profile state even if network blocks immediate token refresh
+  }
   return auth.currentUser;
 };
 
-export const signInAsAnonymousGuest = () => signInAnonymously(auth);
+export const signInAsAnonymousGuest = async () => {
+  await ensureAuthPersistence();
+  return signInAnonymously(auth);
+};
 
 export const logOutUser = () => signOut(auth);
 

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
@@ -56,6 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [isSignInModalOpen, setIsSignInModalOpen] = useState(false);
   const [signInDialogMode, setSignInDialogMode] = useState<SignInDialogMode>('signin');
+  const authBusyRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -95,7 +96,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const runGoogleSignIn = useCallback(async (): Promise<boolean> => {
-    if (isAuthenticating) return false;
+    if (authBusyRef.current) return false;
+    authBusyRef.current = true;
     setAuthError(null);
     setAuthNotice(null);
     setIsAuthenticating(true);
@@ -108,14 +110,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthError(formatFirebaseAuthError(err, 'google'));
       return false;
     } finally {
+      authBusyRef.current = false;
       setIsAuthenticating(false);
       setActiveMethod(null);
     }
-  }, [isAuthenticating]);
+  }, []);
 
   const runEmailSignIn = useCallback(
     async (email: string, password: string): Promise<boolean> => {
-      if (isAuthenticating) return false;
+      if (authBusyRef.current) return false;
+      authBusyRef.current = true;
       setAuthError(null);
       setAuthNotice(null);
       setIsAuthenticating(true);
@@ -128,22 +132,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAuthError(formatFirebaseAuthError(err, 'password'));
         return false;
       } finally {
+        authBusyRef.current = false;
         setIsAuthenticating(false);
         setActiveMethod(null);
       }
     },
-    [isAuthenticating]
+    []
   );
 
   const runEmailSignUp = useCallback(
     async (displayName: string, email: string, password: string): Promise<boolean> => {
-      if (isAuthenticating) return false;
+      if (authBusyRef.current) return false;
+      authBusyRef.current = true;
       setAuthError(null);
       setAuthNotice(null);
       setIsAuthenticating(true);
       setActiveMethod('password');
       try {
         await signUpWithEmail(displayName, email, password);
+        if (auth.currentUser) {
+          setUser(auth.currentUser);
+          setSessionRevision((prev) => prev + 1);
+        }
         setIsSignInModalOpen(false);
         setAuthNotice(
           'Account created. Check your inbox to verify your email address and unlock Cloud Sync and Community Watch reporting.'
@@ -153,16 +163,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAuthError(formatFirebaseAuthError(err, 'password'));
         return false;
       } finally {
+        authBusyRef.current = false;
         setIsAuthenticating(false);
         setActiveMethod(null);
       }
     },
-    [isAuthenticating]
+    []
   );
 
   const runPasswordReset = useCallback(
     async (email: string): Promise<boolean> => {
-      if (isAuthenticating) return false;
+      if (authBusyRef.current) return false;
+      authBusyRef.current = true;
       setAuthError(null);
       setAuthNotice(null);
       setIsAuthenticating(true);
@@ -177,15 +189,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAuthError(formatFirebaseAuthError(err, 'password'));
         return false;
       } finally {
+        authBusyRef.current = false;
         setIsAuthenticating(false);
         setActiveMethod(null);
       }
     },
-    [isAuthenticating]
+    []
   );
 
   const runGuestSignIn = useCallback(async (): Promise<boolean> => {
-    if (isAuthenticating) return false;
+    if (authBusyRef.current) return false;
+    authBusyRef.current = true;
     setAuthError(null);
     setAuthNotice(null);
     setIsAuthenticating(true);
@@ -201,13 +215,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthError(formatFirebaseAuthError(err, 'anonymous'));
       return false;
     } finally {
+      authBusyRef.current = false;
       setIsAuthenticating(false);
       setActiveMethod(null);
     }
-  }, [isAuthenticating]);
+  }, []);
 
   const runResendVerification = useCallback(async (): Promise<boolean> => {
-    if (isAuthenticating) return false;
+    if (authBusyRef.current) return false;
+    authBusyRef.current = true;
     setAuthError(null);
     setAuthNotice(null);
     setIsAuthenticating(true);
@@ -222,13 +238,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthError(formatFirebaseAuthError(err, 'password'));
       return false;
     } finally {
+      authBusyRef.current = false;
       setIsAuthenticating(false);
       setActiveMethod(null);
     }
-  }, [isAuthenticating]);
+  }, []);
 
   const runRefreshSession = useCallback(async (): Promise<boolean> => {
-    if (isAuthenticating) return false;
+    if (authBusyRef.current) return false;
+    authBusyRef.current = true;
     setAuthError(null);
     setIsAuthenticating(true);
     try {
@@ -237,12 +255,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Keep the genuine Firebase User instance intact and bump revision to re-render
         setUser(refreshed);
         setSessionRevision((prev) => prev + 1);
-        const adminFlag = await checkAdminRole(refreshed).catch(() => false);
-        setIsAdmin(adminFlag);
-        if (refreshed.emailVerified) {
+        if (refreshed.emailVerified && !refreshed.isAnonymous) {
+          const adminFlag = await checkAdminRole(refreshed).catch(() => false);
+          setIsAdmin(adminFlag);
           setAuthNotice('Email verified. Private Cloud Sync and Community Watch reporting are now enabled.');
           return true;
         }
+        setIsAdmin(false);
         setAuthNotice('Email is still unverified. Click the verification link in your inbox, then refresh again.');
       }
       return false;
@@ -250,12 +269,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthError(formatFirebaseAuthError(err, 'password'));
       return false;
     } finally {
+      authBusyRef.current = false;
       setIsAuthenticating(false);
     }
-  }, [isAuthenticating]);
+  }, []);
 
   const handleSignOut = useCallback(async (): Promise<void> => {
-    if (isAuthenticating) return;
+    if (authBusyRef.current) return;
+    authBusyRef.current = true;
     setAuthError(null);
     setAuthNotice(null);
     setIsAuthenticating(true);
@@ -264,9 +285,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err: unknown) {
       setAuthError(formatFirebaseAuthError(err, 'google'));
     } finally {
+      authBusyRef.current = false;
       setIsAuthenticating(false);
     }
-  }, [isAuthenticating]);
+  }, []);
 
   return (
     <AuthContext.Provider

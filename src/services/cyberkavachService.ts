@@ -29,9 +29,6 @@ import type {
   UserPreferences,
 } from '../types/cyberkavach';
 import {
-  analyzeMessageHeuristics,
-  analyzeQrPayload,
-  analyzeUrlHeuristics,
   buildOfflineHeuristicReport,
   classifyRiskLevel,
   computeIndicatorHash,

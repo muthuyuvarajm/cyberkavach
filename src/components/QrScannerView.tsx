@@ -61,6 +61,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const cameraSessionRef = useRef(0);
   const handledPrefillRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
+  const decodeSessionRef = useRef(0);
   const mountedRef = useRef(true);
 
   const stopCamera = () => {
@@ -149,13 +150,14 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     }
   };
 
-  const decodeImageDataUrl = (dataUrl: string, sourceLabel: string) => {
+  const decodeImageDataUrl = (dataUrl: string, sourceLabel: string, sessionId?: number) => {
+    const activeSession = sessionId ?? ++decodeSessionRef.current;
     setDecodeError(null);
     setQrPreviewDataUrl(dataUrl);
 
     const img = new Image();
     img.onload = async () => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || activeSession !== decodeSessionRef.current) return;
       if (!img.width || !img.height) {
         setDecodeError(getUiText(bundle, 'qrInvalidDimensionsError'));
         return;
@@ -176,7 +178,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const { default: jsQR } = await import('jsqr');
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || activeSession !== decodeSessionRef.current) return;
         const qrResult = jsQR(imageData.data, imageData.width, imageData.height);
         if (!qrResult || !qrResult.data) {
           setDecodeError(bundle.qrNoCodeFoundError);
@@ -186,13 +188,13 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         setDecodeStatus(`${bundle.qrDecodedSafeStatus} (${sourceLabel})`);
         void inspectDecodedPayload(qrResult.data);
       } catch {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || activeSession !== decodeSessionRef.current) return;
         setDecodeError(getUiText(bundle, 'qrPixelDecodeError'));
         setDecodeStatus(null);
       }
     };
     img.onerror = () => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || activeSession !== decodeSessionRef.current) return;
       setDecodeError(getUiText(bundle, 'qrImageLoadError'));
     };
     img.src = dataUrl;
@@ -210,15 +212,16 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       setDecodeError(getUiText(bundle, 'qrFileTooLargeError'));
       return;
     }
+    const sessionId = ++decodeSessionRef.current;
     const reader = new FileReader();
     reader.onload = () => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || sessionId !== decodeSessionRef.current) return;
       if (typeof reader.result === 'string') {
-        decodeImageDataUrl(reader.result, file.name);
+        decodeImageDataUrl(reader.result, file.name, sessionId);
       }
     };
     reader.onerror = () => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || sessionId !== decodeSessionRef.current) return;
       setDecodeError(getUiText(bundle, 'qrFileReadError'));
     };
     reader.readAsDataURL(file);
@@ -226,6 +229,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
 
   const handleLoadSampleQr = async (sample: (typeof SAMPLE_QR_PAYLOADS)[number]) => {
     stopCamera();
+    const sessionId = ++decodeSessionRef.current;
     setDecodeError(null);
     try {
       const { default: QRCode } = await import('qrcode');
@@ -234,11 +238,11 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         margin: 2,
         color: { dark: '#0F172A', light: '#ffffff' },
       });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || sessionId !== decodeSessionRef.current) return;
       const localized = localizeQrSampleText(sample.id, sample.label, sample.caption, bundle);
-      decodeImageDataUrl(dataUrl, localized.label);
+      decodeImageDataUrl(dataUrl, localized.label, sessionId);
     } catch {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || sessionId !== decodeSessionRef.current) return;
       setDecodeError(getUiText(bundle, 'qrSampleRenderError'));
     }
   };
@@ -315,7 +319,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   return (
     <div className="space-y-6">
       <header className="space-y-1.5">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
+        <h1 className="font-display text-3xl sm:text-[2.125rem] font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-[-0.02em] leading-[1.15]">
           {copy.navQr}
         </h1>
         <p className="text-sm sm:text-[15px] text-slate-600 dark:text-[#94A3B8]">

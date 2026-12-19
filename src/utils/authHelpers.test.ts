@@ -5,6 +5,7 @@ import {
   getAuthProviderLabel,
   getAuthSessionSummary,
   getUserInitials,
+  hasAuthProvider,
   validateDisplayName,
   validateEmailAddress,
   validatePassword,
@@ -40,6 +41,26 @@ test('formatFirebaseAuthError maps Google, Email/Password, and Anonymous error c
     /Anonymous/i
   );
   assert.match(
+    formatFirebaseAuthError({ code: 'auth/account-exists-with-different-credential' }, 'google'),
+    /different sign-in method/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/expired-action-code' }, 'password'),
+    /expired/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/operation-not-supported-in-this-environment' }, 'google'),
+    /embedded browser/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/web-storage-unsupported' }, 'google'),
+    /storage/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/user-token-expired' }, 'password'),
+    /session has expired/i
+  );
+  assert.match(
     formatFirebaseAuthError(new Error('unexpected failure'), 'password'),
     /email sign-in/i
   );
@@ -61,7 +82,10 @@ test('email, password, and display name validators enforce sign-in and sign-up r
   assert.equal(validateDisplayName('Priya Sharma'), null);
 });
 
-test('getAuthProviderLabel and getUserInitials handle Google, Email, and Anonymous accounts', () => {
+test('getAuthProviderLabel, hasAuthProvider, and getUserInitials handle Google, Email, and Anonymous accounts', () => {
+  assert.equal(hasAuthProvider([{ providerId: 'google.com' }], 'google.com'), true);
+  assert.equal(hasAuthProvider([{ providerId: 'password' }], 'google.com'), false);
+  assert.equal(hasAuthProvider(null, 'google.com'), false);
   assert.equal(getAuthProviderLabel([{ providerId: 'google.com' }], false), 'Google');
   assert.equal(getAuthProviderLabel([{ providerId: 'password' }], false), 'Email & Password');
   assert.equal(getAuthProviderLabel([], true), 'Anonymous Guest');

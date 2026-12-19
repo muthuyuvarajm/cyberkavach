@@ -3,10 +3,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-brand: "Chakra Petch", "Plus Jakarta Sans", "Noto Sans", system-ui, sans-serif;
-  --font-display: "Plus Jakarta Sans", "DM Sans", "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", "Noto Sans Tamil", "InaiMathi", "Vijaya", "Latha", "Noto Sans Bengali", "Kohinoor Bangla", "Vrinda", "Noto Sans Telugu", "Kohinoor Telugu", "Gautami", "Noto Sans Gujarati", "Kohinoor Gujarati", "Shruti", "Noto Sans Kannada", "Tunga", "Noto Sans Malayalam", "Malayalam Sangam MN", "Kartika", "Noto Sans Gurmukhi", "Gurmukhi MN", "Raavi", "Noto Sans Oriya", "Oriya Sangam MN", "Kalinga", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Hebrew", "Arial Hebrew", "Noto Sans Thai", "Thonburi", "Leelawadee UI", "Noto Sans Myanmar", "Myanmar Sangam MN", "Noto Sans Khmer", "Khmer Sangam MN", "Noto Sans Ethiopic", "Kefa", "Nyala", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
-  --font-sans: "DM Sans", "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", "Noto Sans Tamil", "InaiMathi", "Vijaya", "Latha", "Noto Sans Bengali", "Kohinoor Bangla", "Vrinda", "Noto Sans Telugu", "Kohinoor Telugu", "Gautami", "Noto Sans Gujarati", "Kohinoor Gujarati", "Shruti", "Noto Sans Kannada", "Tunga", "Noto Sans Malayalam", "Malayalam Sangam MN", "Kartika", "Noto Sans Gurmukhi", "Gurmukhi MN", "Raavi", "Noto Sans Oriya", "Oriya Sangam MN", "Kalinga", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Hebrew", "Arial Hebrew", "Noto Sans Thai", "Thonburi", "Leelawadee UI", "Noto Sans Myanmar", "Myanmar Sangam MN", "Noto Sans Khmer", "Khmer Sangam MN", "Noto Sans Ethiopic", "Kefa", "Nyala", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-brand: "Outfit", "Public Sans", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Outfit", "Public Sans", "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", "Noto Sans Tamil", "InaiMathi", "Vijaya", "Latha", "Noto Sans Bengali", "Kohinoor Bangla", "Vrinda", "Noto Sans Telugu", "Kohinoor Telugu", "Gautami", "Noto Sans Gujarati", "Kohinoor Gujarati", "Shruti", "Noto Sans Kannada", "Tunga", "Noto Sans Malayalam", "Malayalam Sangam MN", "Kartika", "Noto Sans Gurmukhi", "Gurmukhi MN", "Raavi", "Noto Sans Oriya", "Oriya Sangam MN", "Kalinga", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Hebrew", "Arial Hebrew", "Noto Sans Thai", "Thonburi", "Leelawadee UI", "Noto Sans Myanmar", "Myanmar Sangam MN", "Noto Sans Khmer", "Khmer Sangam MN", "Noto Sans Ethiopic", "Kefa", "Nyala", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --font-sans: "Public Sans", "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", "Noto Sans Tamil", "InaiMathi", "Vijaya", "Latha", "Noto Sans Bengali", "Kohinoor Bangla", "Vrinda", "Noto Sans Telugu", "Kohinoor Telugu", "Gautami", "Noto Sans Gujarati", "Kohinoor Gujarati", "Shruti", "Noto Sans Kannada", "Tunga", "Noto Sans Malayalam", "Malayalam Sangam MN", "Kartika", "Noto Sans Gurmukhi", "Gurmukhi MN", "Raavi", "Noto Sans Oriya", "Oriya Sangam MN", "Kalinga", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Hebrew", "Arial Hebrew", "Noto Sans Thai", "Thonburi", "Leelawadee UI", "Noto Sans Myanmar", "Myanmar Sangam MN", "Noto Sans Khmer", "Khmer Sangam MN", "Noto Sans Ethiopic", "Kefa", "Nyala", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --color-canvas-dark: #070B12;
   --color-surface-dark: #101827;
@@ -25,11 +25,11 @@
     overflow-x: clip;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    font-size: 16px;
+    font-size: 17px;
   }
 
   html.cyberkavach-large-text {
-    font-size: 18px;
+    font-size: 20px;
   }
 
   body {
@@ -44,6 +44,7 @@
   html.dark body {
     background-color: #070B12;
     color: #F1F5F9;
+    letter-spacing: 0.006em;
   }
 
   h1, h2, h3, h4 {
