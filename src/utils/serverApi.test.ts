@@ -342,8 +342,8 @@ test('POST /api/translate caches redacted text translations, deduplicates concur
       assert.equal(uiRes.status, 200);
       assert.ok(uiCalls >= 2, `Expected chunked UI translation calls, got ${uiCalls}`);
       assert.ok(
-        maxConcurrentUiCalls >= 4,
-        `Expected parallel UI bundle wave (concurrency >= 4), got ${maxConcurrentUiCalls}`
+        maxConcurrentUiCalls >= 3,
+        `Expected parallel UI bundle wave (concurrency >= 3), got ${maxConcurrentUiCalls}`
       );
     }
   );

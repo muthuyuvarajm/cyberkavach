@@ -69,7 +69,8 @@ import {
 } from './data/guideBundle.ts';
 
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODEL = 'gemini-4-hydrogen';
+const FALLBACK_MODELS = ['gemini-helium', 'gemini-4-hydrogen'] as const;
+const MODEL_ORDER: readonly string[] = [PRIMARY_MODEL, ...FALLBACK_MODELS];
 
 interface FirebaseAppletConfigFile {
   projectId?: string;
@@ -298,7 +299,7 @@ const UI_ARRAYS_SCHEMA = {
   required: ['awarenessCards', 'seededAdvisories'],
 };
 
-const UI_KEY_CHUNK_SIZE = 100;
+const UI_KEY_CHUNK_SIZE = 130;
 
 const ADVISORIES_TRANSLATION_SCHEMA = {
   type: 'object',
@@ -475,7 +476,7 @@ export function createCyberkavachApp(options: CreateCyberkavachAppOptions = {}) 
       firebaseServerConfig.firestoreDatabaseId
     );
 
-  let fallbackQuotaExhaustedUntil = 0;
+  const modelCooldownUntil = new Map<string, number>();
 
   function getFirebaseAdminAuthInstance() {
     if (!firebaseProjectId) return null;
@@ -588,7 +589,7 @@ export function createCyberkavachApp(options: CreateCyberkavachAppOptions = {}) 
       }
     });
 
-  function markFallbackQuotaIfNeeded(err: unknown): void {
+  function markModelCooldownIfNeeded(model: string, err: unknown): void {
     const msg = err instanceof Error ? err.message.toLowerCase() : String(err ?? '').toLowerCase();
     const classified = classifyGeminiError(err);
     if (
@@ -597,7 +598,9 @@ export function createCyberkavachApp(options: CreateCyberkavachAppOptions = {}) 
       msg.includes('per day') ||
       msg.includes('rate limit')
     ) {
-      fallbackQuotaExhaustedUntil = Date.now() + 60 * 60 * 1000;
+      modelCooldownUntil.set(model, Date.now() + 10 * 60 * 1000);
+    } else if (classified.isTransient) {
+      modelCooldownUntil.set(model, Date.now() + 25 * 1000);
     }
   }
 
@@ -636,9 +639,9 @@ export function createCyberkavachApp(options: CreateCyberkavachAppOptions = {}) 
     const timer = setTimeout(() => controller.abort(), params.timeoutMs);
 
     const thinkingLevel =
-      params.model === PRIMARY_MODEL
+      params.model === 'gemini-3.5-flash-lite' || params.model === 'gemini-helium'
         ? ('minimal' as const)
-        : params.model === FALLBACK_MODEL
+        : params.model === 'gemini-4-hydrogen'
           ? ('low' as const)
           : undefined;
 
@@ -694,42 +697,44 @@ export function createCyberkavachApp(options: CreateCyberkavachAppOptions = {}) 
     params: GeminiJsonCallParams
   ): Promise<Record<string, unknown>> {
     const ai = getGeminiClient();
+    const now = Date.now();
+    const healthyModels = MODEL_ORDER.filter((m) => now >= (modelCooldownUntil.get(m) ?? 0));
+    const candidates = healthyModels.length > 0 ? healthyModels : MODEL_ORDER;
 
-    try {
-      return await runSingleInteraction({
-        ai,
-        model: PRIMARY_MODEL,
-        systemInstruction: params.systemInstruction,
-        prompt: params.prompt,
-        schema: params.schema,
-        timeoutMs: params.primaryTimeoutMs ?? 20000,
-        allowRetry: false,
-      });
-    } catch (primaryErr) {
-      const classified = classifyGeminiError(primaryErr);
-      if (
-        params.preferFastModel ||
-        !classified.shouldFailover ||
-        Date.now() < fallbackQuotaExhaustedUntil
-      ) {
-        throw primaryErr;
-      }
+    let lastErr: unknown;
+    for (let i = 0; i < candidates.length; i++) {
+      const model = candidates[i];
+      const baseTimeout = params.primaryTimeoutMs ?? 20000;
+      const timeoutMs =
+        model === PRIMARY_MODEL ? baseTimeout : Math.max(30000, baseTimeout);
 
       try {
-        return await runSingleInteraction({
+        const result = await runSingleInteraction({
           ai,
-          model: FALLBACK_MODEL,
+          model,
           systemInstruction: params.systemInstruction,
           prompt: params.prompt,
           schema: params.schema,
-          timeoutMs: Math.max(18000, params.primaryTimeoutMs ?? 18000),
+          timeoutMs,
           allowRetry: false,
         });
-      } catch (fallbackErr) {
-        markFallbackQuotaIfNeeded(fallbackErr);
-        throw primaryErr;
+        modelCooldownUntil.delete(model);
+        return result;
+      } catch (err) {
+        lastErr = err;
+        const rawMessage = err instanceof Error ? err.message : String(err ?? '');
+        if (rawMessage === 'GEMINI_API_KEY_MISSING') {
+          throw err;
+        }
+        const classified = classifyGeminiError(err);
+        markModelCooldownIfNeeded(model, err);
+        if (!classified.shouldFailover || i === candidates.length - 1) {
+          throw err;
+        }
       }
     }
+
+    throw lastErr ?? new Error('All AI models temporarily unavailable');
   }
 
   const runGeminiJsonWithRetry =
@@ -940,7 +945,7 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
         ...chunks.map((chunk) => () => translateChunk(chunk)),
         translateArrays,
       ];
-      const BATCH_CONCURRENCY = 6;
+      const BATCH_CONCURRENCY = 3;
       for (let i = 0; i < tasks.length; i += BATCH_CONCURRENCY) {
         await Promise.all(tasks.slice(i, i + BATCH_CONCURRENCY).map((run) => run()));
       }
