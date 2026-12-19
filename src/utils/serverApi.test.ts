@@ -259,3 +259,92 @@ test('POST /api/analyze and POST /api/translate scrub PII from AI prompts, isola
     }
   );
 });
+
+test('POST /api/translate caches redacted text translations, deduplicates concurrent calls, and parallelizes UI bundles', async () => {
+  let textCalls = 0;
+  let activeUiCalls = 0;
+  let maxConcurrentUiCalls = 0;
+  let uiCalls = 0;
+
+  await withServer(
+    {
+      aiRateLimitMax: 20,
+      runGeminiJson: async (params: GeminiJsonCallParams) => {
+        if (params.prompt.includes('translate_text')) {
+          textCalls += 1;
+          await new Promise((r) => setTimeout(r, 25));
+          return {
+            detectedLanguage: 'English',
+            translatedText: 'விரைவு மொழிபெயர்ப்பு',
+            safetyToneNote: 'Urgency detected',
+          };
+        }
+
+        const parsed = JSON.parse(params.prompt) as {
+          texts?: string[];
+          awarenessCards?: Array<Record<string, unknown>>;
+          seededAdvisories?: Array<Record<string, unknown>>;
+        };
+        uiCalls += 1;
+        activeUiCalls += 1;
+        maxConcurrentUiCalls = Math.max(maxConcurrentUiCalls, activeUiCalls);
+        await new Promise((r) => setTimeout(r, 25));
+        activeUiCalls -= 1;
+
+        if (Array.isArray(parsed.texts)) {
+          return { translations: parsed.texts.map((t) => `[HI] ${t}`) };
+        }
+        return {
+          awarenessCards: parsed.awarenessCards ?? [],
+          seededAdvisories: parsed.seededAdvisories ?? [],
+        };
+      },
+    },
+    async (baseUrl) => {
+      const payload = JSON.stringify({
+        mode: 'text',
+        targetLanguage: 'ta',
+        content: 'Urgent bank alert: do not share OTP 123456',
+      });
+
+      const [c1, c2] = await Promise.all([
+        fetch(`${baseUrl}/api/translate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        }),
+        fetch(`${baseUrl}/api/translate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        }),
+      ]);
+      assert.equal(c1.status, 200);
+      assert.equal(c2.status, 200);
+      assert.equal(textCalls, 1, 'Expected concurrent identical translations to share 1 Gemini call');
+
+      const cachedRes = await fetch(`${baseUrl}/api/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      });
+      assert.equal(cachedRes.status, 200);
+      const cachedJson = (await cachedRes.json()) as { cached?: boolean; translatedText: string };
+      assert.equal(cachedJson.cached, true);
+      assert.equal(cachedJson.translatedText, 'விரைவு மொழிபெயர்ப்பு');
+      assert.equal(textCalls, 1, 'Expected repeat translation to be served from cache');
+
+      const uiRes = await fetch(`${baseUrl}/api/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'ui', targetLanguage: 'hi' }),
+      });
+      assert.equal(uiRes.status, 200);
+      assert.ok(uiCalls >= 2, `Expected chunked UI translation calls, got ${uiCalls}`);
+      assert.ok(
+        maxConcurrentUiCalls >= 4,
+        `Expected parallel UI bundle wave (concurrency >= 4), got ${maxConcurrentUiCalls}`
+      );
+    }
+  );
+});

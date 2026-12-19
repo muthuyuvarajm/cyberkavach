@@ -50,6 +50,10 @@ import {
   type TranslationLanguageCode,
 } from '../utils/translationHelpers';
 import {
+  createBoundedTtlCache,
+  createInFlightDeduper,
+} from '../utils/translationCache';
+import {
   safeStorageGet,
   safeStorageRemove,
   safeStorageSet,
@@ -88,6 +92,28 @@ const LOCAL_REPORTS_KEY = 'cyberkavach_local_community_reports_v1';
 const LOCAL_UI_BUNDLE_PREFIX = `cyberkavach_ui_catalog_${EN_CATALOG_HASH}_`;
 const LOCAL_GUIDE_BUNDLE_PREFIX = 'cyberkavach_guide_bundle_v2_';
 const LOCAL_ADVISORIES_PREFIX = `cyberkavach_advisories_${EN_CATALOG_HASH}_`;
+
+const clientTextTranslationCache = createBoundedTtlCache<TextTranslationResult>({
+  maxEntries: 100,
+  ttlMs: 15 * 60 * 1000,
+});
+const clientTextTranslationInFlight = createInFlightDeduper<TextTranslationResult>();
+const clientReportTranslationCache = createBoundedTtlCache<{
+  report: AnalysisReport;
+  targetLanguage: TranslationLanguageCode;
+  targetLanguageLabel: string;
+}>({
+  maxEntries: 50,
+  ttlMs: 15 * 60 * 1000,
+});
+const clientReportTranslationInFlight = createInFlightDeduper<{
+  report: AnalysisReport;
+  targetLanguage: TranslationLanguageCode;
+  targetLanguageLabel: string;
+}>();
+const clientUiBundleInFlight = createInFlightDeduper<TranslatedUiFetchResult>();
+const clientGuideBundleInFlight = createInFlightDeduper<GuideUiBundle>();
+const clientAdvisoriesInFlight = createInFlightDeduper<LocalizedAdvisoryText[]>();
 
 async function getAuthJsonHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -319,38 +345,48 @@ export async function translateTextContent(params: {
     throw new Error('Sign-in required for AI endpoints on this deployment.');
   }
 
-  let response: Response;
-  try {
-    const headers = await getAuthJsonHeaders();
-    const safePayload = buildPrivacySafeTranslateTextPayload({
-      content: params.content,
-      targetLanguage: params.targetLanguage,
-      sourceLanguage: params.sourceLanguage ?? 'auto',
-      redactPii: params.redactPii,
-    });
-    response = await fetch('/api/translate', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(safePayload),
-    });
-  } catch {
-    throw new Error('Unable to reach the translation service. Check your connection and try again.');
+  const safePayload = buildPrivacySafeTranslateTextPayload({
+    content: params.content,
+    targetLanguage: params.targetLanguage,
+    sourceLanguage: params.sourceLanguage ?? 'auto',
+    redactPii: params.redactPii,
+  });
+  const cacheKey = `${params.targetLanguage}:${params.sourceLanguage ?? 'auto'}:${computeCatalogHash(safePayload.content)}`;
+  const cached = clientTextTranslationCache.get(cacheKey);
+  if (cached) {
+    return cached;
   }
 
-  const payload = await response.json().catch(() => ({ error: 'Invalid server response.' }));
-  if (!response.ok) {
-    throw new Error(
-      typeof payload.error === 'string'
-        ? payload.error
-        : 'Unable to translate this text right now.'
-    );
-  }
+  return clientTextTranslationInFlight.run(cacheKey, async () => {
+    let response: Response;
+    try {
+      const headers = await getAuthJsonHeaders();
+      response = await fetch('/api/translate', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(safePayload),
+      });
+    } catch {
+      throw new Error('Unable to reach the translation service. Check your connection and try again.');
+    }
 
-  if (typeof payload.translatedText !== 'string' || !payload.translatedText.trim()) {
-    throw new Error('Translation service returned an empty result. Please try again.');
-  }
+    const payload = await response.json().catch(() => ({ error: 'Invalid server response.' }));
+    if (!response.ok) {
+      throw new Error(
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Unable to translate this text right now.'
+      );
+    }
 
-  return payload as TextTranslationResult;
+    if (typeof payload.translatedText !== 'string' || !payload.translatedText.trim()) {
+      throw new Error('Translation service returned an empty result. Please try again.');
+    }
+
+    const result = payload as TextTranslationResult;
+    clientTextTranslationCache.set(cacheKey, result);
+    return result;
+  });
 }
 
 export async function translateAnalysisReport(params: {
@@ -369,41 +405,51 @@ export async function translateAnalysisReport(params: {
     throw new Error('Sign-in required for AI endpoints on this deployment.');
   }
 
-  let response: Response;
-  try {
-    const headers = await getAuthJsonHeaders();
-    const safePayload = buildPrivacySafeTranslateReportPayload({
-      targetLanguage: params.targetLanguage,
-      report: params.report,
-    });
-    response = await fetch('/api/translate', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(safePayload),
-    });
-  } catch {
-    throw new Error('Unable to reach the translation service. Check your connection and try again.');
-  }
-
-  const payload = await response.json().catch(() => ({ error: 'Invalid server response.' }));
-  if (!response.ok) {
-    throw new Error(
-      typeof payload.error === 'string'
-        ? payload.error
-        : 'Unable to translate this security report right now.'
-    );
-  }
-
-  const merged = mergeTranslatedReportFields(
-    params.report,
-    (payload.translatedReport ?? {}) as TranslatedReportPayload
-  );
-
-  return {
-    report: merged,
+  const safePayload = buildPrivacySafeTranslateReportPayload({
     targetLanguage: params.targetLanguage,
-    targetLanguageLabel: String(payload.targetLanguageLabel ?? params.targetLanguage),
-  };
+    report: params.report,
+  });
+  const cacheKey = `${params.targetLanguage}:${computeCatalogHash(safePayload)}`;
+  const cached = clientReportTranslationCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  return clientReportTranslationInFlight.run(cacheKey, async () => {
+    let response: Response;
+    try {
+      const headers = await getAuthJsonHeaders();
+      response = await fetch('/api/translate', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(safePayload),
+      });
+    } catch {
+      throw new Error('Unable to reach the translation service. Check your connection and try again.');
+    }
+
+    const payload = await response.json().catch(() => ({ error: 'Invalid server response.' }));
+    if (!response.ok) {
+      throw new Error(
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Unable to translate this security report right now.'
+      );
+    }
+
+    const merged = mergeTranslatedReportFields(
+      params.report,
+      (payload.translatedReport ?? {}) as TranslatedReportPayload
+    );
+
+    const result = {
+      report: merged,
+      targetLanguage: params.targetLanguage,
+      targetLanguageLabel: String(payload.targetLanguageLabel ?? params.targetLanguage),
+    };
+    clientReportTranslationCache.set(cacheKey, result);
+    return result;
+  });
 }
 
 export type UiTranslationFallbackReason = 'local_only_uncached' | 'auth_required' | 'error' | null;
@@ -471,56 +517,58 @@ export async function fetchTranslatedUiBundle(
   }
 
   const cacheKey = `${LOCAL_UI_BUNDLE_PREFIX}${targetLanguage}`;
-  try {
-    const headers = await getAuthJsonHeaders();
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          mode: 'ui',
-          targetLanguage,
-          catalogHash: EN_CATALOG_HASH,
-        }),
-      });
-      if (response.status === 401) {
-        return {
-          bundle: ENGLISH_EXTENDED_UI_BUNDLE,
-          fromCache: false,
-          fallbackReason: 'auth_required',
-        };
+  return clientUiBundleInFlight.run(cacheKey, async () => {
+    try {
+      const headers = await getAuthJsonHeaders();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const response = await fetch('/api/translate', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            mode: 'ui',
+            targetLanguage,
+            catalogHash: EN_CATALOG_HASH,
+          }),
+        });
+        if (response.status === 401) {
+          return {
+            bundle: ENGLISH_EXTENDED_UI_BUNDLE,
+            fromCache: false,
+            fallbackReason: 'auth_required',
+          };
+        }
+        if (
+          (response.status === 429 ||
+            response.status === 502 ||
+            response.status === 503 ||
+            response.status === 504) &&
+          attempt < 2
+        ) {
+          await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+          continue;
+        }
+        const payload = (await response.json().catch(() => ({}))) as { bundle?: unknown };
+        if (response.ok && payload.bundle && typeof payload.bundle === 'object') {
+          const merged = mergeExtendedUiBundle(ENGLISH_EXTENDED_UI_BUNDLE, payload.bundle);
+          safeStorageSet(cacheKey, JSON.stringify(merged));
+          return {
+            bundle: merged,
+            fromCache: false,
+            fallbackReason: null,
+          };
+        }
+        break;
       }
-      if (
-        (response.status === 429 ||
-          response.status === 502 ||
-          response.status === 503 ||
-          response.status === 504) &&
-        attempt < 2
-      ) {
-        await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
-        continue;
-      }
-      const payload = (await response.json().catch(() => ({}))) as { bundle?: unknown };
-      if (response.ok && payload.bundle && typeof payload.bundle === 'object') {
-        const merged = mergeExtendedUiBundle(ENGLISH_EXTENDED_UI_BUNDLE, payload.bundle);
-        safeStorageSet(cacheKey, JSON.stringify(merged));
-        return {
-          bundle: merged,
-          fromCache: false,
-          fallbackReason: null,
-        };
-      }
-      break;
+    } catch {
+      // Graceful fallback below
     }
-  } catch {
-    // Graceful fallback below
-  }
 
-  return {
-    bundle: ENGLISH_EXTENDED_UI_BUNDLE,
-    fromCache: false,
-    fallbackReason: 'error',
-  };
+    return {
+      bundle: ENGLISH_EXTENDED_UI_BUNDLE,
+      fromCache: false,
+      fallbackReason: 'error',
+    };
+  });
 }
 
 export async function fetchTranslatedGuideBundle(
@@ -551,37 +599,39 @@ export async function fetchTranslatedGuideBundle(
     return getStaticGuideBundle(targetLanguage);
   }
 
-  try {
-    const headers = await getAuthJsonHeaders();
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ mode: 'guide', targetLanguage }),
-      });
-      if (
-        (response.status === 429 ||
-          response.status === 502 ||
-          response.status === 503 ||
-          response.status === 504) &&
-        attempt === 0
-      ) {
-        await new Promise((r) => setTimeout(r, 1800));
-        continue;
+  return clientGuideBundleInFlight.run(cacheKey, async () => {
+    try {
+      const headers = await getAuthJsonHeaders();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await fetch('/api/translate', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ mode: 'guide', targetLanguage }),
+        });
+        if (
+          (response.status === 429 ||
+            response.status === 502 ||
+            response.status === 503 ||
+            response.status === 504) &&
+          attempt === 0
+        ) {
+          await new Promise((r) => setTimeout(r, 700));
+          continue;
+        }
+        const payload = (await response.json().catch(() => ({}))) as { bundle?: unknown };
+        if (response.ok && payload.bundle && typeof payload.bundle === 'object') {
+          const merged = mergeGuideBundle(ENGLISH_GUIDE_BUNDLE, payload.bundle);
+          safeStorageSet(cacheKey, JSON.stringify(merged));
+          return merged;
+        }
+        break;
       }
-      const payload = (await response.json().catch(() => ({}))) as { bundle?: unknown };
-      if (response.ok && payload.bundle && typeof payload.bundle === 'object') {
-        const merged = mergeGuideBundle(ENGLISH_GUIDE_BUNDLE, payload.bundle);
-        safeStorageSet(cacheKey, JSON.stringify(merged));
-        return merged;
-      }
-      break;
+    } catch {
+      // Graceful fallback below
     }
-  } catch {
-    // Graceful fallback below
-  }
 
-  return getStaticGuideBundle(targetLanguage);
+    return getStaticGuideBundle(targetLanguage);
+  });
 }
 
 export async function fetchTranslatedAdvisories(
@@ -617,29 +667,31 @@ export async function fetchTranslatedAdvisories(
     return advisories;
   }
 
-  try {
-    const headers = await getAuthJsonHeaders();
-    const response = await fetch('/api/translate', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        mode: 'advisories',
-        targetLanguage,
-        advisories: redacted,
-      }),
-    });
-    const payload = (await response.json().catch(() => ({}))) as {
-      advisories?: LocalizedAdvisoryText[];
-    };
-    if (response.ok && Array.isArray(payload.advisories)) {
-      safeStorageSet(cacheKey, JSON.stringify(payload.advisories));
-      return payload.advisories;
+  return clientAdvisoriesInFlight.run(cacheKey, async () => {
+    try {
+      const headers = await getAuthJsonHeaders();
+      const response = await fetch('/api/translate', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          mode: 'advisories',
+          targetLanguage,
+          advisories: redacted,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        advisories?: LocalizedAdvisoryText[];
+      };
+      if (response.ok && Array.isArray(payload.advisories)) {
+        safeStorageSet(cacheKey, JSON.stringify(payload.advisories));
+        return payload.advisories;
+      }
+    } catch {
+      // Keep original advisories gracefully
     }
-  } catch {
-    // Keep original advisories gracefully
-  }
 
-  return advisories;
+    return advisories;
+  });
 }
 
 // --- Local Scan History (Privacy-first browser fallback when signed out) ---
