@@ -36,7 +36,12 @@ test('Express HTTP API enforces Helmet/CSP headers, CORS allowlist, JSON size ca
       const health = await fetch(`${baseUrl}/api/health`);
       assert.equal(health.status, 200);
       assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
-      assert.ok(health.headers.get('content-security-policy'));
+      const csp = health.headers.get('content-security-policy') ?? '';
+      assert.ok(csp);
+      assert.match(csp, /script-src[^;]*https:\/\/apis\.google\.com/);
+      assert.match(csp, /frame-src[^;]*https:\/\/\*\.firebaseapp\.com/);
+      assert.match(csp, /frame-src[^;]*https:\/\/accounts\.google\.com/);
+      assert.equal(health.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups');
       assert.ok(health.headers.get('permissions-policy'));
 
       const blockedCors = await fetch(`${baseUrl}/api/health`, {

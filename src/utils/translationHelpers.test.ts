@@ -525,4 +525,18 @@ test('localizeAnalysisReport and localizeServiceMessage translate offline report
     ),
     TAMIL_EXTENDED_UI_BUNDLE.authSignupVerifyNotice
   );
+  assert.equal(
+    localizeServiceMessage(
+      'This domain is not yet authorized in Firebase Authentication settings. Add this domain under Authorized Domains in the Firebase Console.',
+      ENGLISH_EXTENDED_UI_BUNDLE
+    ),
+    'This domain is not yet authorized in Firebase Authentication settings. Add this domain under Authorized Domains in the Firebase Console.'
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'This domain is not yet authorized in Firebase Authentication settings. Add this domain under Authorized Domains in the Firebase Console.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.errAuthGeneric
+  );
 });

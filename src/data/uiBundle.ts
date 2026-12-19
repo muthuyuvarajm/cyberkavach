@@ -386,7 +386,7 @@ export function localizeServiceMessage(message: string, bundle: ExtendedUiBundle
     msg.startsWith('Unable to start an anonymous guest') ||
     msg.startsWith('Unable to complete sign-in right now')
   ) {
-    return bundle.errAuthGeneric;
+    return bundle === EN_UI_CATALOG ? msg : bundle.errAuthGeneric;
   }
   return message;
 }

@@ -1042,11 +1042,21 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
     helmet({
       frameguard: false,
       crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: isProduction ? ["'self'"] : ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+          scriptSrc: isProduction
+            ? ["'self'", 'https://apis.google.com', 'https://www.google.com', 'https://www.gstatic.com']
+            : [
+                "'self'",
+                "'unsafe-inline'",
+                "'unsafe-eval'",
+                'https://apis.google.com',
+                'https://www.google.com',
+                'https://www.gstatic.com',
+              ],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
           imgSrc: ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com'],
@@ -1057,9 +1067,18 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
             'https://securetoken.googleapis.com',
             'https://firestore.googleapis.com',
             'https://*.firebaseio.com',
+            'https://accounts.google.com',
+            'https://www.gstatic.com',
             ...(isProduction ? [] : ['ws:', 'wss:']),
           ],
-          frameSrc: ["'self'", 'https://*.firebaseapp.com', 'https://accounts.google.com'],
+          frameSrc: [
+            "'self'",
+            'https://*.firebaseapp.com',
+            'https://*.web.app',
+            'https://accounts.google.com',
+            'https://apis.google.com',
+            'https://www.google.com',
+          ],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           frameAncestors: ["'self'", 'https://aistudio.google.com', 'https://*.google.com'],
