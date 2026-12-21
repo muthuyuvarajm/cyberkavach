@@ -43,6 +43,7 @@ import {
   isValidModerationStatus,
   resolveFirestoreDatabaseId,
 } from './utils/serverSecurity.ts';
+import { createResponseCompressionMiddleware } from './utils/httpCompression.ts';
 import {
   buildPortableOfflineDemoHtml,
   OFFLINE_DEMO_FILENAME,
@@ -299,7 +300,7 @@ const UI_ARRAYS_SCHEMA = {
   required: ['awarenessCards', 'seededAdvisories'],
 };
 
-const UI_KEY_CHUNK_SIZE = 130;
+const UI_KEY_CHUNK_SIZE = 170;
 
 const ADVISORIES_TRANSLATION_SCHEMA = {
   type: 'object',
@@ -807,6 +808,11 @@ export function createCyberkavachApp(options: CreateCyberkavachAppOptions = {}) 
   const reportTranslationInFlight = createInFlightDeduper<
     ReturnType<typeof sanitizeTranslatedReportPayload>
   >();
+  const analysisResultCache = createBoundedTtlCache<Record<string, unknown>>({
+    maxEntries: 150,
+    ttlMs: 15 * 60 * 1000,
+  });
+  const analysisResultInFlight = createInFlightDeduper<Record<string, unknown>>();
 
   async function getOrTranslateUiBundle(
     targetLanguageRaw: string
@@ -940,15 +946,20 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
         }
       };
 
-      // Run all string chunks and structured card/advisory arrays together in parallel
+      // Run all string chunks and structured card/advisory arrays concurrently with a sliding window
       const tasks: Array<() => Promise<void>> = [
         ...chunks.map((chunk) => () => translateChunk(chunk)),
         translateArrays,
       ];
-      const BATCH_CONCURRENCY = 3;
-      for (let i = 0; i < tasks.length; i += BATCH_CONCURRENCY) {
-        await Promise.all(tasks.slice(i, i + BATCH_CONCURRENCY).map((run) => run()));
-      }
+      const MAX_CONCURRENCY = Math.min(4, tasks.length);
+      let nextIdx = 0;
+      const workers = Array.from({ length: MAX_CONCURRENCY }, async () => {
+        while (nextIdx < tasks.length) {
+          const currentIdx = nextIdx++;
+          await tasks[currentIdx]();
+        }
+      });
+      await Promise.all(workers);
 
       const merged = mergeExtendedUiBundle(EN_UI_CATALOG, flat);
       uiPartialCache.delete(cacheKey);
@@ -1158,6 +1169,7 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
   });
 
   app.use(express.json({ limit: '100kb' }));
+  app.use('/api', createResponseCompressionMiddleware());
 
   app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
     if (
@@ -1384,17 +1396,29 @@ ${buildTranslationQualityRules(languageName)}`;
     });
 
     const prompt = JSON.stringify(promptPayload);
+    const analysisCacheKey = `${scanType}:${language}:${computeCatalogHash({
+      redacted: redaction.redactedText,
+      heuristicScore,
+      signalIds: heuristicSignals.map((s) => s.id),
+    })}`;
 
     try {
-      const aiData = await runGeminiJsonWithRetry(
-        {
-          systemInstruction,
-          prompt,
-          schema: ANALYSIS_RESPONSE_SCHEMA,
-          primaryTimeoutMs: 20000,
-        },
-        2
-      );
+      const cachedAiData = analysisResultCache.get(analysisCacheKey);
+      const aiData =
+        cachedAiData ??
+        (await analysisResultInFlight.run(analysisCacheKey, async () => {
+          const generated = await runGeminiJsonWithRetry(
+            {
+              systemInstruction,
+              prompt,
+              schema: ANALYSIS_RESPONSE_SCHEMA,
+              primaryTimeoutMs: 20000,
+            },
+            2
+          );
+          analysisResultCache.set(analysisCacheKey, generated);
+          return generated;
+        }));
 
       const sanitized = sanitizeAiAnalysisResponse(aiData, {
         heuristicScore,

@@ -342,9 +342,65 @@ test('POST /api/translate caches redacted text translations, deduplicates concur
       assert.equal(uiRes.status, 200);
       assert.ok(uiCalls >= 2, `Expected chunked UI translation calls, got ${uiCalls}`);
       assert.ok(
-        maxConcurrentUiCalls >= 3,
-        `Expected parallel UI bundle wave (concurrency >= 3), got ${maxConcurrentUiCalls}`
+        maxConcurrentUiCalls >= 4,
+        `Expected single-wave parallel UI bundle (concurrency >= 4), got ${maxConcurrentUiCalls}`
       );
+    }
+  );
+});
+
+test('POST /api/analyze caches repeated scans and deduplicates concurrent identical calls', async () => {
+  let analyzeCalls = 0;
+
+  await withServer(
+    {
+      aiRateLimitMax: 20,
+      runGeminiJson: async () => {
+        analyzeCalls += 1;
+        await new Promise((r) => setTimeout(r, 25));
+        return {
+          scamType: 'Phishing Link',
+          riskScore: 90,
+          verdictHeadline: 'Dangerous link detected',
+          summary: 'Brand lookalike on an unofficial domain.',
+          confidence: 'High',
+          redFlags: [{ title: 'Fake domain', explanation: 'Uses .xyz domain.', severity: 'high' }],
+          recommendedActions: ['Do not click.'],
+          heuristicSignals: [],
+        };
+      },
+    },
+    async (baseUrl) => {
+      const payload = JSON.stringify({
+        scanType: 'url',
+        content: 'http://sbi-kyc-verify-update.xyz/pan-login',
+        language: 'en',
+        redactPii: true,
+      });
+
+      const [r1, r2] = await Promise.all([
+        fetch(`${baseUrl}/api/analyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        }),
+        fetch(`${baseUrl}/api/analyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        }),
+      ]);
+      assert.equal(r1.status, 200);
+      assert.equal(r2.status, 200);
+      assert.equal(analyzeCalls, 1, 'Expected concurrent identical scans to share 1 Gemini call');
+
+      const r3 = await fetch(`${baseUrl}/api/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      });
+      assert.equal(r3.status, 200);
+      assert.equal(analyzeCalls, 1, 'Expected repeat scan to be served from cache');
     }
   );
 });

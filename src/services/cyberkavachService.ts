@@ -115,6 +115,17 @@ const clientReportTranslationInFlight = createInFlightDeduper<{
 const clientUiBundleInFlight = createInFlightDeduper<TranslatedUiFetchResult>();
 const clientGuideBundleInFlight = createInFlightDeduper<GuideUiBundle>();
 const clientAdvisoriesInFlight = createInFlightDeduper<LocalizedAdvisoryText[]>();
+const clientAnalysisCache = createBoundedTtlCache<AnalysisReport>({
+  maxEntries: 80,
+  ttlMs: 15 * 60 * 1000,
+});
+const clientAnalysisInFlight = createInFlightDeduper<
+  { ok: true; report: AnalysisReport } | { ok: false; json: Record<string, unknown> }
+>();
+const adminRoleCache = createBoundedTtlCache<boolean>({
+  maxEntries: 10,
+  ttlMs: 5 * 60 * 1000,
+});
 
 async function getAuthJsonHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -183,11 +194,25 @@ export async function checkAdminRole(user: User | null): Promise<boolean> {
   if (!user || user.isAnonymous || !user.emailVerified) {
     return false;
   }
+  const cached = adminRoleCache.get(user.uid);
+  if (cached !== undefined) {
+    return cached;
+  }
   try {
     const adminDoc = await getDoc(doc(db, 'admins', user.uid));
-    return adminDoc.exists();
+    const exists = adminDoc.exists();
+    adminRoleCache.set(user.uid, exists);
+    return exists;
   } catch {
     return false;
+  }
+}
+
+export function clearAdminRoleCache(uid?: string): void {
+  if (uid) {
+    adminRoleCache.delete(uid);
+  } else {
+    adminRoleCache.clear();
   }
 }
 
@@ -246,67 +271,96 @@ export async function analyzeDigitalContent(params: {
     };
   }
 
+  const analysisCacheKey = `${scanType}:${language}:${computeCatalogHash({
+    redacted: localRedaction.redactedText,
+    heuristicScore: localOffline.heuristicScore,
+  })}`;
+  const cachedReport = clientAnalysisCache.get(analysisCacheKey);
+  if (cachedReport) {
+    return {
+      ...cachedReport,
+      qrHeuristic:
+        !redactPii && localOffline.qrHeuristic ? localOffline.qrHeuristic : cachedReport.qrHeuristic,
+      redaction: displayRedaction,
+      analyzedAt: new Date().toISOString(),
+    };
+  }
+
   let payload: Record<string, unknown> = {};
-  let responseOk = false;
   let networkErrorMessage: string | null = null;
 
   if (await shouldDeferUnauthAiCall()) {
     networkErrorMessage = 'Sign-in required for AI endpoints on this deployment.';
   } else {
     try {
-      const headers = await getAuthJsonHeaders();
-      const safeBody = buildPrivacySafeAnalyzePayload({
-        scanType,
-        content: trimmed,
-        language,
-        redactPii,
-      });
-      const response = await fetch('/api/analyze', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(safeBody),
+      const fetchResult = await clientAnalysisInFlight.run(analysisCacheKey, async () => {
+        const headers = await getAuthJsonHeaders();
+        const safeBody = buildPrivacySafeAnalyzePayload({
+          scanType,
+          content: trimmed,
+          language,
+          redactPii,
+        });
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(safeBody),
+        });
+
+        markAiAuthRequiredFromStatus(response.status);
+        const json = (await response.json().catch(() => ({ error: 'Invalid server response' }))) as Record<
+          string,
+          unknown
+        >;
+        if (!response.ok || typeof json.riskScore !== 'number') {
+          return { ok: false as const, json };
+        }
+        const aiResult = json as unknown as AnalysisReport;
+        const effectiveHeuristicScore = Math.max(
+          localOffline.heuristicScore,
+          typeof aiResult.heuristicScore === 'number' ? aiResult.heuristicScore : 0
+        );
+        const aiRawScore =
+          typeof aiResult.aiRiskScore === 'number' ? aiResult.aiRiskScore : aiResult.riskScore;
+        const combinedScore = Math.max(
+          aiResult.riskScore,
+          mergeAiAndHeuristicScores(effectiveHeuristicScore, aiRawScore)
+        );
+        const aiSignals = Array.isArray(aiResult.heuristicSignals)
+          ? aiResult.heuristicSignals
+          : [];
+        const normalizedReport: AnalysisReport = {
+          ...aiResult,
+          riskScore: combinedScore,
+          heuristicScore: effectiveHeuristicScore,
+          riskLevel: classifyRiskLevel(combinedScore),
+          heuristicSignals:
+            localOffline.heuristicSignals.length > aiSignals.length
+              ? localOffline.heuristicSignals
+              : aiSignals,
+          redaction: localRedaction,
+          analysisMode: 'ai_hybrid',
+        };
+        clientAnalysisCache.set(analysisCacheKey, normalizedReport);
+        return { ok: true as const, report: normalizedReport };
       });
 
-      markAiAuthRequiredFromStatus(response.status);
-      payload = (await response.json().catch(() => ({ error: 'Invalid server response' }))) as Record<
-        string,
-        unknown
-      >;
-      responseOk = response.ok;
+      if (fetchResult.ok) {
+        return {
+          ...fetchResult.report,
+          qrHeuristic:
+            !redactPii && localOffline.qrHeuristic
+              ? localOffline.qrHeuristic
+              : fetchResult.report.qrHeuristic,
+          redaction: displayRedaction,
+          analyzedAt: new Date().toISOString(),
+        };
+      }
+      payload = fetchResult.json;
     } catch {
       networkErrorMessage =
         'Unable to reach the AI analysis server. Showing local rule-based structural analysis instead.';
     }
-  }
-
-  if (responseOk && typeof payload.riskScore === 'number') {
-    const aiResult = payload as unknown as AnalysisReport;
-    const effectiveHeuristicScore = Math.max(
-      localOffline.heuristicScore,
-      typeof aiResult.heuristicScore === 'number' ? aiResult.heuristicScore : 0
-    );
-    const aiRawScore =
-      typeof aiResult.aiRiskScore === 'number' ? aiResult.aiRiskScore : aiResult.riskScore;
-    const combinedScore = Math.max(
-      aiResult.riskScore,
-      mergeAiAndHeuristicScores(effectiveHeuristicScore, aiRawScore)
-    );
-    const aiSignals = Array.isArray(aiResult.heuristicSignals)
-      ? aiResult.heuristicSignals
-      : [];
-    return {
-      ...aiResult,
-      riskScore: combinedScore,
-      heuristicScore: effectiveHeuristicScore,
-      riskLevel: classifyRiskLevel(combinedScore),
-      heuristicSignals:
-        localOffline.heuristicSignals.length > aiSignals.length
-          ? localOffline.heuristicSignals
-          : aiSignals,
-      qrHeuristic: !redactPii && localOffline.qrHeuristic ? localOffline.qrHeuristic : aiResult.qrHeuristic,
-      redaction: localRedaction,
-      analysisMode: 'ai_hybrid',
-    };
   }
 
   // Honest fallback: display exact upstream error banner alongside deterministic structural signals

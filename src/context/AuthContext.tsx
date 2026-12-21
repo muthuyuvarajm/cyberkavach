@@ -13,7 +13,7 @@ import {
   signUpWithEmail,
 } from '../lib/firebase';
 import { formatFirebaseAuthError, type SignInMethodId } from '../utils/authHelpers';
-import { checkAdminRole } from '../services/cyberkavachService';
+import { checkAdminRole, clearAdminRoleCache } from '../services/cyberkavachService';
 
 export type SignInDialogMode = 'signin' | 'signup' | 'reset';
 
@@ -137,6 +137,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(credential.user);
       setSessionRevision((prev) => prev + 1);
       if (credential.user.emailVerified && !credential.user.isAnonymous) {
+        clearAdminRoleCache(credential.user.uid);
         const adminFlag = await checkAdminRole(credential.user).catch(() => false);
         setIsAdmin(adminFlag);
       }
@@ -295,6 +296,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(refreshed);
         setSessionRevision((prev) => prev + 1);
         if (refreshed.emailVerified && !refreshed.isAnonymous) {
+          clearAdminRoleCache(refreshed.uid);
           const adminFlag = await checkAdminRole(refreshed).catch(() => false);
           setIsAdmin(adminFlag);
           setAuthNotice('Email verified. Private Cloud Sync and Community Watch reporting are now enabled.');
@@ -321,6 +323,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthenticating(true);
     try {
       await logOutUser();
+      clearAdminRoleCache();
+      setIsAdmin(false);
     } catch (err: unknown) {
       setAuthError(formatFirebaseAuthError(err, 'google'));
     } finally {

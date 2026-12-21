@@ -31,6 +31,7 @@ import {
   fetchTranslatedGuideBundle,
   fetchTranslatedUiBundle,
   getCachedTranslatedUiBundle,
+  isAiAuthRequired,
   loadLocalCommunityReports,
   loadLocalScanHistory,
   loadLocalTranslationHistory,
@@ -95,7 +96,6 @@ import {
   mergeScanHistoryItems,
   mergeTranslationHistoryItems,
 } from './utils/dedupeHelpers';
-import { downloadPortableOfflineDemo } from './utils/offlineDemo';
 import { classifyThreatInput } from './utils/quickCheckHelpers';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CyberkavachLogo } from './components/CyberkavachLogo';
@@ -456,6 +456,26 @@ function CyberkavachWorkspace() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [preferences.preferredLanguage, preferences.localOnlyMode, activeModule]);
+
+  // Warm /api/health auth config and prefetch primary scanner tabs during browser idle time
+  useEffect(() => {
+    if (preferences.localOnlyMode) return;
+    const warm = () => {
+      void isAiAuthRequired();
+      prefetchModule('url');
+      prefetchModule('message');
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(warm, { timeout: 1500 });
+      return () => win.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(warm, 600);
+    return () => window.clearTimeout(timer);
+  }, [preferences.localOnlyMode]);
 
   // Initial & auth-scoped Firestore public + own Community Watch report load (single parallel roundtrip)
   useEffect(() => {
@@ -886,13 +906,24 @@ function CyberkavachWorkspace() {
   }, [translationHistory, user, preferences.localOnlyMode, showToast, uiBundle]);
 
   const handleDownloadOfflineDemo = useCallback(() => {
-    try {
-      const { filename } = downloadPortableOfflineDemo();
-      showToast(`${uiBundle.toastOfflineDemoDownloaded} (${filename})`, 'success');
-    } catch {
-      showToast(uiBundle.toastOfflineDemoError, 'error');
-    }
+    void import('./utils/offlineDemo')
+      .then(({ downloadPortableOfflineDemo }) => {
+        const { filename } = downloadPortableOfflineDemo();
+        showToast(`${uiBundle.toastOfflineDemoDownloaded} (${filename})`, 'success');
+      })
+      .catch(() => {
+        showToast(uiBundle.toastOfflineDemoError, 'error');
+      });
   }, [showToast, uiBundle.toastOfflineDemoDownloaded, uiBundle.toastOfflineDemoError]);
+
+  const savedScanCount = useMemo(
+    () => scanHistory.filter((item) => item.source === 'cloud').length,
+    [scanHistory]
+  );
+  const savedTranslationCount = useMemo(
+    () => translationHistory.filter((item) => item.source === 'cloud').length,
+    [translationHistory]
+  );
 
   const accountLabel = useMemo(() => {
     if (!user) return uiBundle.localBrowserLabel;
@@ -1127,10 +1158,8 @@ function CyberkavachWorkspace() {
                 authReady={authReady}
                 isAuthenticating={isAuthenticating}
                 localOnlyMode={preferences.localOnlyMode}
-                savedScanCount={scanHistory.filter((item) => item.source === 'cloud').length}
-                savedTranslationCount={
-                  translationHistory.filter((item) => item.source === 'cloud').length
-                }
+                savedScanCount={savedScanCount}
+                savedTranslationCount={savedTranslationCount}
                 copy={copy}
                 bundle={uiBundle}
                 onOpenSignIn={() => openSignInModal('signin')}

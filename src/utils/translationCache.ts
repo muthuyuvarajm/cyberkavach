@@ -1,6 +1,7 @@
 export interface BoundedTtlCache<V> {
   get: (key: string) => V | undefined;
   set: (key: string, value: V) => void;
+  delete: (key: string) => boolean;
   size: () => number;
   clear: () => void;
 }
@@ -42,6 +43,9 @@ export function createBoundedTtlCache<V>(options: {
         }
       }
       entries.set(key, { value, expiresAt: now() + ttlMs });
+    },
+    delete(key: string): boolean {
+      return entries.delete(key);
     },
     size(): number {
       return entries.size;
