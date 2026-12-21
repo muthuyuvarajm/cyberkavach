@@ -620,7 +620,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
             data-animating={isCountingUp ? 'true' : 'false'}
             data-pulsing={isPulsing ? 'true' : 'false'}
             data-pulse-tone={gaugePulseTone}
-            className="relative flex flex-col gap-2.5 lg:w-[336px] shrink-0 bg-white dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-xl p-4"
+            className="relative flex flex-col gap-2.5 lg:w-[376px] shrink-0 bg-white dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-xl p-4"
           >
             {isPulsing && (
               <>
@@ -673,10 +673,10 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                   />
                 )}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10.5px] font-medium">
-                <span className="text-[#047857] dark:text-[#10B981] whitespace-nowrap">{extras.gaugeBandSafe}</span>
-                <span className="text-[#B45309] dark:text-[#F59E0B] whitespace-nowrap">{extras.gaugeBandSuspicious}</span>
-                <span className="text-[#DC2626] dark:text-[#EF4444] whitespace-nowrap">{extras.gaugeBandDangerous}</span>
+              <div className="grid grid-cols-3 gap-1.5 text-[10px] leading-tight font-medium">
+                <span className="text-[#047857] dark:text-[#10B981] text-start">{extras.gaugeBandSafe}</span>
+                <span className="text-[#B45309] dark:text-[#F59E0B] text-center">{extras.gaugeBandSuspicious}</span>
+                <span className="text-[#DC2626] dark:text-[#EF4444] text-end">{extras.gaugeBandDangerous}</span>
               </div>
             </div>
 

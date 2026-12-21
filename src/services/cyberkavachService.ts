@@ -89,7 +89,21 @@ import {
 
 const LOCAL_HISTORY_KEY = 'cyberkavach_local_scan_history_v1';
 const LOCAL_TRANSLATIONS_KEY = 'cyberkavach_local_translation_history_v1';
+const LOCAL_HISTORY_SCOPE_PREFIX = 'cyberkavach_local_scan_history_v2_';
+const LOCAL_TRANSLATIONS_SCOPE_PREFIX = 'cyberkavach_local_translation_history_v2_';
 const LOCAL_REPORTS_KEY = 'cyberkavach_local_community_reports_v1';
+
+function getScopedHistoryKey(
+  prefix: string,
+  legacyGuestKey: string,
+  scopeUid?: string | null
+): string {
+  const cleanUid = typeof scopeUid === 'string' ? scopeUid.trim().replace(/[^a-zA-Z0-9_-]/g, '') : '';
+  if (!cleanUid) {
+    return legacyGuestKey;
+  }
+  return `${prefix}uid_${cleanUid}`;
+}
 const LOCAL_UI_BUNDLE_PREFIX = `cyberkavach_ui_catalog_${EN_CATALOG_HASH}_`;
 const LOCAL_GUIDE_BUNDLE_PREFIX = 'cyberkavach_guide_bundle_v2_';
 const LOCAL_ADVISORIES_PREFIX = `cyberkavach_advisories_${EN_CATALOG_HASH}_`;
@@ -323,6 +337,7 @@ export async function analyzeDigitalContent(params: {
         const aiRawScore =
           typeof aiResult.aiRiskScore === 'number' ? aiResult.aiRiskScore : aiResult.riskScore;
         const combinedScore = Math.max(
+          effectiveHeuristicScore,
           aiResult.riskScore,
           mergeAiAndHeuristicScores(effectiveHeuristicScore, aiRawScore)
         );
@@ -791,10 +806,11 @@ export async function fetchTranslatedAdvisories(
   });
 }
 
-// --- Local Scan History (Privacy-first browser fallback when signed out) ---
-export function loadLocalScanHistory(): ScanHistoryItem[] {
+// --- Local Scan History (Privacy-first account-scoped browser fallback) ---
+export function loadLocalScanHistory(scopeUid?: string | null): ScanHistoryItem[] {
+  const key = getScopedHistoryKey(LOCAL_HISTORY_SCOPE_PREFIX, LOCAL_HISTORY_KEY, scopeUid);
   try {
-    const raw = safeStorageGet(LOCAL_HISTORY_KEY);
+    const raw = safeStorageGet(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -814,32 +830,46 @@ export function loadLocalScanHistory(): ScanHistoryItem[] {
   }
 }
 
-export function saveLocalScanHistory(item: ScanHistoryItem): ScanHistoryItem[] {
-  const existing = loadLocalScanHistory();
+export function saveLocalScanHistory(
+  item: ScanHistoryItem,
+  scopeUid?: string | null
+): ScanHistoryItem[] {
+  const key = getScopedHistoryKey(LOCAL_HISTORY_SCOPE_PREFIX, LOCAL_HISTORY_KEY, scopeUid);
+  const existing = loadLocalScanHistory(scopeUid);
   const updated = mergeScanHistoryItems([item, ...existing], 20);
-  safeStorageSet(LOCAL_HISTORY_KEY, JSON.stringify(updated));
+  safeStorageSet(key, JSON.stringify(updated));
   return updated;
 }
 
-export function clearLocalScanHistory(): void {
-  safeStorageRemove(LOCAL_HISTORY_KEY);
+export function clearLocalScanHistory(scopeUid?: string | null): void {
+  const key = getScopedHistoryKey(LOCAL_HISTORY_SCOPE_PREFIX, LOCAL_HISTORY_KEY, scopeUid);
+  safeStorageRemove(key);
 }
 
-export function removeLocalScanHistoryIds(ids: ReadonlySet<string>): ScanHistoryItem[] {
-  if (ids.size === 0) return loadLocalScanHistory();
-  const remaining = loadLocalScanHistory().filter((item) => !ids.has(item.id));
+export function removeLocalScanHistoryIds(
+  ids: ReadonlySet<string>,
+  scopeUid?: string | null
+): ScanHistoryItem[] {
+  if (ids.size === 0) return loadLocalScanHistory(scopeUid);
+  const key = getScopedHistoryKey(LOCAL_HISTORY_SCOPE_PREFIX, LOCAL_HISTORY_KEY, scopeUid);
+  const remaining = loadLocalScanHistory(scopeUid).filter((item) => !ids.has(item.id));
   if (remaining.length === 0) {
-    safeStorageRemove(LOCAL_HISTORY_KEY);
+    safeStorageRemove(key);
   } else {
-    safeStorageSet(LOCAL_HISTORY_KEY, JSON.stringify(remaining));
+    safeStorageSet(key, JSON.stringify(remaining));
   }
   return remaining;
 }
 
-// --- Local Translation History (Privacy-first browser fallback) ---
-export function loadLocalTranslationHistory(): TranslationHistoryItem[] {
+// --- Local Translation History (Privacy-first account-scoped browser fallback) ---
+export function loadLocalTranslationHistory(scopeUid?: string | null): TranslationHistoryItem[] {
+  const key = getScopedHistoryKey(
+    LOCAL_TRANSLATIONS_SCOPE_PREFIX,
+    LOCAL_TRANSLATIONS_KEY,
+    scopeUid
+  );
   try {
-    const raw = safeStorageGet(LOCAL_TRANSLATIONS_KEY);
+    const raw = safeStorageGet(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -859,24 +889,45 @@ export function loadLocalTranslationHistory(): TranslationHistoryItem[] {
   }
 }
 
-export function saveLocalTranslationHistory(item: TranslationHistoryItem): TranslationHistoryItem[] {
-  const existing = loadLocalTranslationHistory();
+export function saveLocalTranslationHistory(
+  item: TranslationHistoryItem,
+  scopeUid?: string | null
+): TranslationHistoryItem[] {
+  const key = getScopedHistoryKey(
+    LOCAL_TRANSLATIONS_SCOPE_PREFIX,
+    LOCAL_TRANSLATIONS_KEY,
+    scopeUid
+  );
+  const existing = loadLocalTranslationHistory(scopeUid);
   const updated = mergeTranslationHistoryItems([item, ...existing], 20);
-  safeStorageSet(LOCAL_TRANSLATIONS_KEY, JSON.stringify(updated));
+  safeStorageSet(key, JSON.stringify(updated));
   return updated;
 }
 
-export function clearLocalTranslationHistory(): void {
-  safeStorageRemove(LOCAL_TRANSLATIONS_KEY);
+export function clearLocalTranslationHistory(scopeUid?: string | null): void {
+  const key = getScopedHistoryKey(
+    LOCAL_TRANSLATIONS_SCOPE_PREFIX,
+    LOCAL_TRANSLATIONS_KEY,
+    scopeUid
+  );
+  safeStorageRemove(key);
 }
 
-export function removeLocalTranslationHistoryIds(ids: ReadonlySet<string>): TranslationHistoryItem[] {
-  if (ids.size === 0) return loadLocalTranslationHistory();
-  const remaining = loadLocalTranslationHistory().filter((item) => !ids.has(item.id));
+export function removeLocalTranslationHistoryIds(
+  ids: ReadonlySet<string>,
+  scopeUid?: string | null
+): TranslationHistoryItem[] {
+  if (ids.size === 0) return loadLocalTranslationHistory(scopeUid);
+  const key = getScopedHistoryKey(
+    LOCAL_TRANSLATIONS_SCOPE_PREFIX,
+    LOCAL_TRANSLATIONS_KEY,
+    scopeUid
+  );
+  const remaining = loadLocalTranslationHistory(scopeUid).filter((item) => !ids.has(item.id));
   if (remaining.length === 0) {
-    safeStorageRemove(LOCAL_TRANSLATIONS_KEY);
+    safeStorageRemove(key);
   } else {
-    safeStorageSet(LOCAL_TRANSLATIONS_KEY, JSON.stringify(remaining));
+    safeStorageSet(key, JSON.stringify(remaining));
   }
   return remaining;
 }
@@ -1272,9 +1323,9 @@ export async function syncLocalHistoryToCloud(
   uploadedScans: number;
   uploadedTranslations: number;
 }> {
-  const pendingScans = findUnsyncedLocalScans(loadLocalScanHistory(), cloudScans, 20);
+  const pendingScans = findUnsyncedLocalScans(loadLocalScanHistory(uid), cloudScans, 20);
   const pendingTranslations = findUnsyncedLocalTranslations(
-    loadLocalTranslationHistory(),
+    loadLocalTranslationHistory(uid),
     cloudTranslations,
     20
   );
@@ -1405,8 +1456,8 @@ export async function syncLocalHistoryToCloud(
     });
   }
 
-  const remainingLocalScans = removeLocalScanHistoryIds(uploadedScanIds);
-  const remainingLocalTranslations = removeLocalTranslationHistoryIds(uploadedTranslationIds);
+  const remainingLocalScans = removeLocalScanHistoryIds(uploadedScanIds, uid);
+  const remainingLocalTranslations = removeLocalTranslationHistoryIds(uploadedTranslationIds, uid);
 
   return {
     scans: mergeScanHistoryItems([...uploadedScanItems, ...cloudScans, ...remainingLocalScans], 25),

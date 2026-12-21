@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import zlib from 'node:zlib';
 import type { NextFunction, Request, Response } from 'express';
-import { createResponseCompressionMiddleware } from './httpCompression.ts';
+import { createResponseCompressionMiddleware, selectContentEncoding } from './httpCompression.ts';
 
 function invokeMiddleware(
   acceptEncoding: string | undefined,
@@ -119,4 +119,13 @@ test('createResponseCompressionMiddleware skips compression for 204 and 304 resp
   const res304 = invokeMiddleware('br, gzip', largePayload, {}, 304);
   assert.equal(res304.responseHeaders.get('content-encoding'), undefined);
   assert.deepEqual(res304.originalJsonCalledWith, largePayload);
+});
+
+test('selectContentEncoding honors q=0 exclusions and quality weights', () => {
+  assert.equal(selectContentEncoding('br;q=0, gzip;q=1'), 'gzip');
+  assert.equal(selectContentEncoding('br;q=0.4, gzip;q=0.9'), 'gzip');
+  assert.equal(selectContentEncoding('br;q=0.9, gzip;q=0.9'), 'br');
+  assert.equal(selectContentEncoding('br;q=0, gzip;q=0'), null);
+  assert.equal(selectContentEncoding('*;q=0.5, br;q=0'), 'gzip');
+  assert.equal(selectContentEncoding(undefined), null);
 });

@@ -58,16 +58,22 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | null>(null);
+  const isDecodingFrameRef = useRef(false);
   const cameraSessionRef = useRef(0);
   const handledPrefillRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
   const decodeSessionRef = useRef(0);
   const mountedRef = useRef(true);
 
+  const preloadJsQr = () => {
+    void import('jsqr');
+  };
+
   const stopCamera = () => {
     cameraSessionRef.current += 1;
+    isDecodingFrameRef.current = false;
     if (scanTimerRef.current !== null) {
-      window.clearInterval(scanTimerRef.current);
+      window.clearTimeout(scanTimerRef.current);
       scanTimerRef.current = null;
     }
     if (streamRef.current) {
@@ -167,7 +173,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(img.width * scale));
       canvas.height = Math.max(1, Math.round(img.height * scale));
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) {
         setDecodeError(getUiText(bundle, 'qrDecoderInitError'));
         return;
@@ -179,7 +185,13 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const { default: jsQR } = await import('jsqr');
         if (!mountedRef.current || activeSession !== decodeSessionRef.current) return;
-        const qrResult = jsQR(imageData.data, imageData.width, imageData.height);
+        const qrResult =
+          jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'dontInvert',
+          }) ??
+          jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'attemptBoth',
+          });
         if (!qrResult || !qrResult.data) {
           setDecodeError(bundle.qrNoCodeFoundError);
           setDecodeStatus(null);
@@ -278,34 +290,57 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       }, 60);
 
       const scanCanvas = document.createElement('canvas');
-      scanTimerRef.current = window.setInterval(() => {
-        const video = videoRef.current;
-        if (
-          !video ||
-          video.readyState !== video.HAVE_ENOUGH_DATA ||
-          video.videoWidth === 0 ||
-          video.videoHeight === 0
-        ) {
-          return;
-        }
-        scanCanvas.width = video.videoWidth;
-        scanCanvas.height = video.videoHeight;
-        const ctx = scanCanvas.getContext('2d');
-        if (!ctx) return;
-        try {
-          ctx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
-          const frame = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
-          const found = jsQR(frame.data, frame.width, frame.height);
-          if (found?.data) {
-            setQrPreviewDataUrl(scanCanvas.toDataURL('image/png'));
-            setDecodeStatus(bundle.qrDecodedCameraStatus);
-            stopCamera();
-            void inspectDecodedPayload(found.data);
+      const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+      const MAX_CAMERA_DIM = 640;
+
+      const scheduleNextFrame = () => {
+        if (!mountedRef.current || sessionId !== cameraSessionRef.current) return;
+        scanTimerRef.current = window.setTimeout(() => {
+          if (!mountedRef.current || sessionId !== cameraSessionRef.current) return;
+          if (isDecodingFrameRef.current) {
+            scheduleNextFrame();
+            return;
           }
-        } catch {
-          // Ignore transient camera frame decode errors
-        }
-      }, 350);
+          const video = videoRef.current;
+          if (
+            !video ||
+            !scanCtx ||
+            video.readyState !== video.HAVE_ENOUGH_DATA ||
+            video.videoWidth === 0 ||
+            video.videoHeight === 0
+          ) {
+            scheduleNextFrame();
+            return;
+          }
+          isDecodingFrameRef.current = true;
+          try {
+            const scale = Math.min(1, MAX_CAMERA_DIM / Math.max(video.videoWidth, video.videoHeight));
+            const targetW = Math.max(1, Math.round(video.videoWidth * scale));
+            const targetH = Math.max(1, Math.round(video.videoHeight * scale));
+            if (scanCanvas.width !== targetW) scanCanvas.width = targetW;
+            if (scanCanvas.height !== targetH) scanCanvas.height = targetH;
+            scanCtx.drawImage(video, 0, 0, targetW, targetH);
+            const frame = scanCtx.getImageData(0, 0, targetW, targetH);
+            const found = jsQR(frame.data, frame.width, frame.height, {
+              inversionAttempts: 'dontInvert',
+            });
+            if (found?.data) {
+              setQrPreviewDataUrl(scanCanvas.toDataURL('image/png'));
+              setDecodeStatus(bundle.qrDecodedCameraStatus);
+              stopCamera();
+              void inspectDecodedPayload(found.data);
+              return;
+            }
+          } catch {
+            // Ignore transient camera frame decode errors
+          } finally {
+            isDecodingFrameRef.current = false;
+          }
+          scheduleNextFrame();
+        }, 220);
+      };
+
+      scheduleNextFrame();
     } catch {
       if (mountedRef.current) {
         setDecodeError(bundle.qrCameraDeniedError);
@@ -349,16 +384,20 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
             />
             <button
               type="button"
+              onMouseEnter={preloadJsQr}
+              onFocus={preloadJsQr}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] rounded-xl transition-colors text-center"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] rounded-xl transition-colors text-center"
             >
               <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{bundle.qrUploadBtn}</span>
             </button>
             <button
               type="button"
+              onMouseEnter={preloadJsQr}
+              onFocus={preloadJsQr}
               onClick={() => (cameraActive ? stopCamera() : void startCamera())}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-100 dark:hover:bg-[#162235] rounded-xl transition-colors text-center"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] border border-slate-300 dark:border-[#2D3F59] hover:bg-slate-100 dark:hover:bg-[#162235] rounded-xl transition-colors text-center"
             >
               {cameraActive ? (
                 <>
@@ -435,7 +474,9 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
                   {bundle.qrDecodedTitle}
                 </div>
                 {decodeStatus && (
-                  <p className="text-xs text-[#0F766E] dark:text-[#2DD4BF]">{decodeStatus}</p>
+                  <p role="status" aria-live="polite" className="text-xs text-[#0F766E] dark:text-[#2DD4BF]">
+                    {decodeStatus}
+                  </p>
                 )}
                 <div className="p-2.5 bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-lg font-mono text-xs text-[#0F172A] dark:text-[#F1F5F9] break-all">
                   {decodedPayload}
@@ -465,12 +506,12 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
                 value={manualPayload}
                 onChange={(e) => setManualPayload(e.target.value)}
                 placeholder="upi://pay?pa=merchant@bank&pn=Shop&am=500"
-                className="flex-1 rounded-xl border border-slate-300 dark:border-[#2D3F59] bg-[#F8FAFC] dark:bg-[#0B111C] px-3.5 py-2 text-xs font-mono text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8]/70 focus:border-[#0F766E] dark:focus:border-[#2DD4BF] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15 dark:focus:ring-[#2DD4BF]/20"
+                className="flex-1 rounded-xl border border-slate-300 dark:border-[#2D3F59] bg-[#F8FAFC] dark:bg-[#0B111C] px-3.5 py-2.5 min-h-[44px] text-base sm:text-xs font-mono text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8]/70 focus:border-[#0F766E] dark:focus:border-[#2DD4BF] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15 dark:focus:ring-[#2DD4BF]/20"
               />
               <button
                 type="submit"
                 disabled={isAnalyzing}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] hover:bg-slate-100 dark:hover:bg-[#162235] border border-slate-300 dark:border-[#2D3F59] rounded-xl transition-colors text-center shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#0B111C] hover:bg-slate-100 dark:hover:bg-[#162235] border border-slate-300 dark:border-[#2D3F59] rounded-xl transition-colors text-center shrink-0"
               >
                 <QrCode className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0" aria-hidden="true" />
                 <span>{bundle.qrInspectBtn}</span>

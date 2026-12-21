@@ -155,3 +155,53 @@ test('analyzeMessageHeuristics extracts dangerous non-HTTP schemes and analyzeQr
   const redactedQr = analyzeQrPayload('upi://pay?pa=[REDACTED_UPI]&pn=Merchant&am=250&cu=INR');
   assert.equal(redactedQr.signals.some((s) => s.id === 'upi-invalid-vpa'), false);
 });
+
+test('redactSensitiveInfo masks IFSC, CVV, bank account numbers, and JWT/Bearer tokens', () => {
+  const sample =
+    'A/c No: 12345678901234 IFSC SBIN0001234 CVV: 842 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U';
+  const result = redactSensitiveInfo(sample);
+  assert.equal(result.redactedText.includes('12345678901234'), false);
+  assert.equal(result.redactedText.includes('SBIN0001234'), false);
+  assert.equal(result.redactedText.includes('842'), false);
+  assert.equal(result.redactedText.includes('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9'), false);
+  assert.match(result.redactedText, /\[REDACTED_ACCOUNT\]/);
+  assert.match(result.redactedText, /\[REDACTED_IFSC\]/);
+  assert.match(result.redactedText, /\[REDACTED_CVV\]/);
+  assert.match(result.redactedText, /\[REDACTED_TOKEN\]/);
+});
+
+test('mergeAiAndHeuristicScores strictly never downgrades deterministic scores at any threshold', () => {
+  assert.equal(mergeAiAndHeuristicScores(80, 0), 80);
+  assert.equal(mergeAiAndHeuristicScores(65, 5), 65);
+  assert.equal(mergeAiAndHeuristicScores(35, 0), 35);
+  assert.equal(mergeAiAndHeuristicScores(20, 80), 56); // AI may elevate subtle risks
+});
+
+test('analyzeQrPayload catches mandate/collect links, parameter pollution, embedded unsafe url, mam>am, unicode spoof, and coercive notes', () => {
+  const mandate = analyzeQrPayload('upi://mandate?pa=merchant@okaxis&pn=Club&am=1500&cu=INR');
+  assert.ok(mandate.signals.some((s) => s.id === 'upi-mandate-collect'));
+  assert.ok(mandate.riskScore >= 65);
+
+  const collect = analyzeQrPayload('upi://collect?pa=shop@ybl&am=2000&cu=INR');
+  assert.ok(collect.signals.some((s) => s.id === 'upi-mandate-collect'));
+
+  const polluted = analyzeQrPayload(
+    'upi://pay?pa=trusted@icici&pa=scammer@okaxis&am=10&am=50000&cu=INR'
+  );
+  assert.ok(polluted.signals.some((s) => s.id === 'upi-parameter-pollution'));
+  assert.ok(polluted.riskScore >= 50);
+
+  const embeddedUrl = analyzeQrPayload(
+    'upi://pay?pa=shop@icici&pn=Shop&cu=INR&url=http://sbi-kyc-update.xyz/login'
+  );
+  assert.ok(embeddedUrl.signals.some((s) => s.id === 'upi-embedded-url'));
+
+  const mamMismatch = analyzeQrPayload('upi://pay?pa=shop@icici&am=100&mam=900&cu=INR');
+  assert.ok(mamMismatch.signals.some((s) => s.id === 'upi-mam-mismatch'));
+
+  const unicodeSpoof = analyzeQrPayload('upi://pay?pa=shop@icici&pn=Аmazon%20Store&cu=INR');
+  assert.ok(unicodeSpoof.signals.some((s) => s.id === 'upi-unicode-spoof'));
+
+  const coerciveNote = analyzeQrPayload('upi://pay?pa=shop@icici&cu=INR&tn=Please%20enter%20PIN%20now');
+  assert.ok(coerciveNote.signals.some((s) => s.id === 'upi-coercive-note'));
+});

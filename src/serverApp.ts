@@ -42,6 +42,7 @@ import {
   isValidFirestoreDocId,
   isValidModerationStatus,
   resolveFirestoreDatabaseId,
+  resolveTrustProxyConfig,
 } from './utils/serverSecurity.ts';
 import { createResponseCompressionMiddleware } from './utils/httpCompression.ts';
 import {
@@ -136,8 +137,10 @@ export interface CreateCyberkavachAppOptions {
     maxAttempts?: number
   ) => Promise<Record<string, unknown>>;
   generalRateLimitMax?: number;
+  authRateLimitMax?: number;
   aiRateLimitMax?: number;
   adminRateLimitMax?: number;
+  trustProxy?: boolean | number | string;
 }
 
 const ANALYSIS_RESPONSE_SCHEMA = {
@@ -493,12 +496,15 @@ export function createCyberkavachApp(options: CreateCyberkavachAppOptions = {}) 
       const adminAuth = getFirebaseAdminAuthInstance();
       if (!adminAuth) return null;
       const decoded: DecodedIdToken = await adminAuth.verifyIdToken(token);
+      if (!decoded || typeof decoded.uid !== 'string' || !decoded.uid.trim()) {
+        throw new Error('Verified token missing uid claim.');
+      }
       const signInProvider =
         decoded.firebase && typeof decoded.firebase === 'object'
           ? (decoded.firebase as { sign_in_provider?: string }).sign_in_provider
           : undefined;
       return {
-        uid: decoded.uid,
+        uid: decoded.uid.trim(),
         emailVerified: decoded.email_verified === true,
         isAnonymous: signInProvider === 'anonymous',
         idToken: token,
@@ -1083,13 +1089,17 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
 
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set(
+    'trust proxy',
+    options.trustProxy ?? resolveTrustProxyConfig(process.env.TRUST_PROXY)
+  );
 
   app.use(
     helmet({
       frameguard: false,
       crossOriginEmbedderPolicy: false,
       crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+      crossOriginResourcePolicy: { policy: 'same-origin' },
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       contentSecurityPolicy: {
         directives: {
@@ -1140,13 +1150,25 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
   });
 
   app.use('/api', (req, res, next) => {
+    res.vary('Origin');
+    res.setHeader('Cache-Control', 'no-store, no-transform');
+    res.setHeader('Pragma', 'no-cache');
     const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
     const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
-    const allowed = isOriginAllowed(originHeader, hostHeader, {
-      appUrl: options.appUrl ?? process.env.APP_URL,
-      corsAllowedOrigins: options.corsAllowedOrigins ?? process.env.CORS_ALLOWED_ORIGINS,
-      isProduction,
-    });
+    const forwardedHostHeader =
+      typeof req.headers['x-forwarded-host'] === 'string'
+        ? req.headers['x-forwarded-host']
+        : undefined;
+    const allowed = isOriginAllowed(
+      originHeader,
+      hostHeader,
+      {
+        appUrl: options.appUrl ?? process.env.APP_URL,
+        corsAllowedOrigins: options.corsAllowedOrigins ?? process.env.CORS_ALLOWED_ORIGINS,
+        isProduction,
+      },
+      forwardedHostHeader
+    );
 
     if (!allowed) {
       res.status(403).json({ error: 'Cross-origin request blocked by CORS policy.' });
@@ -1155,7 +1177,6 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
 
     if (originHeader) {
       res.setHeader('Access-Control-Allow-Origin', originHeader);
-      res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       res.setHeader('Access-Control-Max-Age', '600');
@@ -1204,7 +1225,17 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     keyGenerator: keyByUserOrIp,
+    skip: (req) => req.path === '/health',
     message: { error: 'Too many requests. Please wait a few minutes before trying again.' },
+  });
+
+  const authSessionLimiter = rateLimit({
+    windowMs: 5 * 60 * 1000,
+    limit: options.authRateLimitMax ?? 30,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: keyByUserOrIp,
+    message: { error: 'Too many authentication checks. Please wait briefly and try again.' },
   });
 
   const aiEndpointLimiter = rateLimit({
@@ -1238,21 +1269,26 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
     });
   });
 
-  app.get('/api/auth/session', requireAuthMiddleware, async (req: AuthedRequest, res: Response) => {
-    const caller = req.verifiedUser!;
-    const hasAdminDoc =
-      caller.emailVerified && !caller.isAnonymous
-        ? await checkAdminDocFn(caller.uid, caller.idToken)
-        : false;
-    const isAdmin = caller.emailVerified && !caller.isAnonymous && hasAdminDoc;
-    res.json({
-      uid: caller.uid,
-      emailVerified: caller.emailVerified,
-      isAnonymous: caller.isAnonymous,
-      isAdmin,
-      role: isAdmin ? 'admin' : caller.isAnonymous ? 'guest' : 'member',
-    });
-  });
+  app.get(
+    '/api/auth/session',
+    authSessionLimiter,
+    requireAuthMiddleware,
+    async (req: AuthedRequest, res: Response) => {
+      const caller = req.verifiedUser!;
+      const hasAdminDoc =
+        caller.emailVerified && !caller.isAnonymous
+          ? await checkAdminDocFn(caller.uid, caller.idToken)
+          : false;
+      const isAdmin = caller.emailVerified && !caller.isAnonymous && hasAdminDoc;
+      res.json({
+        uid: caller.uid,
+        emailVerified: caller.emailVerified,
+        isAnonymous: caller.isAnonymous,
+        isAdmin,
+        role: isAdmin ? 'admin' : caller.isAnonymous ? 'guest' : 'member',
+      });
+    }
+  );
 
   app.post(
     '/api/admin/moderate',
@@ -1829,6 +1865,10 @@ ${buildTranslationQualityRules(targetLanguagePrompt)}`;
       const mapped = mapGeminiHttpError(err);
       res.status(mapped.status).json({ error: mapped.message });
     }
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
   });
 
   return app;

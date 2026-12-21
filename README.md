@@ -38,14 +38,14 @@
 
 ### Prerequisites
 
-- **Node.js 24+** (tested on Node 24.24.0)
-- **npm** (package-lock.json is the authoritative lockfile)
+- **Node.js 22+** (tested on Node 22.24.0)
+- **Bun** (`bun.lock` is the authoritative lockfile)
 - **Java 21 JRE** (optional, required only for running the local Firebase Firestore Emulator suite)
 
 ### Installation
 
 ```bash
-npm ci
+bun install --frozen-lockfile
 ```
 
 ### Environment Variables
@@ -59,7 +59,7 @@ cp .env.example .env
 - `GEMINI_API_KEY`: Server-side Gemini API key used exclusively by `server.ts` (`/api/analyze` and `/api/translate`). Never expose this in `VITE_*` variables.
 - `APP_URL` / `CORS_ALLOWED_ORIGINS`: Allowed origins for strict Express CORS enforcement.
 - `REQUIRE_AUTH_FOR_AI`: Defaults to true in production. Keep true for public deployments. Configure Firebase Admin Application Default Credentials for production token revocation checks.
-- `TRUST_PROXY_HOPS`: Defaults to 0. Set only after validating your ingress topology and header sanitization.
+- `TRUST_PROXY`: Express trust proxy setting (`0` for direct hosting, `1` behind one verified reverse proxy, `false`, `true`, or subnet).
 - `PORT`: Server port (defaults to `3000`).
 
 ### Run Locally

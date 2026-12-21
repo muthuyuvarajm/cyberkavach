@@ -35,10 +35,10 @@
 - Browser tests cover two viewports, not a full accessibility certification, exhaustive language QA or measured Lighthouse performance. No full penetration-test certification is implied.
 
 ## Deployment checklist
-1. Install Node 24+ and run `npm ci` from the extracted root.
-2. Configure `.env` from `.env.example` with exact HTTPS APP_URL, separate server-only GEMINI_API_KEY, Firebase project and database settings as appropriate. Keep REQUIRE_AUTH_FOR_AI=true. TRUST_PROXY_HOPS=0 unless the trusted ingress topology has been verified.
+1. Install Node 22+ and Bun, then run `bun install --frozen-lockfile` from the repository root.
+2. Configure `.env` from `.env.example` with exact HTTPS APP_URL, separate server-only GEMINI_API_KEY, Firebase project and database settings as appropriate. Keep REQUIRE_AUTH_FOR_AI=true. Set TRUST_PROXY=0 for direct hosting or 1 only behind a verified reverse proxy.
 3. Configure Firebase Admin ADC, restrict the web key, set authorized domains and enable required sign-in methods. Deploy rules/indexes to a staging project and verify user/admin boundaries.
-4. Run `npm run verify`, `npm run test:rules`, `npm audit`, and `npx playwright install chromium && npm run test:e2e`.
+4. Run `npm run verify`, `npm run test:rules`, `bun audit`, and `npm run test:e2e`.
 5. Start the full-stack service with NODE_ENV=production. Test real auth/AI on synthetic data and approve remaining controls before public launch. Alternatively, serve dist-pages/ for a backend-free local-only demo; it intentionally has no cloud login/AI translation.
 6. Set spending alerts, rate limits, HTTPS, monitoring and periodic dependency updates. Do not treat a local risk verdict as a guarantee.
 

@@ -629,8 +629,10 @@ export function analyzeMessageHeuristics(text: string): MessageHeuristicResult {
 export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
   const trimmed = rawPayload.trim();
 
-  // 1. UPI Payment URI or standalone UPI VPA handle (e.g. cashback.refund@okaxis)
-  const isUpiScheme = /^(upi|paytmmp|phonepe|gpay):\/\/pay/i.test(trimmed);
+  // 1. UPI Payment URI (incl. mandate/collect & popular PSP deep-links) or standalone UPI VPA handle
+  const upiSchemeMatch = /^(upi:\/\/(pay|mandate|collect)|(?:paytmmp|phonepe|gpay|tez):\/\/upi\/pay|(?:paytmmp|phonepe|gpay|tez):\/\/pay)/i.exec(trimmed);
+  const isUpiScheme = Boolean(upiSchemeMatch);
+  const upiAction = (upiSchemeMatch?.[2] ?? 'pay').toLowerCase();
   const isBareUpiVpa =
     /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(trimmed) ||
     trimmed === '[REDACTED_UPI]';
@@ -644,17 +646,24 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
       params = new URLSearchParams({ pa: trimmed });
     } else {
       try {
-        const normalized = trimmed.replace(/^(upi|paytmmp|phonepe|gpay):\/\/pay/i, 'https://upi.local/pay');
+        const normalized = trimmed.replace(
+          /^(?:upi:\/\/(?:pay|mandate|collect)|(?:paytmmp|phonepe|gpay|tez):\/\/(?:upi\/)?pay)/i,
+          'https://upi.local/pay'
+        );
         params = new URL(normalized).searchParams;
       } catch {
         params = new URLSearchParams(trimmed.split('?')[1] ?? '');
       }
     }
 
-    const rawPa = params.get('pa')?.trim() ?? '';
+    const allPa = params.getAll('pa').map((v) => v.trim()).filter(Boolean);
+    const allAm = params.getAll('am').map((v) => v.trim()).filter(Boolean);
+    const rawPa = allPa[0] ?? '';
     const payeeVpa = rawPa || 'Unknown VPA';
     const payeeName = params.get('pn')?.trim() || 'Unspecified Payee';
-    const amount = params.get('am')?.trim() ?? null;
+    const amount = allAm[0] ?? null;
+    const minAmount = params.get('mam')?.trim() ?? null;
+    const embeddedUrl = params.get('url')?.trim() ?? null;
     const currency = (params.get('cu')?.trim() || 'INR').toUpperCase();
     const note = params.get('tn')?.trim() ?? '';
     const merchantCode = params.get('mc')?.trim() ?? null;
@@ -662,6 +671,34 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
 
     const combinedText = `${payeeVpa} ${payeeName} ${note}`.toLowerCase();
     const numericAmount = amount ? Number(amount) : 0;
+    const numericMinAmount = minAmount ? Number(minAmount) : 0;
+
+    // Mandate / Collect deep links can authorize recurring auto-debits or unsolicited debits
+    if (upiAction === 'mandate' || upiAction === 'collect') {
+      score += 55;
+      signals.push({
+        id: 'upi-mandate-collect',
+        title: upiAction === 'mandate' ? 'UPI AutoPay Mandate Request' : 'UPI Collect Debit Request',
+        detail:
+          upiAction === 'mandate'
+            ? 'This QR code sets up a recurring UPI AutoPay mandate that can automatically debit your account. Never approve a mandate to claim refunds or prizes.'
+            : 'This QR code triggers a UPI Collect debit request. Approving it with your PIN sends money out of your account.',
+        severity: 'critical',
+        weight: 55,
+      });
+    }
+
+    // Parameter pollution: duplicate conflicting pa= or am= parameters can confuse some QR parsers
+    if (new Set(allPa).size > 1 || new Set(allAm).size > 1) {
+      score += 38;
+      signals.push({
+        id: 'upi-parameter-pollution',
+        title: 'Conflicting Duplicate UPI Parameters',
+        detail: 'This QR string contains multiple conflicting payee (pa) or amount (am) values—a common trick to disguise the real recipient or amount.',
+        severity: 'critical',
+        weight: 38,
+      });
+    }
 
     // Validate Payee VPA format (avoid penalizing intentionally privacy-redacted handles)
     const isValidVpaFormat =
@@ -675,6 +712,23 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
         detail: 'The payment payload is missing a valid UPI address (pa parameter). Do not approve payments with malformed payee metadata.',
         severity: 'high',
         weight: 35,
+      });
+    }
+
+    // Non-ASCII / homograph character check on payee handle or payee display name (avoid flagging valid Indic scripts in plain note)
+    const hasNonAsciiPa = rawPa !== '[REDACTED_UPI]' && /[^\x20-\x7E]/.test(rawPa);
+    const hasMixedScriptName =
+      payeeName !== 'Unspecified Payee' &&
+      /[A-Za-z]/.test(payeeName) &&
+      /[\u0400-\u04FF\u0370-\u03FF\u200B-\u200D\uFEFF]/.test(payeeName);
+    if (hasNonAsciiPa || hasMixedScriptName) {
+      score += 28;
+      signals.push({
+        id: 'upi-unicode-spoof',
+        title: 'Lookalike or Hidden Characters in Payee Identity',
+        detail: 'The payee handle or display name mixes non-standard or hidden characters that can impersonate trusted businesses.',
+        severity: 'high',
+        weight: 28,
       });
     }
 
@@ -692,6 +746,18 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
       });
     }
 
+    // Coercive transaction note check (PIN / OTP / autopay manipulation)
+    if (/(enter\s+pin|share\s+otp|verify\s+kyc|auto\s*-?\s*debit)/i.test(note) && matchedRefundTerms.length === 0) {
+      score += 32;
+      signals.push({
+        id: 'upi-coercive-note',
+        title: 'Suspicious Instructions in Payment Note',
+        detail: 'The QR payment note urges PIN/OTP/KYC action or auto-debit approval. Never follow credential instructions embedded in payment codes.',
+        severity: 'high',
+        weight: 32,
+      });
+    }
+
     // Validate preset amount field
     if (amount !== null && amount.length > 0) {
       const validAmountSyntax = /^\d+(?:\.\d{1,2})?$/.test(amount);
@@ -705,14 +771,42 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
           weight: 24,
         });
       } else {
-        const weight = numericAmount >= 5000 ? 22 : 12;
+        const weight = numericAmount >= 25000 ? 30 : numericAmount >= 5000 ? 22 : 12;
         score += weight;
         signals.push({
           id: 'upi-preset-amount',
           title: `Pre-Filled Debit Amount (${currency} ${numericAmount.toLocaleString('en-IN')})`,
           detail: `The QR code automatically requests ${currency} ${numericAmount.toLocaleString('en-IN')} to be paid out. Verify this amount and recipient inside your bank app before entering a PIN.`,
-          severity: numericAmount >= 5000 ? 'high' : 'medium',
+          severity: numericAmount >= 25000 ? 'critical' : numericAmount >= 5000 ? 'high' : 'medium',
           weight,
+        });
+      }
+    }
+
+    // Minimum amount (mam) mismatch check
+    if (minAmount && amount && Number.isFinite(numericMinAmount) && Number.isFinite(numericAmount) && numericMinAmount > numericAmount) {
+      score += 26;
+      signals.push({
+        id: 'upi-mam-mismatch',
+        title: 'Conflicting Minimum Payment Amount (mam > am)',
+        detail: 'The minimum amount field exceeds the displayed payment amount, indicating a malformed or manipulated payment request.',
+        severity: 'high',
+        weight: 26,
+      });
+    }
+
+    // Embedded reference URL safety check
+    if (embeddedUrl) {
+      const embeddedCheck = analyzeUrlHeuristics(embeddedUrl);
+      if (embeddedCheck.riskScore >= 35) {
+        const embeddedWeight = Math.min(45, Math.round(embeddedCheck.riskScore * 0.6));
+        score += embeddedWeight;
+        signals.push({
+          id: 'upi-embedded-url',
+          title: 'Suspicious Reference URL Inside UPI QR',
+          detail: 'This UPI QR embeds an external web link with phishing or unsafe URL indicators. Do not open links inside payment codes.',
+          severity: embeddedCheck.riskScore >= 65 ? 'critical' : 'high',
+          weight: embeddedWeight,
         });
       }
     }
@@ -850,21 +944,15 @@ export function analyzeQrPayload(rawPayload: string): QrInspectionResult {
 }
 
 /**
- * Deterministic risk fusion: combines rule-based heuristic risk with AI risk score
- * while enforcing a safety floor when high-confidence structural red flags exist.
+ * Deterministic risk fusion: combines rule-based heuristic risk with AI risk score.
+ * Strictly non-downgrading: AI can raise the score when it spots subtle scams missed
+ * by deterministic rules, but can never lower the deterministic baseline score.
  */
 export function mergeAiAndHeuristicScores(heuristicScore: number, aiScore: number): number {
-  const h = Math.max(0, Math.min(100, heuristicScore));
-  const a = Math.max(0, Math.min(100, aiScore));
+  const h = Math.max(0, Math.min(100, Math.round(heuristicScore)));
+  const a = Math.max(0, Math.min(100, Math.round(aiScore)));
   const blended = Math.round(h * 0.4 + a * 0.6);
-  // Safety floors: never allow AI output to mask high or moderate deterministic red flags
-  if (h >= 75) {
-    return Math.max(blended, Math.round(h * 0.85));
-  }
-  if (h >= 40) {
-    return Math.max(blended, Math.round(h * 0.8));
-  }
-  return Math.max(0, Math.min(100, blended));
+  return Math.max(0, Math.min(100, Math.max(h, blended)));
 }
 
 /**

@@ -257,11 +257,13 @@ function CyberkavachWorkspace() {
     safeReadBooleanStorage(HIGH_CONTRAST_STORAGE_KEY, detectPreferredHighContrast())
   );
 
+  const historyScopeUid = user?.uid ?? null;
+
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>(() =>
-    loadLocalScanHistory()
+    loadLocalScanHistory(user?.uid ?? null)
   );
   const [translationHistory, setTranslationHistory] = useState<TranslationHistoryItem[]>(() =>
-    loadLocalTranslationHistory()
+    loadLocalTranslationHistory(user?.uid ?? null)
   );
   const [communityReports, setCommunityReports] = useState<CommunityScamReport[]>(() =>
     mergeCommunityReports([...loadLocalCommunityReports(), ...SEEDED_COMMUNITY_REPORTS])
@@ -522,12 +524,24 @@ function CyberkavachWorkspace() {
     };
   }, []);
 
+  // Reset in-memory sensitive counters when switching between accounts or guest mode
+  const prevHistoryScopeRef = useRef<string | null>(historyScopeUid);
+  useEffect(() => {
+    if (prevHistoryScopeRef.current !== historyScopeUid) {
+      prevHistoryScopeRef.current = historyScopeUid;
+      setTotalRedactions(0);
+      setScanHistory(loadLocalScanHistory(historyScopeUid));
+      setTranslationHistory(loadLocalTranslationHistory(historyScopeUid));
+    }
+  }, [historyScopeUid]);
+
   // Hydrate cloud preferences & private scan/translation histories for verified accounts
   useEffect(() => {
     let active = true;
+    const scopeUid = user?.uid ?? null;
     if (!user || user.isAnonymous || !user.emailVerified || preferences.localOnlyMode) {
-      setScanHistory(loadLocalScanHistory());
-      setTranslationHistory(loadLocalTranslationHistory());
+      setScanHistory(loadLocalScanHistory(scopeUid));
+      setTranslationHistory(loadLocalTranslationHistory(scopeUid));
       return;
     }
 
@@ -558,15 +572,15 @@ function CyberkavachWorkspace() {
         const cloudTranslations =
           translationsRes.status === 'fulfilled' ? translationsRes.value : [];
 
-        // Render merged history immediately without waiting for background cloud upload
-        const localScans = loadLocalScanHistory();
-        const localTranslations = loadLocalTranslationHistory();
+        // Render only this verified account's cloud records + its own offline queue
+        const localScans = loadLocalScanHistory(user.uid);
+        const localTranslations = loadLocalTranslationHistory(user.uid);
         setScanHistory(mergeScanHistoryItems([...cloudScans, ...localScans], 25));
         setTranslationHistory(
           mergeTranslationHistoryItems([...cloudTranslations, ...localTranslations], 25)
         );
 
-        // Batch-upload unsynced pre-sign-in local history only when both remote lists loaded cleanly (avoids duplicate uploads)
+        // Batch-upload unsynced offline records belonging strictly to this UID when both remote lists loaded cleanly
         if (scansRes.status === 'fulfilled' && translationsRes.status === 'fulfilled') {
           void syncLocalHistoryToCloud(user.uid, cloudScans, cloudTranslations)
             .then((synced) => {
@@ -581,7 +595,7 @@ function CyberkavachWorkspace() {
             });
         }
       } catch {
-        // Fall back seamlessly to local history if Firestore read fails
+        // Fall back seamlessly to this account's local history if Firestore read fails
       }
     };
 
@@ -712,7 +726,7 @@ function CyberkavachWorkspace() {
               createdAt: new Date().toISOString(),
               source: 'local',
             };
-            saveLocalScanHistory(localItem);
+            saveLocalScanHistory(localItem, user.uid);
             setScanHistory((prev) => mergeScanHistoryItems([localItem, ...prev], 25));
           });
         return;
@@ -729,10 +743,10 @@ function CyberkavachWorkspace() {
         createdAt: new Date().toISOString(),
         source: 'local',
       };
-      saveLocalScanHistory(localItem);
+      saveLocalScanHistory(localItem, historyScopeUid);
       setScanHistory((prev) => mergeScanHistoryItems([localItem, ...prev], 25));
     },
-    [user, preferences.localOnlyMode]
+    [user, historyScopeUid, preferences.localOnlyMode]
   );
 
   const handleDeleteHistoryItem = useCallback(
@@ -745,8 +759,11 @@ function CyberkavachWorkspace() {
 
       if (removedItem.source === 'local') {
         const remainingLocal = result.next.filter((x) => x.source === 'local');
-        clearLocalScanHistory();
-        remainingLocal.slice().reverse().forEach((entry) => saveLocalScanHistory(entry));
+        clearLocalScanHistory(historyScopeUid);
+        remainingLocal
+          .slice()
+          .reverse()
+          .forEach((entry) => saveLocalScanHistory(entry, historyScopeUid));
       }
 
       let undone = false;
@@ -756,7 +773,7 @@ function CyberkavachWorkspace() {
           undone = true;
           setScanHistory((curr) => restoreRemovedItem(curr, removedItem, removedIndex));
           if (removedItem.source === 'local') {
-            saveLocalScanHistory(removedItem);
+            saveLocalScanHistory(removedItem, historyScopeUid);
           }
           setToast(null);
         },
@@ -772,12 +789,12 @@ function CyberkavachWorkspace() {
         }, 400);
       }
     },
-    [scanHistory, user, preferences.localOnlyMode, showToast, uiBundle]
+    [scanHistory, user, historyScopeUid, preferences.localOnlyMode, showToast, uiBundle]
   );
 
   const handleClearLocalHistory = useCallback(async () => {
     const previous = scanHistory;
-    clearLocalScanHistory();
+    clearLocalScanHistory(historyScopeUid);
     setScanHistory([]);
     if (user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode) {
       try {
@@ -789,7 +806,7 @@ function CyberkavachWorkspace() {
       }
     }
     showToast(uiBundle.toastClearedHistory, 'info');
-  }, [scanHistory, user, preferences.localOnlyMode, showToast, uiBundle]);
+  }, [scanHistory, user, historyScopeUid, preferences.localOnlyMode, showToast, uiBundle]);
 
   const handleTranslationCompleted = useCallback(
     (rawSourceText: string, result: TextTranslationResult) => {
@@ -818,7 +835,7 @@ function CyberkavachWorkspace() {
               createdAt: new Date().toISOString(),
               source: 'local',
             };
-            saveLocalTranslationHistory(localItem);
+            saveLocalTranslationHistory(localItem, user.uid);
             setTranslationHistory((prev) =>
               mergeTranslationHistoryItems([localItem, ...prev], 25)
             );
@@ -836,12 +853,12 @@ function CyberkavachWorkspace() {
         createdAt: new Date().toISOString(),
         source: 'local',
       };
-      saveLocalTranslationHistory(localItem);
+      saveLocalTranslationHistory(localItem, historyScopeUid);
       setTranslationHistory((prev) =>
         mergeTranslationHistoryItems([localItem, ...prev], 25)
       );
     },
-    [user, preferences.localOnlyMode]
+    [user, historyScopeUid, preferences.localOnlyMode]
   );
 
   const handleDeleteTranslationItem = useCallback(
@@ -854,11 +871,11 @@ function CyberkavachWorkspace() {
 
       if (removedItem.source === 'local') {
         const remainingLocal = result.next.filter((x) => x.source === 'local');
-        clearLocalTranslationHistory();
+        clearLocalTranslationHistory(historyScopeUid);
         remainingLocal
           .slice()
           .reverse()
-          .forEach((entry) => saveLocalTranslationHistory(entry));
+          .forEach((entry) => saveLocalTranslationHistory(entry, historyScopeUid));
       }
 
       let undone = false;
@@ -868,7 +885,7 @@ function CyberkavachWorkspace() {
           undone = true;
           setTranslationHistory((curr) => restoreRemovedItem(curr, removedItem, removedIndex));
           if (removedItem.source === 'local') {
-            saveLocalTranslationHistory(removedItem);
+            saveLocalTranslationHistory(removedItem, historyScopeUid);
           }
           setToast(null);
         },
@@ -886,12 +903,12 @@ function CyberkavachWorkspace() {
         }, 400);
       }
     },
-    [translationHistory, user, preferences.localOnlyMode, showToast, uiBundle]
+    [translationHistory, user, historyScopeUid, preferences.localOnlyMode, showToast, uiBundle]
   );
 
   const handleClearLocalTranslations = useCallback(async () => {
     const previous = translationHistory;
-    clearLocalTranslationHistory();
+    clearLocalTranslationHistory(historyScopeUid);
     setTranslationHistory([]);
     if (user && !user.isAnonymous && user.emailVerified && !preferences.localOnlyMode) {
       try {
@@ -903,7 +920,7 @@ function CyberkavachWorkspace() {
       }
     }
     showToast(uiBundle.toastClearedHistory, 'info');
-  }, [translationHistory, user, preferences.localOnlyMode, showToast, uiBundle]);
+  }, [translationHistory, user, historyScopeUid, preferences.localOnlyMode, showToast, uiBundle]);
 
   const handleDownloadOfflineDemo = useCallback(() => {
     void import('./utils/offlineDemo')
@@ -1000,7 +1017,7 @@ function CyberkavachWorkspace() {
                   onClick={() =>
                     updatePreferences((prev) => ({ ...prev, preferredLanguage: 'en' }))
                   }
-                  className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-2.5 py-1 min-h-[40px] sm:min-h-[34px] min-w-[40px] text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     preferences.preferredLanguage === 'en'
                       ? 'bg-[#0F172A] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
                       : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
@@ -1015,7 +1032,7 @@ function CyberkavachWorkspace() {
                   onClick={() =>
                     updatePreferences((prev) => ({ ...prev, preferredLanguage: 'ta' }))
                   }
-                  className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-2.5 py-1 min-h-[40px] sm:min-h-[34px] min-w-[44px] text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     isTamil
                       ? 'bg-[#0F766E] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
                       : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
@@ -1082,7 +1099,7 @@ function CyberkavachWorkspace() {
                 aria-label={copy.largeTextLabel}
                 title={copy.largeTextLabel}
                 data-testid="large-text-toggle-btn"
-                className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   preferences.largeTextMode
                     ? 'bg-teal-50 dark:bg-[#2DD4BF]/15 border-teal-400 dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
                     : 'bg-white dark:bg-[#0B111C] border-slate-300 dark:border-[#2D3F59] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#162235]'
@@ -1099,7 +1116,7 @@ function CyberkavachWorkspace() {
                 aria-label={uiBundle.contrastLabel}
                 title={uiBundle.contrastLabel}
                 data-testid="contrast-toggle-btn"
-                className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   highContrastMode
                     ? 'bg-teal-50 dark:bg-[#2DD4BF]/15 border-teal-400 dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
                     : 'bg-white dark:bg-[#0B111C] border-slate-300 dark:border-[#2D3F59] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#162235]'
@@ -1121,7 +1138,7 @@ function CyberkavachWorkspace() {
                 aria-label={copy.localOnlyLabel}
                 title={copy.localOnlyLabel}
                 data-testid="local-only-toggle-btn"
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                   preferences.localOnlyMode
                     ? 'bg-teal-50 dark:bg-[#2DD4BF]/15 border-teal-400 dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
                     : 'bg-white dark:bg-[#0B111C] border-slate-300 dark:border-[#2D3F59] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#162235]'
@@ -1143,7 +1160,7 @@ function CyberkavachWorkspace() {
                 aria-label={copy.darkThemeLabel}
                 title={copy.darkThemeLabel}
                 data-testid="theme-toggle-btn"
-                className="p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-[#2D3F59] bg-white dark:bg-[#0B111C] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235] transition-colors shrink-0"
+                className="p-2 min-h-[40px] min-w-[40px] sm:min-h-[38px] sm:min-w-[38px] inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-[#2D3F59] bg-white dark:bg-[#0B111C] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235] transition-colors shrink-0"
               >
                 {preferences.darkMode ? (
                   <Sun className="w-4 h-4 text-[#2DD4BF]" aria-hidden="true" />
@@ -1174,7 +1191,7 @@ function CyberkavachWorkspace() {
           {/* Primary Navigation Rail */}
           <nav
             aria-label={uiBundle.navAriaLabel}
-            className="flex items-center justify-between gap-2 py-2 border-t border-slate-200/80 dark:border-[#1E293B] overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar"
+            className="flex items-center justify-between gap-2 py-2 border-t border-slate-200/80 dark:border-[#1E293B] overflow-x-auto snap-x snap-proximity md:overflow-visible md:flex-wrap no-scrollbar"
           >
             <div className="flex items-center gap-1 md:flex-wrap">
               {navItems.map(({ id, label, Icon }) => {
@@ -1188,7 +1205,7 @@ function CyberkavachWorkspace() {
                     onMouseEnter={() => prefetchModule(id)}
                     onFocus={() => prefetchModule(id)}
                     onClick={() => handleNavigate(id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                    className={`snap-start inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[36px] text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       active
                         ? 'bg-[#0F172A] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
                         : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#162235]'
@@ -1208,7 +1225,7 @@ function CyberkavachWorkspace() {
               onMouseEnter={() => prefetchModule('guide')}
               onFocus={() => prefetchModule('guide')}
               onClick={() => handleNavigate('guide')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+              className={`snap-start inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[36px] text-xs sm:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 activeModule === 'guide'
                   ? 'bg-[#0F766E] dark:bg-[#2DD4BF] text-white dark:text-[#042F2E] font-semibold'
                   : 'text-[#0F766E] dark:text-[#2DD4BF] hover:bg-teal-50 dark:hover:bg-[#162235]'
@@ -1244,7 +1261,7 @@ function CyberkavachWorkspace() {
                 <button
                   type="button"
                   onClick={() => openSignInModal('signin')}
-                  className="px-3 py-1 font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] rounded-lg transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 min-h-[40px] sm:min-h-[32px] font-medium text-white dark:text-[#042F2E] bg-[#0F766E] dark:bg-[#2DD4BF] hover:bg-[#115E59] dark:hover:bg-[#5EEAD4] rounded-lg transition-colors whitespace-nowrap"
                 >
                   {uiBundle.signInBtnShort}
                 </button>
@@ -1506,7 +1523,7 @@ function CyberkavachWorkspace() {
       </main>
 
       {/* Workspace Footer with Prominent Disclaimer */}
-      <footer className="no-print border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#101827] mt-auto">
+      <footer className="no-print border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#101827] mt-auto pb-[env(safe-area-inset-bottom)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600 dark:text-[#94A3B8]">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-[#0F172A] dark:text-[#F1F5F9] font-medium">

@@ -37,10 +37,36 @@ export function buildAllowedOrigins(config: CorsOriginConfig): Set<string> {
   return allowed;
 }
 
+export function sanitizeHostHeader(raw: string | undefined | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed || trimmed.includes(',') || /[\r\n\s/\\@]/.test(trimmed)) return null;
+  // Permit valid hostname[:port] or IPv6 literal[:port]
+  if (!/^(\[[0-9a-f:]+\]|[a-z0-9.-]+)(:\d{1,5})?$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function resolveTrustProxyConfig(
+  rawValue: string | undefined | null
+): boolean | number | string {
+  if (rawValue === undefined || rawValue === null) return 1;
+  const trimmed = rawValue.trim();
+  if (!trimmed) return 1;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'false' || lower === '0') return false;
+  if (lower === 'true') return true;
+  if (/^\d+$/.test(trimmed)) {
+    const hops = Number(trimmed);
+    return Number.isSafeInteger(hops) && hops >= 0 && hops <= 16 ? hops : 1;
+  }
+  return trimmed;
+}
+
 export function isOriginAllowed(
   originHeader: string | undefined,
   hostHeader: string | undefined,
-  config: CorsOriginConfig
+  config: CorsOriginConfig,
+  forwardedHostHeader?: string | undefined
 ): boolean {
   // Same-origin / non-browser requests without an Origin header are permitted by standard CORS semantics
   if (!originHeader) return true;
@@ -50,9 +76,10 @@ export function isOriginAllowed(
   const allowed = buildAllowedOrigins(config);
   if (allowed.has(normalizedOrigin)) return true;
 
-  // Also allow exact match to the request Host header (useful behind Cloud Run / reverse proxy)
-  if (hostHeader) {
-    const cleanHost = hostHeader.trim().toLowerCase();
+  // Also allow exact match to the request Host (or validated single-value X-Forwarded-Host behind reverse proxy)
+  const candidateHosts = [sanitizeHostHeader(hostHeader), sanitizeHostHeader(forwardedHostHeader)];
+  for (const cleanHost of candidateHosts) {
+    if (!cleanHost) continue;
     if (
       normalizedOrigin === `https://${cleanHost}` ||
       (!config.isProduction && normalizedOrigin === `http://${cleanHost}`)

@@ -140,6 +140,18 @@ export function redactSensitiveInfo(input: string): RedactionResult {
     }
   };
 
+  // 0. Bearer / JWT auth tokens (masked early so embedded dots/digits never leak or collide)
+  replaceShadowMatches(
+    /\bBearer\s+[A-Za-z0-9._\-+=]{12,}/gi,
+    'Auth Token',
+    () => 'Bearer [REDACTED_TOKEN]'
+  );
+  replaceShadowMatches(
+    /\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b/g,
+    'Auth Token',
+    () => '[REDACTED_TOKEN]'
+  );
+
   // 1. Explicit OTP / PIN / verification codes (4-8 digits including regional numerals)
   replaceShadowMatches(
     /(^|[^\p{L}\p{N}_])(otp|code|pin|mpin|tpin|passcode|verification\s+code|ओटीपी|पिन|कोड|ஓடிபி|பின்|குறியீடு|رمز|کود)(\s*(?:is|:|-|#|number|है)?\s*)(\d{4,8})(?=$|[^\p{L}\p{N}_])/giu,
@@ -154,9 +166,34 @@ export function redactSensitiveInfo(input: string): RedactionResult {
     }
   );
 
-  // 2. Credit / Debit card numbers (13 to 19 digits, optionally grouped by spaces/hyphens)
+  // 1b. CVV / CVC / CSC card security codes (3-4 digits in contextual phrasing)
   replaceShadowMatches(
-    /(^|[^\d])((?:\d[ -]?){13,19})(?=$|[^\d])/g,
+    /(^|[^\p{L}\p{N}_])(cvv|cvc|csc|security\s+code)(\s*(?:is|:|-|#)?\s*)(\d{3,4})(?=$|[^\p{L}\p{N}_])/giu,
+    'CVV / Security Code',
+    (origSlice, _shadowSlice, groups) => {
+      const leading = groups[0] ?? '';
+      const keyword = origSlice.slice(leading.length, leading.length + (groups[1]?.length ?? 0));
+      const sepStart = leading.length + (groups[1]?.length ?? 0);
+      const sepLen = groups[2]?.length ?? 0;
+      const sep = origSlice.slice(sepStart, sepStart + sepLen);
+      return `${leading}${keyword}${sep}[REDACTED_CVV]`;
+    }
+  );
+
+  // 2. Contextual bank account numbers (9-18 digits following account/acct/a/c label — matched BEFORE card numbers)
+  replaceShadowMatches(
+    /(^|[^\p{L}\p{N}_])((?:bank\s+)?(?:account|acct|a\/c)(?:\s+(?:no\.?|number|#))?\s*(?:is|:|-|#)?\s*)(\d{9,18})(?=$|[^\d])/giu,
+    'Bank Account Number',
+    (origSlice, _shadowSlice, groups) => {
+      const leading = groups[0] ?? '';
+      const prefix = origSlice.slice(leading.length, leading.length + (groups[1]?.length ?? 0));
+      return `${leading}${prefix}[REDACTED_ACCOUNT]`;
+    }
+  );
+
+  // 2b. Credit / Debit card numbers (13 to 19 digits, optionally grouped by spaces/hyphens — never swallows trailing space)
+  replaceShadowMatches(
+    /(^|[^\d])(\d(?:[ -]?\d){12,18})(?=$|[^\d])/g,
     'Payment Card Number',
     (_orig, _shadow, groups) => `${groups[0] ?? ''}[REDACTED_CARD]`
   );
@@ -187,6 +224,13 @@ export function redactSensitiveInfo(input: string): RedactionResult {
     /\b[A-Z]{5}\d{4}[A-Z]\b/g,
     'Tax / PAN ID',
     () => '[REDACTED_PAN]'
+  );
+
+  // 6b. Indian IFSC code format (4 uppercase letters + literal '0' + 6 alphanumeric chars)
+  replaceShadowMatches(
+    /\b[A-Z]{4}0[A-Z0-9]{6}\b/g,
+    'IFSC Code',
+    () => '[REDACTED_IFSC]'
   );
 
   // 7. UPI Payment Addresses (pa= parameter or VPA handles like 9876543210@ybl / merchant@okaxis)

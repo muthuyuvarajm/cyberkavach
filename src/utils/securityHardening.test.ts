@@ -25,6 +25,8 @@ import {
   isValidFirestoreDocId,
   isValidModerationStatus,
   resolveFirestoreDatabaseId,
+  resolveTrustProxyConfig,
+  sanitizeHostHeader,
 } from './serverSecurity';
 import { buildPortableOfflineDemoHtml } from './offlineDemo';
 
@@ -275,6 +277,34 @@ test('CORS origin validation blocks arbitrary cross-origin abuse and respects co
     }),
     true
   );
+  assert.equal(
+    isOriginAllowed(
+      'https://proxy-app.run.app',
+      '127.0.0.1:3000',
+      { isProduction: true },
+      'proxy-app.run.app'
+    ),
+    true
+  );
+  assert.equal(
+    isOriginAllowed(
+      'https://evil.example.com',
+      '127.0.0.1:3000',
+      { isProduction: true },
+      'evil.example.com, proxy-app.run.app'
+    ),
+    false
+  );
+  assert.equal(sanitizeHostHeader('evil.com\r\nX-Injected: 1'), null);
+  assert.equal(sanitizeHostHeader('a.com, b.com'), null);
+  assert.equal(sanitizeHostHeader('cyberkavach.run.app:443'), 'cyberkavach.run.app:443');
+
+  assert.equal(resolveTrustProxyConfig(undefined), 1);
+  assert.equal(resolveTrustProxyConfig('false'), false);
+  assert.equal(resolveTrustProxyConfig('0'), false);
+  assert.equal(resolveTrustProxyConfig('true'), true);
+  assert.equal(resolveTrustProxyConfig('2'), 2);
+  assert.equal(resolveTrustProxyConfig('loopback'), 'loopback');
 });
 
 test('Bearer token extractor and Firestore doc ID / moderation validators handle malformed inputs', () => {

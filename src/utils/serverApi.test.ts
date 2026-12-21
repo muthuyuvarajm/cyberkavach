@@ -42,7 +42,16 @@ test('Express HTTP API enforces Helmet/CSP headers, CORS allowlist, JSON size ca
       assert.match(csp, /frame-src[^;]*https:\/\/\*\.firebaseapp\.com/);
       assert.match(csp, /frame-src[^;]*https:\/\/accounts\.google\.com/);
       assert.equal(health.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups');
+      assert.equal(health.headers.get('cross-origin-resource-policy'), 'same-origin');
+      assert.match(health.headers.get('vary') ?? '', /Origin/i);
+      assert.match(health.headers.get('cache-control') ?? '', /no-store/i);
+      assert.match(health.headers.get('cache-control') ?? '', /no-transform/i);
       assert.ok(health.headers.get('permissions-policy'));
+
+      const missingApi = await fetch(`${baseUrl}/api/does-not-exist`);
+      assert.equal(missingApi.status, 404);
+      const missingJson = (await missingApi.json()) as { error?: string };
+      assert.ok(missingJson.error);
 
       const blockedCors = await fetch(`${baseUrl}/api/health`, {
         headers: { Origin: 'https://evil-attacker.xyz' },
@@ -201,7 +210,7 @@ test('POST /api/analyze and POST /api/translate scrub PII from AI prompts, isola
       });
       assert.equal(urlRes.status, 200);
       const urlJson = (await urlRes.json()) as { riskScore: number; riskLevel: string; summary: string };
-      assert.ok(urlJson.riskScore >= 75, `Expected deterministic floor >=75 (Math.round(92*0.85)=78), got ${urlJson.riskScore}`);
+      assert.ok(urlJson.riskScore >= 90, `Expected strictly non-downgraded score >=90, got ${urlJson.riskScore}`);
       assert.equal(urlJson.riskLevel === 'High' || urlJson.riskLevel === 'Critical', true);
       assert.equal(urlJson.summary.includes('WHOIS'), false);
 
@@ -401,6 +410,39 @@ test('POST /api/analyze caches repeated scans and deduplicates concurrent identi
       });
       assert.equal(r3.status, 200);
       assert.equal(analyzeCalls, 1, 'Expected repeat scan to be served from cache');
+    }
+  );
+});
+
+test('GET /api/health bypasses generalRateLimitMax while GET /api/auth/session enforces authRateLimitMax', async () => {
+  const MEMBER_JWT = 'hdr.member_payload.sig';
+  await withServer(
+    {
+      generalRateLimitMax: 2,
+      authRateLimitMax: 2,
+      verifyIdToken: async (token) =>
+        token === MEMBER_JWT
+          ? { uid: 'member_uid', emailVerified: true, isAnonymous: false, idToken: token }
+          : null,
+    },
+    async (baseUrl) => {
+      for (let i = 0; i < 4; i++) {
+        const health = await fetch(`${baseUrl}/api/health`);
+        assert.equal(health.status, 200, `Expected /api/health #${i + 1} to bypass rate limit`);
+      }
+
+      const s1 = await fetch(`${baseUrl}/api/auth/session`, {
+        headers: { Authorization: `Bearer ${MEMBER_JWT}` },
+      });
+      const s2 = await fetch(`${baseUrl}/api/auth/session`, {
+        headers: { Authorization: `Bearer ${MEMBER_JWT}` },
+      });
+      const s3 = await fetch(`${baseUrl}/api/auth/session`, {
+        headers: { Authorization: `Bearer ${MEMBER_JWT}` },
+      });
+      assert.equal(s1.status, 200);
+      assert.equal(s2.status, 200);
+      assert.equal(s3.status, 429);
     }
   );
 });

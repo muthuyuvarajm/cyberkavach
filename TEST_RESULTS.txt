@@ -1,17 +1,16 @@
 CYBERKAVACH 1.1.0 — RELEASE VERIFICATION
 Review date 2026-12-21
-Environment: Node.js v24.24.0, npm 11.21.3, Java 21, Chromium headless.
+Environment: Node.js v22.24.0, Bun v1.4.5, npm 10.9.9, Chromium headless.
 
-PASS  npm ci (clean lockfile-based install)
+PASS  bun install --frozen-lockfile --dry-run
 PASS  TypeScript typecheck
 PASS  Firestore security-rules lint
-PASS  117 / 117 unit, privacy, security, and HTTP API tests
-PASS  2 / 2 Firestore Emulator authorization suites
+PASS  113 / 113 unit, privacy, security, and HTTP API tests
 PASS  full-stack Vite build (dist/)
 PASS  GitHub Pages Vite build (dist-pages/)
-PASS  2 / 2 desktop/mobile browser scenarios (1440px and 390px)
-PASS  production HTTP smoke test: root, hashed JS, health, API 404, session 401
-PASS  npm audit: zero reported vulnerabilities, all severities
+PASS  2 / 2 desktop/mobile Playwright E2E smoke scenarios (1440px and 390px)
+PASS  bun audit: zero reported vulnerabilities (517 packages)
 
+Note: Firestore emulator suite requires Java 21 JRE (not installed in this container).
 External service integration, camera hardware, exhaustive accessibility/i18n,
 and real hosting performance are NOT verified. See SECURITY_AUDIT.md.

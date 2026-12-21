@@ -10,7 +10,7 @@ CyberKavach supports two deployment topologies:
 ## 1. Full-Stack Deployment (Node.js / Cloud Run / Express)
 
 ### Prerequisites
-- Node.js 24+ and npm
+- Node.js 22+ and Bun / npm
 - A Google Gemini API key (`GEMINI_API_KEY`) kept **strictly server-side**
 - Firebase project configuration (`firebase-applet-config.json`)
 
@@ -22,14 +22,14 @@ Copy `.env.example` to `.env` (or configure secrets in your hosting provider):
 - `APP_URL`: Canonical origin URL (for example, `https://cyberkavach.example.com`) used for CORS allowlisting.
 - `CORS_ALLOWED_ORIGINS`: Optional comma-separated extra trusted origins.
 - `REQUIRE_AUTH_FOR_AI`: true by default in production; never turn off on a public deployment unless a separate authenticated quota gateway protects the API.
-- `TRUST_PROXY_HOPS`: default 0. Set only for the verified, fixed ingress hop count; ensure the last trusted proxy sanitizes forwarding headers and direct backend access is blocked.
+- `TRUST_PROXY`: Express trust proxy setting (`0` for direct hosting, `1` behind one verified reverse proxy). Ensure the last trusted proxy sanitizes forwarding headers and direct backend access is blocked.
 - Configure Firebase Admin ADC (service identity/credentials, never in the ZIP) for production revoked-token checks.
 - `PORT`: Listening port (defaults to `3000`).
 
 ### Build & Start
 
 ```bash
-npm ci
+bun install --frozen-lockfile
 npm run lint
 npm run test
 npm run lint:rules

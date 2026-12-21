@@ -6,11 +6,46 @@ const COMPRESSIBLE_CONTENT_TYPES =
 
 const MIN_COMPRESS_BYTES = 1024;
 
-function pickEncoding(acceptEncodingHeader: string | undefined): 'br' | 'gzip' | null {
+/**
+ * Parses an HTTP Accept-Encoding header and honors quality values (including q=0 exclusions).
+ * Prefers Brotli (`br`) over `gzip` when both have equal positive quality.
+ */
+export function selectContentEncoding(
+  acceptEncodingHeader: string | string[] | undefined
+): 'br' | 'gzip' | null {
   if (!acceptEncodingHeader) return null;
-  const lower = acceptEncodingHeader.toLowerCase();
-  if (/\bbr\b/.test(lower)) return 'br';
-  if (/\bgzip\b/.test(lower)) return 'gzip';
+  const raw = Array.isArray(acceptEncodingHeader)
+    ? acceptEncodingHeader.join(',')
+    : acceptEncodingHeader;
+  const weights = new Map<string, number>();
+
+  for (const part of raw.toLowerCase().split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const segments = trimmed.split(';').map((s) => s.trim());
+    const coding = segments[0];
+    if (coding !== 'br' && coding !== 'gzip' && coding !== '*') continue;
+    let q = 1;
+    for (let i = 1; i < segments.length; i++) {
+      const m = /^q=(\d+(?:\.\d+)?)$/.exec(segments[i]);
+      if (m) {
+        const parsed = Number(m[1]);
+        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) {
+          q = parsed;
+        }
+        break;
+      }
+    }
+    weights.set(coding, q);
+  }
+
+  const wildcardQ = weights.get('*') ?? 0;
+  const brQ = weights.has('br') ? weights.get('br')! : wildcardQ;
+  const gzQ = weights.has('gzip') ? weights.get('gzip')! : wildcardQ;
+
+  if (brQ <= 0 && gzQ <= 0) return null;
+  if (brQ >= gzQ && brQ > 0) return 'br';
+  if (gzQ > 0) return 'gzip';
   return null;
 }
 
@@ -25,7 +60,7 @@ export function createResponseCompressionMiddleware() {
       next();
       return;
     }
-    const encoding = pickEncoding(req.headers['accept-encoding']);
+    const encoding = selectContentEncoding(req.headers['accept-encoding']);
     if (!encoding) {
       next();
       return;
