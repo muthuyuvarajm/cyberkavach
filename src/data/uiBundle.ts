@@ -351,9 +351,14 @@ export function localizeServiceMessage(message: string, bundle: ExtendedUiBundle
   if (msg.startsWith('Unable to translate this security report right now.')) {
     return bundle.reportTranslateFailedError;
   }
+  if (msg.startsWith('Local-Only Mode is active.')) {
+    return bundle.reportLocalOnlyError;
+  }
   if (
     msg.startsWith('Sign-in required for AI endpoints') ||
-    msg.startsWith('Sign in to enable Gemini AI explanations')
+    msg.startsWith('Sign in to enable Gemini AI explanations') ||
+    msg.startsWith('Invalid or expired Firebase ID token') ||
+    msg.startsWith('Malformed Authorization header')
   ) {
     return bundle.aiAuthRequiredNotice;
   }
@@ -363,7 +368,9 @@ export function localizeServiceMessage(message: string, bundle: ExtendedUiBundle
     msg.startsWith('AI analysis is temporarily rate-limited') ||
     msg.startsWith('AI explanation service timed out') ||
     msg.startsWith('Unable to complete AI explanation right now.') ||
-    msg.startsWith('AI explanation service returned an error.')
+    msg.startsWith('AI explanation service returned an error.') ||
+    msg.startsWith('Rate limit reached') ||
+    msg.startsWith('Too many requests')
   ) {
     return bundle.aiServiceUnavailableNotice;
   }

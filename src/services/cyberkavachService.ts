@@ -142,19 +142,34 @@ export async function isAiAuthRequired(): Promise<boolean> {
   if (!healthProbePromise) {
     healthProbePromise = fetch('/api/health', { method: 'GET' })
       .then(async (resp) => {
-        if (!resp.ok) return false;
+        if (!resp.ok) {
+          healthProbePromise = null;
+          return false;
+        }
         const json = (await resp.json().catch(() => null)) as { requireAuthForAi?: unknown } | null;
-        const required = Boolean(json && json.requireAuthForAi === true);
-        cachedRequireAuthForAi = required;
-        return required;
+        if (!json || typeof json.requireAuthForAi !== 'boolean') {
+          healthProbePromise = null;
+          return false;
+        }
+        cachedRequireAuthForAi = json.requireAuthForAi;
+        return json.requireAuthForAi;
       })
-      .catch(() => false);
+      .catch(() => {
+        healthProbePromise = null;
+        return false;
+      });
   }
   return healthProbePromise;
 }
 
 export function isAiAuthRequiredSync(): boolean {
   return cachedRequireAuthForAi === true;
+}
+
+function markAiAuthRequiredFromStatus(status: number): void {
+  if (status === 401 && !auth.currentUser) {
+    cachedRequireAuthForAi = true;
+  }
 }
 
 export async function shouldDeferUnauthAiCall(): Promise<boolean> {
@@ -252,6 +267,7 @@ export async function analyzeDigitalContent(params: {
         body: JSON.stringify(safeBody),
       });
 
+      markAiAuthRequiredFromStatus(response.status);
       payload = (await response.json().catch(() => ({ error: 'Invalid server response' }))) as Record<
         string,
         unknown
@@ -389,6 +405,7 @@ export async function translateTextContent(params: {
       throw new Error('Unable to reach the translation service. Check your connection and try again.');
     }
 
+    markAiAuthRequiredFromStatus(response.status);
     const payload = await response.json().catch(() => ({ error: 'Invalid server response.' }));
     if (!response.ok) {
       throw new Error(
@@ -447,6 +464,7 @@ export async function translateAnalysisReport(params: {
       throw new Error('Unable to reach the translation service. Check your connection and try again.');
     }
 
+    markAiAuthRequiredFromStatus(response.status);
     const payload = await response.json().catch(() => ({ error: 'Invalid server response.' }));
     if (!response.ok) {
       throw new Error(
@@ -550,6 +568,7 @@ export async function fetchTranslatedUiBundle(
           }),
         });
         if (response.status === 401) {
+          markAiAuthRequiredFromStatus(response.status);
           return {
             bundle: ENGLISH_EXTENDED_UI_BUNDLE,
             fromCache: false,
@@ -627,6 +646,10 @@ export async function fetchTranslatedGuideBundle(
           headers,
           body: JSON.stringify({ mode: 'guide', targetLanguage }),
         });
+        if (response.status === 401) {
+          markAiAuthRequiredFromStatus(response.status);
+          break;
+        }
         if (
           (response.status === 429 ||
             response.status === 502 ||
@@ -698,6 +721,7 @@ export async function fetchTranslatedAdvisories(
           advisories: redacted,
         }),
       });
+      markAiAuthRequiredFromStatus(response.status);
       const payload = (await response.json().catch(() => ({}))) as {
         advisories?: LocalizedAdvisoryText[];
       };

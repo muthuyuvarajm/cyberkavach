@@ -31,6 +31,13 @@ import {
 } from '../data/uiBundle';
 import { getThreeTierGaugeBand, type ThreeTierGaugeStatus } from '../utils/threatEngine';
 import {
+  clampGaugeScore,
+  computeGaugeBarScale,
+  getGaugePulseTone,
+  interpolateGaugeScore,
+  resolveGaugeAnimationDuration,
+} from '../utils/gaugeAnimation';
+import {
   getTranslationLanguageOption,
   TRANSLATION_REGION_GROUPS,
   type TranslationLanguageCode,
@@ -43,7 +50,8 @@ import {
 } from '../utils/browserCompat';
 import {
   getCachedTranslatedUiBundle,
-  isAiAuthRequiredSync,
+  isAiAuthRequired,
+  shouldDeferUnauthAiCall,
   translateAnalysisReport,
 } from '../services/cyberkavachService';
 import { useOptionalAuth } from '../context/AuthContext';
@@ -72,6 +80,8 @@ function getGaugeVisuals(status: ThreeTierGaugeStatus) {
       borderTint: 'border-rose-200 dark:border-[#EF4444]/35',
       barColor: 'bg-[#DC2626] dark:bg-[#EF4444]',
       badgeBg: 'bg-[#DC2626] text-white dark:bg-[#EF4444] dark:text-[#070B12]',
+      pulseRingClass: 'border-[#DC2626]/85 dark:border-[#EF4444]/90',
+      pulseWashClass: 'bg-[#DC2626] dark:bg-[#EF4444]',
       Icon: ShieldAlert,
     };
   }
@@ -82,6 +92,8 @@ function getGaugeVisuals(status: ThreeTierGaugeStatus) {
       borderTint: 'border-amber-200 dark:border-[#F59E0B]/35',
       barColor: 'bg-[#D97706] dark:bg-[#F59E0B]',
       badgeBg: 'bg-[#D97706] text-white dark:bg-[#F59E0B] dark:text-[#070B12]',
+      pulseRingClass: 'border-[#D97706]/85 dark:border-[#F59E0B]/90',
+      pulseWashClass: 'bg-[#D97706] dark:bg-[#F59E0B]',
       Icon: AlertTriangle,
     };
   }
@@ -91,6 +103,8 @@ function getGaugeVisuals(status: ThreeTierGaugeStatus) {
     borderTint: 'border-emerald-200 dark:border-[#10B981]/35',
     barColor: 'bg-[#047857] dark:bg-[#10B981]',
     badgeBg: 'bg-[#047857] text-white dark:bg-[#10B981] dark:text-[#070B12]',
+    pulseRingClass: 'border-[#047857]/85 dark:border-[#10B981]/90',
+    pulseWashClass: 'bg-[#047857] dark:bg-[#10B981]',
     Icon: ShieldCheck,
   };
 }
@@ -101,6 +115,14 @@ function getSeverityTextClass(severity: string | undefined): string {
   if (s === 'medium') return 'text-[#B45309] dark:text-[#F59E0B] font-semibold';
   if (s === 'low') return 'text-slate-700 dark:text-[#CBD5E1] font-medium';
   return 'text-[#047857] dark:text-[#10B981] font-medium';
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }
 
 export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
@@ -131,11 +153,29 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
   const [translateError, setTranslateError] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [displayedScore, setDisplayedScore] = useState<number>(() =>
+    prefersReducedMotion() ? clampGaugeScore(report.riskScore) : 0
+  );
+  const [isCountingUp, setIsCountingUp] = useState(false);
+  const [pulseCycle, setPulseCycle] = useState(0);
+  const [isPulsing, setIsPulsing] = useState(false);
   const speechSupported = isSpeechSynthesisSupported();
   const authCtx = useOptionalAuth();
+  const [aiAuthRequired, setAiAuthRequired] = useState(false);
   const translateReqIdRef = useRef(0);
   const inFlightTranslateKeyRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
+  const displayedScoreRef = useRef<number>(
+    prefersReducedMotion() ? clampGaugeScore(report.riskScore) : 0
+  );
+  const animRafRef = useRef<number | null>(null);
+  const pulseTimerRef = useRef<number | null>(null);
+  const prevAnimMetaRef = useRef<{
+    scanKey: string;
+    analyzedAt: string;
+    riskScore: number;
+    enhancing: boolean;
+  } | null>(null);
   const prevScanKeyRef = useRef<string>(`${report.scanType}:${report.redaction.redactedText}`);
   const translationCacheRef = useRef<
     Map<
@@ -160,9 +200,125 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
     return () => {
       mountedRef.current = false;
       translateReqIdRef.current += 1;
+      if (animRafRef.current !== null) {
+        window.cancelAnimationFrame(animRafRef.current);
+        animRafRef.current = null;
+      }
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current);
+        pulseTimerRef.current = null;
+      }
       stopSpeech();
     };
   }, []);
+
+  // Animate the risk score gauge count-up and trigger a color pulse when a new report finishes loading
+  useEffect(() => {
+    const scanKey = `${report.scanType}:${report.redaction.redactedText}`;
+    const targetScore = clampGaugeScore(report.riskScore);
+    const prev = prevAnimMetaRef.current;
+
+    const isNewScan = !prev || prev.scanKey !== scanKey;
+    const finishedEnhancing = Boolean(
+      prev && prev.scanKey === scanKey && prev.enhancing && !isEnhancingWithAi
+    );
+    const isNewCompletedSnapshot = Boolean(
+      prev &&
+        prev.scanKey === scanKey &&
+        !prev.enhancing &&
+        !isEnhancingWithAi &&
+        (prev.analyzedAt !== report.analyzedAt || prev.riskScore !== targetScore)
+    );
+
+    prevAnimMetaRef.current = {
+      scanKey,
+      analyzedAt: report.analyzedAt,
+      riskScore: targetScore,
+      enhancing: isEnhancingWithAi,
+    };
+
+    if (!isNewScan && !finishedEnhancing && !isNewCompletedSnapshot) {
+      return;
+    }
+
+    if (animRafRef.current !== null) {
+      window.cancelAnimationFrame(animRafRef.current);
+      animRafRef.current = null;
+    }
+    if (pulseTimerRef.current !== null) {
+      window.clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = null;
+    }
+
+    if (prefersReducedMotion()) {
+      displayedScoreRef.current = targetScore;
+      setDisplayedScore(targetScore);
+      setIsCountingUp(false);
+      setIsPulsing(false);
+      return;
+    }
+
+    const triggerPulse = () => {
+      if (!mountedRef.current) return;
+      setPulseCycle((c) => c + 1);
+      setIsPulsing(true);
+      pulseTimerRef.current = window.setTimeout(() => {
+        pulseTimerRef.current = null;
+        if (mountedRef.current) {
+          setIsPulsing(false);
+        }
+      }, 920);
+    };
+
+    const startScore = isNewScan || isNewCompletedSnapshot ? 0 : displayedScoreRef.current;
+    const shouldPulseOnComplete =
+      !isEnhancingWithAi && (isNewScan || finishedEnhancing || isNewCompletedSnapshot);
+    const duration = resolveGaugeAnimationDuration(startScore, targetScore);
+
+    if (duration === 0) {
+      displayedScoreRef.current = targetScore;
+      setDisplayedScore(targetScore);
+      setIsCountingUp(false);
+      if (shouldPulseOnComplete) {
+        triggerPulse();
+      } else {
+        setIsPulsing(false);
+      }
+      return;
+    }
+
+    setIsPulsing(false);
+    setIsCountingUp(true);
+    displayedScoreRef.current = startScore;
+    setDisplayedScore(startScore);
+
+    let startTime: number | null = null;
+    const tick = (now: number) => {
+      if (!mountedRef.current) return;
+      if (startTime === null) {
+        startTime = now;
+      }
+      const progress = Math.min(1, (now - startTime) / duration);
+      const nextScore = interpolateGaugeScore(startScore, targetScore, progress);
+      if (nextScore !== displayedScoreRef.current) {
+        displayedScoreRef.current = nextScore;
+        setDisplayedScore(nextScore);
+      }
+      if (progress < 1) {
+        animRafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        animRafRef.current = null;
+        displayedScoreRef.current = targetScore;
+        setDisplayedScore(targetScore);
+        setIsCountingUp(false);
+        if (shouldPulseOnComplete) {
+          triggerPulse();
+        }
+      }
+    };
+
+    animRafRef.current = window.requestAnimationFrame(tick);
+  }, [report.scanType, report.redaction.redactedText, report.analyzedAt, report.riskScore, isEnhancingWithAi]);
 
   useEffect(() => {
     const scanKey = `${report.scanType}:${report.redaction.redactedText}`;
@@ -170,7 +326,13 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       prevScanKeyRef.current = scanKey;
       stopSpeech();
       setCopiedSummary(false);
-      setTargetLang(report.language === 'en' ? 'ta' : 'en');
+      setTargetLang(
+        uiLanguage && uiLanguage !== report.language
+          ? uiLanguage
+          : report.language === 'en'
+            ? 'ta'
+            : 'en'
+      );
     }
     translateReqIdRef.current += 1;
     setIsTranslating(false);
@@ -179,7 +341,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
     setTranslatedLabel(null);
     setTranslatedDir('ltr');
     setTranslateError(null);
-  }, [report]);
+  }, [report, uiLanguage]);
 
   const performTranslate = React.useCallback(
     async (langCode: TranslationLanguageCode) => {
@@ -241,6 +403,16 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
     [report, localOnlyMode, bundle, uiLanguage]
   );
 
+  useEffect(() => {
+    let active = true;
+    void isAiAuthRequired().then((required) => {
+      if (active) setAiAuthRequired(required);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Automatically translate active result explanation when user switches global header language
   useEffect(() => {
     if (!uiLanguage || isEnhancingWithAi) return;
@@ -267,12 +439,17 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
       setTranslatedLabel(null);
       return;
     }
-    if (!authCtx?.user && isAiAuthRequiredSync()) {
-      return;
-    }
     if (translatedLang === uiLanguage && translatedReport) return;
 
-    void performTranslate(uiLanguage);
+    let active = true;
+    void shouldDeferUnauthAiCall().then((shouldDefer) => {
+      if (!active || shouldDefer) return;
+      void performTranslate(uiLanguage);
+    });
+
+    return () => {
+      active = false;
+    };
   }, [uiLanguage, report.language, report.analysisMode, isEnhancingWithAi, localOnlyMode, performTranslate, translatedLang, translatedReport, authCtx?.user]);
 
   const effectiveLang: SupportedLanguage =
@@ -306,6 +483,10 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
 
   const gauge = getThreeTierGaugeBand(activeReport.riskScore);
   const visuals = getGaugeVisuals(gauge.status);
+  const displayedGauge = getThreeTierGaugeBand(displayedScore);
+  const displayedVisuals = getGaugeVisuals(displayedGauge.status);
+  const gaugePulseTone = getGaugePulseTone(gauge.status);
+  const gaugeBarScale = computeGaugeBarScale(displayedScore);
   const VerdictIcon = visuals.Icon;
   const gaugeStatusLabel =
     gauge.status === 'Dangerous'
@@ -434,34 +615,63 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
           </div>
 
           {/* 3-Tier Risk Gauge Meter (#10B981 · #F59E0B · #EF4444) */}
-          <div className="lg:w-[336px] shrink-0 bg-white dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-xl p-4 space-y-2.5">
-            <div className="flex items-baseline justify-between gap-2">
+          <div
+            data-testid="risk-score-gauge"
+            data-animating={isCountingUp ? 'true' : 'false'}
+            data-pulsing={isPulsing ? 'true' : 'false'}
+            data-pulse-tone={gaugePulseTone}
+            className="relative flex flex-col gap-2.5 lg:w-[336px] shrink-0 bg-white dark:bg-[#0B111C] border border-slate-200 dark:border-[#1E293B] rounded-xl p-4"
+          >
+            {isPulsing && (
+              <>
+                <span
+                  key={`ring-${pulseCycle}`}
+                  aria-hidden="true"
+                  className={`no-print print:hidden pointer-events-none absolute -inset-px rounded-xl border-2 animate-gauge-pulse-ring ${visuals.pulseRingClass}`}
+                />
+                <span
+                  key={`wash-${pulseCycle}`}
+                  aria-hidden="true"
+                  className={`no-print print:hidden pointer-events-none absolute inset-0 rounded-xl animate-gauge-pulse-wash ${visuals.pulseWashClass}`}
+                />
+              </>
+            )}
+
+            <div className="relative flex items-baseline justify-between gap-2">
               <span className="text-xs font-medium text-slate-600 dark:text-[#94A3B8]">
                 {reportCopy.riskScoreLabel}
               </span>
               <span
+                key={isPulsing ? `score-${pulseCycle}` : 'score-idle'}
                 data-testid="risk-score-value"
-                className={`text-2xl font-bold font-mono tabular-nums ${visuals.textColor}`}
+                className={`text-2xl font-bold font-mono tabular-nums transition-colors duration-200 ${displayedVisuals.textColor} ${isPulsing ? 'animate-gauge-score-pop' : ''}`}
               >
-                {activeReport.riskScore}
+                {displayedScore}
                 <span className="text-sm font-normal text-slate-500 dark:text-[#94A3B8]">/100</span>
               </span>
             </div>
 
             {/* 3-Zone Color Gauge Track */}
             <div
-              className="space-y-1.5"
+              className="relative space-y-1.5"
               role="progressbar"
               aria-valuenow={activeReport.riskScore}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-label={`${reportCopy.riskScoreLabel} ${activeReport.riskScore}/100 (${gaugeStatusLabel})`}
             >
-              <div className="h-2.5 w-full rounded-md bg-slate-200 dark:bg-[#162235] overflow-hidden">
+              <div className="relative h-2.5 w-full rounded-md bg-slate-200 dark:bg-[#162235] overflow-hidden">
                 <div
-                  className={`h-full rounded-md transition-all duration-300 ${visuals.barColor}`}
-                  style={{ width: `${Math.max(4, activeReport.riskScore)}%` }}
+                  className={`h-full w-full rounded-md origin-left rtl:origin-right transition-colors duration-200 ${displayedVisuals.barColor}`}
+                  style={{ transform: `scaleX(${gaugeBarScale})` }}
                 />
+                {isPulsing && (
+                  <span
+                    key={`sheen-${pulseCycle}`}
+                    aria-hidden="true"
+                    className="no-print print:hidden pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/75 to-transparent animate-gauge-bar-sheen"
+                  />
+                )}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10.5px] font-medium">
                 <span className="text-[#047857] dark:text-[#10B981] whitespace-nowrap">{extras.gaugeBandSafe}</span>
@@ -470,7 +680,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1.5 border-t border-slate-100 dark:border-[#1E293B] text-[11px] text-slate-600 dark:text-[#94A3B8] font-mono tabular-nums">
+            <div className="relative flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1.5 border-t border-slate-100 dark:border-[#1E293B] text-[11px] text-slate-600 dark:text-[#94A3B8] font-mono tabular-nums">
               <span>{extras.rulesLabel}: {activeReport.heuristicScore}</span>
               {typeof activeReport.aiRiskScore === 'number' && (
                 <span>{extras.aiLabel}: {activeReport.aiRiskScore}</span>
@@ -644,7 +854,7 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               {authCtx &&
                 !authCtx.user &&
-                (report.aiNotice?.toLowerCase().includes('sign-in') || isAiAuthRequiredSync()) && (
+                (report.aiNotice?.toLowerCase().includes('sign-in') || aiAuthRequired) && (
                   <button
                     type="button"
                     onClick={() => authCtx.openSignInModal('signin')}

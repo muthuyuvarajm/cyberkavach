@@ -394,7 +394,7 @@ function CyberkavachWorkspace() {
     return () => {
       active = false;
     };
-  }, [activeModule, preferences.preferredLanguage, preferences.localOnlyMode]);
+  }, [activeModule, preferences.preferredLanguage, preferences.localOnlyMode, hasUser]);
 
   const showToast = useCallback(
     (

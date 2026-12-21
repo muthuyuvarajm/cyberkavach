@@ -574,4 +574,32 @@ test('localizeAnalysisReport and localizeServiceMessage translate offline report
     ),
     TAMIL_EXTENDED_UI_BUNDLE.errAuthGeneric
   );
+  assert.equal(
+    localizeServiceMessage(
+      'Invalid or expired Firebase ID token.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.aiAuthRequiredNotice
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'Malformed Authorization header. Expected Bearer <token>.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.aiAuthRequiredNotice
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'Local-Only Mode is active. Turn off Local-Only Mode to translate via AI.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.reportLocalOnlyError
+  );
+  assert.equal(
+    localizeServiceMessage(
+      'Rate limit reached. Please try again shortly.',
+      TAMIL_EXTENDED_UI_BUNDLE
+    ),
+    TAMIL_EXTENDED_UI_BUNDLE.aiServiceUnavailableNotice
+  );
 });
