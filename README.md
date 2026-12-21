@@ -38,14 +38,14 @@
 
 ### Prerequisites
 
-- **Node.js** (v20+ recommended; tested on Node v22)
-- **Bun** or **npm**
+- **Node.js 24+** (tested on Node 24.24.0)
+- **npm** (package-lock.json is the authoritative lockfile)
 - **Java 21 JRE** (optional, required only for running the local Firebase Firestore Emulator suite)
 
 ### Installation
 
 ```bash
-bun install --frozen-lockfile
+npm ci
 ```
 
 ### Environment Variables
@@ -58,7 +58,8 @@ cp .env.example .env
 
 - `GEMINI_API_KEY`: Server-side Gemini API key used exclusively by `server.ts` (`/api/analyze` and `/api/translate`). Never expose this in `VITE_*` variables.
 - `APP_URL` / `CORS_ALLOWED_ORIGINS`: Allowed origins for strict Express CORS enforcement.
-- `REQUIRE_AUTH_FOR_AI`: Set to `"true"` to require Firebase ID Bearer tokens on AI endpoints.
+- `REQUIRE_AUTH_FOR_AI`: Defaults to true in production. Keep true for public deployments. Configure Firebase Admin Application Default Credentials for production token revocation checks.
+- `TRUST_PROXY_HOPS`: Defaults to 0. Set only after validating your ingress topology and header sanitization.
 - `PORT`: Server port (defaults to `3000`).
 
 ### Run Locally
@@ -77,12 +78,13 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 | :--- | :--- |
 | `npm run dev` | Starts the Express + Vite full-stack development server on port `3000` |
 | `npm run build` | Builds the production frontend bundle into `dist/` |
-| `npm run build:pages` | Builds the static GitHub Pages bundle into `dist-pages/` (defaults to Local-Only scanning mode) |
-| `npm start` | Serves the production build via `node server.ts` |
+| `npm run build:pages` | Builds the static GitHub Pages bundle into `dist-pages/` (enforces Local-Only scanning mode) |
+| `npm start` | Serves the production build via `node --import tsx server.ts` with NODE_ENV=production |
 | `npm run lint` | Runs strict TypeScript type checking (`tsc --noEmit`) |
 | `npm run lint:rules` | Lints Cloud Firestore security rules (`eslint firestore.rules`) |
-| `npm run test` | Runs all unit, security, privacy, and HTTP API tests (`tsx --test src/utils/*.test.ts`) |
+| `npm run test` | Runs all unit, security, privacy, and HTTP API tests (`node --import tsx --test src/utils/*.test.ts`) |
 | `npm run test:rules` | Executes `firestore.rules.test.ts` inside Firebase Firestore Emulator (requires Java 21 JRE) |
+| `npm run test:e2e` | Desktop/mobile browser smoke tests on the local-only build (run `npx playwright install chromium` first) |
 | `npm run verify` | Runs type check, rules lint, unit/API tests, and both production builds |
 
 ---
@@ -105,3 +107,7 @@ The development server listens on **http://localhost:3000**, serving both the Ex
 - [`DEPLOYMENT.md`](./DEPLOYMENT.md) — Full-stack Express & GitHub Pages Local-Only deployment checklists
 - [`CHANGELOG.md`](./CHANGELOG.md) — Security, privacy, threat-engine, performance, and Firebase hardening changelog
 - [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — Automated type checking, unit/API tests, rules lint, emulator tests, and dual builds
+
+## Release 1.1 security and privacy behavior
+
+See `SECURITY_AUDIT.md` and `DEPLOYMENT.md` for the review, verification results and remaining deployment checks. Local history is now account-scoped; it is not automatically uploaded when a user signs in or exits Local-Only Mode. Existing shared v1 history remains on the device but is intentionally not imported or displayed. Clear old browser site data manually if no longer needed (this also signs you out). Local storage is not encrypted or a security boundary against someone with access to the browser profile. Redaction is best-effort, not guaranteed anonymization.

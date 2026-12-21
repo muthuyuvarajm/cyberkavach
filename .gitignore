@@ -9,3 +9,8 @@ coverage/
 !.env.example
 
 !.env.pages
+
+playwright-report/
+test-results/
+.aistudio/
+.firebase/

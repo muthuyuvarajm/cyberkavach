@@ -1,3 +1,10 @@
+# CyberKavach 1.1.0 - 2026-12-21
+
+- Hardened API proxy, CORS, token verification, throttling, no-cache and AI risk fusion.
+- Isolated browser histories by account and removed implicit uploads. Hardened static Pages mode.
+- Added credential/metadata redaction, ambiguous QR checks, responsive wrapping and reduced-motion/touch support.
+- Replaced conflicting Bun resolution with npm lockfile and repeatable CI; added desktop/mobile browser tests.
+
 # Security Changelog
 
 ## 2026-12-18 — HackSprint 3.0 Security, Privacy, AI & Firebase Hardening
