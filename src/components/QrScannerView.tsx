@@ -45,7 +45,13 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const [decodedPayload, setDecodedPayload] = useState(prefillPayload ?? '');
   const [manualPayload, setManualPayload] = useState(prefillPayload ?? '');
   const [qrPreviewDataUrl, setQrPreviewDataUrl] = useState<string | null>(null);
-  const [decodeStatus, setDecodeStatus] = useState<string | null>(null);
+  const [decodeStatus, setDecodeStatus] = useState<
+    | { kind: 'prefill' }
+    | { kind: 'camera' }
+    | { kind: 'sample'; sampleId: string }
+    | { kind: 'file'; fileName: string }
+    | null
+  >(null);
   const [decodeError, setDecodeError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [report, setReport] = useState<AnalysisReport | null>(null);
@@ -58,6 +64,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | null>(null);
+  const cameraPlayTimerRef = useRef<number | null>(null);
   const isDecodingFrameRef = useRef(false);
   const cameraSessionRef = useRef(0);
   const handledPrefillRef = useRef<string | null>(null);
@@ -72,6 +79,10 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
   const stopCamera = () => {
     cameraSessionRef.current += 1;
     isDecodingFrameRef.current = false;
+    if (cameraPlayTimerRef.current !== null) {
+      window.clearTimeout(cameraPlayTimerRef.current);
+      cameraPlayTimerRef.current = null;
+    }
     if (scanTimerRef.current !== null) {
       window.clearTimeout(scanTimerRef.current);
       scanTimerRef.current = null;
@@ -104,7 +115,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       setManualPayload(prefillPayload);
       setDecodedPayload(prefillPayload);
       setDecodeError(null);
-      setDecodeStatus(bundle.qrLoadedFromSmartCheck);
+      setDecodeStatus({ kind: 'prefill' });
       onClearPrefill?.();
       void inspectDecodedPayload(prefillPayload);
     }
@@ -156,7 +167,11 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     }
   };
 
-  const decodeImageDataUrl = (dataUrl: string, sourceLabel: string, sessionId?: number) => {
+  const decodeImageDataUrl = (
+    dataUrl: string,
+    source: { kind: 'sample'; sampleId: string } | { kind: 'file'; fileName: string },
+    sessionId?: number
+  ) => {
     const activeSession = sessionId ?? ++decodeSessionRef.current;
     setDecodeError(null);
     setQrPreviewDataUrl(dataUrl);
@@ -197,7 +212,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
           setDecodeStatus(null);
           return;
         }
-        setDecodeStatus(`${bundle.qrDecodedSafeStatus} (${sourceLabel})`);
+        setDecodeStatus(source);
         void inspectDecodedPayload(qrResult.data);
       } catch {
         if (!mountedRef.current || activeSession !== decodeSessionRef.current) return;
@@ -229,7 +244,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
     reader.onload = () => {
       if (!mountedRef.current || sessionId !== decodeSessionRef.current) return;
       if (typeof reader.result === 'string') {
-        decodeImageDataUrl(reader.result, file.name, sessionId);
+        decodeImageDataUrl(reader.result, { kind: 'file', fileName: file.name }, sessionId);
       }
     };
     reader.onerror = () => {
@@ -251,8 +266,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
         color: { dark: '#0F172A', light: '#ffffff' },
       });
       if (!mountedRef.current || sessionId !== decodeSessionRef.current) return;
-      const localized = localizeQrSampleText(sample.id, sample.label, sample.caption, bundle);
-      decodeImageDataUrl(dataUrl, localized.label, sessionId);
+      decodeImageDataUrl(dataUrl, { kind: 'sample', sampleId: sample.id }, sessionId);
     } catch {
       if (!mountedRef.current || sessionId !== decodeSessionRef.current) return;
       setDecodeError(getUiText(bundle, 'qrSampleRenderError'));
@@ -279,7 +293,8 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
       }
       streamRef.current = stream;
       setCameraActive(true);
-      window.setTimeout(() => {
+      cameraPlayTimerRef.current = window.setTimeout(() => {
+        cameraPlayTimerRef.current = null;
         if (!mountedRef.current || sessionId !== cameraSessionRef.current) return;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -326,7 +341,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
             });
             if (found?.data) {
               setQrPreviewDataUrl(scanCanvas.toDataURL('image/png'));
-              setDecodeStatus(bundle.qrDecodedCameraStatus);
+              setDecodeStatus({ kind: 'camera' });
               stopCamera();
               void inspectDecodedPayload(found.data);
               return;
@@ -475,7 +490,19 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({
                 </div>
                 {decodeStatus && (
                   <p role="status" aria-live="polite" className="text-xs text-[#0F766E] dark:text-[#2DD4BF]">
-                    {decodeStatus}
+                    {decodeStatus.kind === 'prefill'
+                      ? bundle.qrLoadedFromSmartCheck
+                      : decodeStatus.kind === 'camera'
+                        ? bundle.qrDecodedCameraStatus
+                        : decodeStatus.kind === 'sample'
+                          ? (() => {
+                              const sample = SAMPLE_QR_PAYLOADS.find((s) => s.id === decodeStatus.sampleId);
+                              const sampleLabel = sample
+                                ? localizeQrSampleText(sample.id, sample.label, sample.caption, bundle).label
+                                : decodeStatus.sampleId;
+                              return `${bundle.qrDecodedSafeStatus} (${sampleLabel})`;
+                            })()
+                          : `${bundle.qrDecodedSafeStatus} (${decodeStatus.fileName})`}
                   </p>
                 )}
                 <div className="p-2.5 bg-white dark:bg-[#101827] border border-slate-200 dark:border-[#1E293B] rounded-lg font-mono text-xs text-[#0F172A] dark:text-[#F1F5F9] break-all">

@@ -674,9 +674,27 @@ export const RiskReportPanel: React.FC<RiskReportPanelProps> = ({
                 )}
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-[10px] leading-tight font-medium">
-                <span className="text-[#047857] dark:text-[#10B981] text-start">{extras.gaugeBandSafe}</span>
-                <span className="text-[#B45309] dark:text-[#F59E0B] text-center">{extras.gaugeBandSuspicious}</span>
-                <span className="text-[#DC2626] dark:text-[#EF4444] text-end">{extras.gaugeBandDangerous}</span>
+                {(
+                  [
+                    { text: extras.gaugeBandSafe, cls: 'text-[#047857] dark:text-[#10B981] text-start' },
+                    { text: extras.gaugeBandSuspicious, cls: 'text-[#B45309] dark:text-[#F59E0B] text-center' },
+                    { text: extras.gaugeBandDangerous, cls: 'text-[#DC2626] dark:text-[#EF4444] text-end' },
+                  ] as const
+                ).map(({ text, cls }) => {
+                  const match = /^(.+?)\s+([0-9][0-9–—\-+]*)$/.exec(text.trim());
+                  return (
+                    <span key={cls} className={cls}>
+                      {match ? (
+                        <>
+                          <span className="block">{match[1]}</span>
+                          <span className="block tabular-nums opacity-85">{match[2]}</span>
+                        </>
+                      ) : (
+                        text
+                      )}
+                    </span>
+                  );
+                })}
               </div>
             </div>
 
